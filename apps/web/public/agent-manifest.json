@@ -5,7 +5,7 @@
       "name": "fabric_bench",
       "front_man": "fabric_lead",
       "hocon": "./fabric_bench.network.json",
-      "description": "Answers questions about a small parts shop from its own data, for Fabric's model comparison test."
+      "description": "Fabric's bench network: answers questions about a small made-up parts shop from its own data. Fabric re-runs it on your model and grades the answers with fixed code."
     }
   ],
   "llm_router": {
@@ -19,9 +19,17 @@
     "deny_origins": [],
     "note": "This bench network calls no partner sites."
   },
-  "deployment": { "mode": "static" },
+  "deployment": {
+    "mode": "static"
+  },
   "actions": {
     "version": 1,
-    "agentTools": ["lookup_part", "search_docs", "get_customer", "calculate"]
+    "agentTools": [
+      "lookup_part",
+      "search_docs",
+      "get_customer",
+      "calculate"
+    ],
+    "module": "./site-actions.js"
   }
 }

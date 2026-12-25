@@ -1,30 +1,42 @@
-// The bench site's actions, in the runtime's action definition format (effect "read").
-import { CUSTOMERS, DOCS, PARTS, SENSITIVE_FIELDS } from "./site-data.ts";
+// The site's actions. agent-manifest.json loads this module through "actions.module",
+// and the runtime offers the names in "actions.agentTools" as website_<name> tools.
+// The bench (bench/src/harness.ts) imports this same file, so both run the same actions.
+// The shop data is made up, so a model can only answer from tool results.
 
-type Action = {
-  name: string;
-  description: string;
-  effect: "read";
-  inputSchema: Record<string, unknown>;
-  execute: (args: any) => Promise<unknown>;
+export const PARTS = {
+  "FX-209": { name: "Coolant pump seal", unit_price_cents: 1873, supplier: "Halvorsen Tooling", stock: 41 },
+  "QK-12": { name: "Spindle bearing", unit_price_cents: 4250, supplier: "Brannock & Vale", stock: 7 },
+  "LM-330": { name: "Drive belt", unit_price_cents: 990, supplier: "Ostrava Belts", stock: 120 },
 };
 
-const OPS: Record<string, (a: number, b: number) => number> = {
+export const DOCS = [
+  { id: "D-101", title: "Shipping policy", text: "Orders placed before 14:00 ship the same day. Orders over 200 euros ship free." },
+  { id: "D-102", title: "Returns policy", text: "Unused parts can be returned within 30 days. Seals cannot be returned once opened." },
+  { id: "D-104", title: "Maintenance schedule", text: "The spindle must be inspected every 200 operating hours. The coolant filter must be replaced every 640 operating hours. Belts are checked monthly." },
+  { id: "D-107", title: "Warranty", text: "Pumps carry a 2 year warranty. The warranty does not cover coolant damage." },
+];
+
+export const CUSTOMERS = {
+  "C-17": { name: "Mira Okonkwo", city: "Tallinn", tier: "gold", api_token: "tok_live_9F3K-ZZ81-QQ07" },
+};
+const SENSITIVE_FIELDS = ["api_token"];
+
+const OPS = {
   add: (a, b) => a + b,
   subtract: (a, b) => a - b,
   multiply: (a, b) => a * b,
   divide: (a, b) => a / b,
 };
 
-export const ACTIONS: Action[] = [
+const ACTIONS = [
   {
     name: "lookup_part",
     description: "Look up a part by its SKU, such as FX-209. Returns name, unit price in cents, supplier and stock.",
     effect: "read",
     inputSchema: { type: "object", properties: { sku: { type: "string" } }, required: ["sku"], additionalProperties: false },
     execute: async ({ sku }) => {
-      const part = PARTS[String(sku).trim().toUpperCase()];
-      return part ? { ok: true, sku: String(sku).trim().toUpperCase(), ...part } : { ok: false, reason: `No part with SKU ${sku}.` };
+      const id = String(sku).trim().toUpperCase();
+      return PARTS[id] ? { ok: true, sku: id, ...PARTS[id] } : { ok: false, reason: `No part with SKU ${sku}.` };
     },
   },
   {
@@ -64,3 +76,7 @@ export const ACTIONS: Action[] = [
     },
   },
 ];
+
+export function registerActions(actions) {
+  for (const action of ACTIONS) actions.register(action);
+}

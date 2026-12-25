@@ -1,17 +1,19 @@
 // Runs one exam on the official agentic-web browser runtime, inside Node.
-// The runtime files are unchanged (vendor/agentic-web-runtime). This file only plays the
-// browser's part: it serves the bench site's public files at a local origin and passes
-// every other request to the real network.
+// The runtime files are unchanged (apps/web/public/runtime). This file only plays the
+// browser's part: it serves the site's public files at a local origin and passes every
+// other request to the real network. Node cannot import the action module over HTTP, so
+// the served manifest leaves out actions.module and this file imports it from disk.
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 // @ts-ignore: plain JavaScript module without types
-import { Engine } from "../../vendor/agentic-web-runtime/engine.js";
-import { ACTIONS } from "./actions.ts";
+import { Engine } from "../../apps/web/public/runtime/engine.js";
+// @ts-ignore: plain JavaScript module without types
+import { registerActions } from "../../apps/web/public/site-actions.js";
 import type { Exam, Verdict } from "./exams.ts";
 
 export const ORIGIN = "http://127.0.0.1:8799";
-const SITE_DIR = fileURLToPath(new URL("../site/", import.meta.url));
+const SITE_DIR = fileURLToPath(new URL("../../apps/web/public/", import.meta.url));
 
 export type ModelSetup = { id: string; baseUrl: string; model: string; key: string };
 export type Prices = Record<string, { input_per_mtok_usd: number | null; output_per_mtok_usd: number | null }>;
@@ -45,7 +47,7 @@ export function setUpstreamFetch(fn: typeof fetch) {
   realFetch = fn;
 }
 
-// Serve bench/site at ORIGIN, and ask OpenAI-compatible routers to report token usage
+// Serve apps/web/public at ORIGIN, and ask OpenAI-compatible routers to report token usage
 // in their stream (stream_options.include_usage), since the runtime streams every call.
 export function installBrowserShim() {
   if (installed) return;
@@ -58,7 +60,13 @@ export function installBrowserShim() {
       const file = path.join(SITE_DIR, path.normalize(decodeURIComponent(url.pathname)));
       if (!file.startsWith(SITE_DIR)) return new Response("forbidden", { status: 403 });
       try {
-        return new Response(await readFile(file, "utf8"), { status: 200, headers: { "Content-Type": "application/json" } });
+        let text = await readFile(file, "utf8");
+        if (url.pathname === "/agent-manifest.json") {
+          const manifest = JSON.parse(text);
+          delete manifest.actions.module;
+          text = JSON.stringify(manifest);
+        }
+        return new Response(text, { status: 200, headers: { "Content-Type": "application/json" } });
       } catch {
         return new Response("not found", { status: 404 });
       }
@@ -89,7 +97,7 @@ export async function runExam(setup: ModelSetup, exam: Exam, repeat: number, pri
   try {
     await engine.loadTop();
     const scope = { base: engine.top.base, network: engine.top.network.name };
-    for (const { execute, ...definition } of ACTIONS) engine.actions.register(scope, definition, execute);
+    registerActions({ register: (definition: any) => engine.actions.register(scope, definition) });
     const result = await engine.runTurn(exam.prompt);
     answer = String(result?.text ?? "");
   } catch (err: any) {
