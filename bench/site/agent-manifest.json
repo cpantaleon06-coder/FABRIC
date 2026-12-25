@@ -1,0 +1,27 @@
+{
+  "brand": "Fabric Bench",
+  "networks": [
+    {
+      "name": "fabric_bench",
+      "front_man": "fabric_lead",
+      "hocon": "./fabric_bench.network.json",
+      "description": "Answers questions about a small parts shop from its own data, for Fabric's model comparison test."
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
+    "mock": false,
+    "byok_router": "https://generativelanguage.googleapis.com/v1beta/openai"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "This bench network calls no partner sites."
+  },
+  "deployment": { "mode": "static" },
+  "actions": {
+    "version": 1,
+    "agentTools": ["lookup_part", "search_docs", "get_customer", "calculate"]
+  }
+}

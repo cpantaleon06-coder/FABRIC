@@ -1,0 +1,12 @@
+{
+  "deepseek": {
+    "input_per_mtok_usd": 0.3,
+    "output_per_mtok_usd": 1.2,
+    "note": "deepseek-flash, peak, cache-miss input: an upper bound. Off-peak is half. https://api-docs.deepseek.com/quick_start/pricing read 2026-12-24."
+  },
+  "gemini": {
+    "input_per_mtok_usd": 0.75,
+    "output_per_mtok_usd": 3.75,
+    "note": "gemini-3.8-flash paid tier through 2026-12-31 ($1.50 / $7.50 from 2027-01-01). Free tier is $0. https://ai.google.dev/gemini-api/docs/pricing read 2026-12-24."
+  }
+}

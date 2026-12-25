@@ -1,0 +1,12 @@
+{
+  "name": "@fabric/bench",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "bench": "node src/run.ts"
+  },
+  "devDependencies": {
+    "vitest": "^3.2.4"
+  }
+}
