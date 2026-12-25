@@ -2,6 +2,13 @@
   "name": "@fabric/e2e",
   "private": true,
   "type": "module",
-  "scripts": { "e2e": "node link.e2e.mjs" },
-  "devDependencies": { "playwright-core": "^1.57.0" }
+  "scripts": {
+    "e2e": "node link.e2e.mjs && node capsule.e2e.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.57.0"
+  },
+  "dependencies": {
+    "@fabric/core": "workspace:*"
+  }
 }

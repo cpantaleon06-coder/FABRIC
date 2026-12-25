@@ -5,27 +5,69 @@
   "description": "One piece of agent work with the check that lets a receiver run it again on their own setup.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["capsule_version", "id", "created_at", "claim", "output", "evidence", "check", "setup", "cost", "result"],
+  "required": [
+    "capsule_version",
+    "id",
+    "created_at",
+    "claim",
+    "output",
+    "evidence",
+    "check",
+    "setup",
+    "cost",
+    "result",
+    "digest"
+  ],
   "properties": {
-    "capsule_version": { "const": 1 },
-    "id": { "type": "string", "minLength": 1, "maxLength": 200 },
-    "created_at": { "type": "string", "format": "date-time" },
+    "capsule_version": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
     "author": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "name": { "type": "string", "maxLength": 200 },
-        "agent": { "type": "string", "maxLength": 200, "description": "The coding agent or app that wrote the capsule, such as claude-code or codex." }
+        "name": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "agent": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "The coding agent or app that wrote the capsule, such as claude-code or codex."
+        }
       }
     },
-    "claim": { "type": "string", "minLength": 1, "maxLength": 2000, "description": "What the author says the work does." },
+    "claim": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000,
+      "description": "What the author says the work does."
+    },
     "output": {
       "type": "object",
       "additionalProperties": false,
       "minProperties": 1,
       "properties": {
-        "text": { "type": "string", "maxLength": 100000 },
-        "files": { "type": "array", "maxItems": 500, "items": { "$ref": "#/definitions/fileRef" } }
+        "text": {
+          "type": "string",
+          "maxLength": 100000
+        },
+        "files": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "$ref": "#/definitions/fileRef"
+          }
+        }
       }
     },
     "evidence": {
@@ -34,11 +76,27 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["kind", "ref"],
+        "required": [
+          "kind",
+          "ref"
+        ],
         "properties": {
-          "kind": { "enum": ["log", "url", "file", "quote"] },
-          "ref": { "type": "string", "minLength": 1, "maxLength": 4000 },
-          "sha256": { "$ref": "#/definitions/sha256" }
+          "kind": {
+            "enum": [
+              "log",
+              "url",
+              "file",
+              "quote"
+            ]
+          },
+          "ref": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "sha256": {
+            "$ref": "#/definitions/sha256"
+          }
         }
       }
     },
@@ -48,21 +106,50 @@
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["kind", "exam_id", "network_url"],
+          "required": [
+            "kind",
+            "exam_id",
+            "network_url",
+            "exam_digest"
+          ],
           "properties": {
-            "kind": { "const": "exam" },
-            "exam_id": { "type": "string", "minLength": 1, "maxLength": 200 },
-            "network_url": { "type": "string", "pattern": "^https?://" }
+            "kind": {
+              "const": "exam"
+            },
+            "exam_id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "network_url": {
+              "type": "string",
+              "pattern": "^https?://"
+            },
+            "exam_digest": {
+              "$ref": "#/definitions/sha256",
+              "description": "examDigest of the exam version that graded the result."
+            }
           }
         },
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["kind", "command"],
+          "required": [
+            "kind",
+            "command"
+          ],
           "properties": {
-            "kind": { "const": "command" },
-            "command": { "type": "string", "minLength": 1, "maxLength": 4000 },
-            "expect_exit_code": { "type": "integer" }
+            "kind": {
+              "const": "command"
+            },
+            "command": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000
+            },
+            "expect_exit_code": {
+              "type": "integer"
+            }
           }
         }
       ]
@@ -70,53 +157,140 @@
     "setup": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["model", "tools", "limits", "agent_fingerprint"],
+      "required": [
+        "model",
+        "tools",
+        "limits",
+        "agent_fingerprint"
+      ],
       "properties": {
-        "model": { "type": "string", "minLength": 1, "maxLength": 200 },
-        "provider": { "type": "string", "maxLength": 200 },
-        "tools": { "type": "array", "maxItems": 200, "items": { "type": "string", "maxLength": 200 } },
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "provider": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "tools": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
         "limits": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "max_steps": { "type": "integer", "minimum": 1 },
-            "max_tokens": { "type": "integer", "minimum": 1 },
-            "timeout_ms": { "type": "integer", "minimum": 1 }
+            "max_steps": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "max_tokens": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "timeout_ms": {
+              "type": "integer",
+              "minimum": 1
+            }
           }
         },
-        "agent_fingerprint": { "$ref": "#/definitions/sha256" }
+        "agent_fingerprint": {
+          "$ref": "#/definitions/sha256"
+        },
+        "network_digest": {
+          "$ref": "#/definitions/sha256",
+          "description": "sha256 of the network file's canonical JSON, for an exam check."
+        }
       }
     },
     "cost": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["usd"],
+      "required": [
+        "usd"
+      ],
       "properties": {
-        "usd": { "type": ["number", "null"], "minimum": 0, "description": "null when the cost cannot be confirmed." },
-        "prompt_tokens": { "type": ["integer", "null"], "minimum": 0 },
-        "completion_tokens": { "type": ["integer", "null"], "minimum": 0 }
+        "usd": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "null when the cost cannot be confirmed."
+        },
+        "prompt_tokens": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "completion_tokens": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
       }
     },
     "result": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["verdict", "reason"],
+      "required": [
+        "verdict",
+        "reason"
+      ],
       "description": "What the author's run of the check gave. Fixed code decides it, never a model.",
       "properties": {
-        "verdict": { "enum": ["PASS", "FAIL", "CANNOT CHECK"] },
-        "reason": { "type": "string", "maxLength": 2000 }
+        "verdict": {
+          "enum": [
+            "PASS",
+            "FAIL",
+            "CANNOT CHECK"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 2000
+        }
       }
+    },
+    "digest": {
+      "$ref": "#/definitions/sha256",
+      "description": "sha256 of the capsule's canonical JSON without this field. It shows the capsule changed after it was written; it is not a signature."
+    },
+    "parent": {
+      "$ref": "#/definitions/sha256",
+      "description": "The digest of the capsule this one re-runs, when it is a re-run."
     }
   },
   "definitions": {
-    "sha256": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "sha256": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
     "fileRef": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["path", "sha256"],
+      "required": [
+        "path",
+        "sha256"
+      ],
       "properties": {
-        "path": { "type": "string", "minLength": 1, "maxLength": 1000 },
-        "sha256": { "$ref": "#/definitions/sha256" }
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "sha256": {
+          "$ref": "#/definitions/sha256"
+        }
       }
     }
   }

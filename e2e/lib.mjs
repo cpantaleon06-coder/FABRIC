@@ -1,0 +1,69 @@
+// Shared by the end-to-end checks: Chrome, a scripted model's stream, and PASS/FAIL lines.
+import { existsSync, readdirSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { chromium } from "playwright-core";
+
+export const PROVIDER = "https://generativelanguage.googleapis.com/";
+// The main site opens under a host name that is not loopback, as in production: the runtime
+// then keeps the key in this origin's localStorage only. Chrome maps the name to its machine.
+export const WEB = "http://web.fabric.test:4173/";
+
+export function findChrome() {
+  if (process.env.CHROME) return process.env.CHROME;
+  const base = path.join(os.homedir(), ".cache", "ms-playwright");
+  for (const d of (existsSync(base) ? readdirSync(base) : []).filter((d) => d.startsWith("chromium-")).sort().reverse()) {
+    const chrome = path.join(base, d, "chrome-linux64", "chrome");
+    if (existsSync(chrome)) return chrome;
+  }
+  throw new Error("No Chrome found. Set CHROME.");
+}
+
+// Test-only flags: resolve web.fabric.test to the web machine, and give that http origin the
+// secure context (WebCrypto) that https gives in production.
+export const launch = () =>
+  chromium.launch({
+    executablePath: findChrome(),
+    args: ["--host-resolver-rules=MAP web.fabric.test 127.0.0.1", "--unsafely-treat-insecure-origin-as-secure=http://web.fabric.test:4173"],
+  });
+
+export function sse(delta) {
+  const finish = delta.tool_calls ? "tool_calls" : "stop";
+  const chunks = [
+    { model: "scripted", choices: [{ index: 0, delta, finish_reason: null }] },
+    { model: "scripted", choices: [{ index: 0, delta: {}, finish_reason: finish }], usage: { prompt_tokens: 10, completion_tokens: 5 } },
+  ];
+  return chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join("") + "data: [DONE]\n\n";
+}
+
+// Answer the browser's provider requests with reply(body), which returns a delta.
+export async function routeModel(context, reply) {
+  await context.route(`${PROVIDER}**`, async (route) => {
+    const req = route.request();
+    if (req.url().endsWith("/models")) return route.fulfill({ json: { data: [{ id: "scripted" }] } });
+    return route.fulfill({ status: 200, headers: { "Content-Type": "text/event-stream", "Access-Control-Allow-Origin": "*" }, body: sse(reply(JSON.parse(req.postData()))) });
+  });
+}
+
+export const toolCall = (name, args, n = 1) => ({ tool_calls: [{ index: 0, id: `c${n}`, type: "function", function: { name, arguments: JSON.stringify(args) } }] });
+
+export function checker() {
+  const results = [];
+  const check = (name, ok, detail = "") => {
+    results.push(!!ok);
+    console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? `\n      ${detail}` : ""}`);
+  };
+  const finish = () => {
+    const failed = results.filter((ok) => !ok).length;
+    console.log(failed ? `\n${failed} check(s) failed.` : `\nAll ${results.length} checks pass.`);
+    return failed ? 1 : 0;
+  };
+  return { check, finish, fail: () => results.push(false) };
+}
+
+export async function saveKey(page, url, key) {
+  await page.goto(url);
+  await page.locator("#ns-key").fill(key);
+  await page.locator("#ns-apply").click();
+  await page.waitForLoadState("load");
+}

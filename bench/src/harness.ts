@@ -10,7 +10,8 @@ import { fileURLToPath } from "node:url";
 import { Engine } from "../../apps/web/public/runtime/engine.js";
 // @ts-ignore: plain JavaScript module without types
 import { registerActions } from "../../apps/web/public/site-actions.js";
-import type { Exam, Verdict } from "./exams.ts";
+import { capsuleFromExamRun, runExamOnEngine, scrub, type Capsule, type Exam, type ExamRun } from "@fabric/core";
+export { scrub };
 
 export const ORIGIN = "http://127.0.0.1:8799";
 const SITE_DIR = fileURLToPath(new URL("../../apps/web/public/", import.meta.url));
@@ -18,26 +19,7 @@ const SITE_DIR = fileURLToPath(new URL("../../apps/web/public/", import.meta.url
 export type ModelSetup = { id: string; baseUrl: string; model: string; key: string };
 export type Prices = Record<string, { input_per_mtok_usd: number | null; output_per_mtok_usd: number | null }>;
 
-export type RunRecord = {
-  model_id: string;
-  model: string;
-  exam: string;
-  repeat: number;
-  started_at: string;
-  duration_ms: number;
-  verdict: Verdict;
-  reason: string;
-  answer: string | null;
-  error: string | null;
-  model_calls: number;
-  resp_models: string[];
-  prompt_tokens: number | null;
-  completion_tokens: number | null;
-  cost_usd: number | null;
-  tool_calls: string[];
-  trace_errors: string[];
-  attempt?: number;
-};
+export type RunRecord = ExamRun & { model_id: string; model: string; repeat: number; cost_usd: number | null; attempt?: number };
 
 let installed = false;
 let realFetch: typeof fetch = globalThis.fetch;
@@ -80,58 +62,34 @@ export function installBrowserShim() {
   };
 }
 
-export function scrub(text: string, secrets: string[]): string {
-  let out = text;
-  for (const s of secrets) if (s) out = out.split(s).join("[key]");
-  return out;
-}
-
 export async function runExam(setup: ModelSetup, exam: Exam, repeat: number, prices: Prices): Promise<RunRecord> {
   installBrowserShim();
-  const startedAt = new Date();
-  const t0 = performance.now();
   const engine = new Engine({ originUrl: ORIGIN, byokKey: setup.key, routerOverride: setup.baseUrl, modelOverride: setup.model });
-  engine.onConsent = async () => "decline"; // the bench network has no partners
-  let answer: string | null = null;
-  let error: string | null = null;
-  try {
-    await engine.loadTop();
-    const scope = { base: engine.top.base, network: engine.top.network.name };
-    registerActions({ register: (definition: any) => engine.actions.register(scope, definition) });
-    const result = await engine.runTurn(exam.prompt);
-    answer = String(result?.text ?? "");
-  } catch (err: any) {
-    error = scrub(String(err?.message ?? err), [setup.key]);
-  }
-  const ends = engine.trace.events.filter((e: any) => e.phase === "end");
-  const calls = ends.filter((e: any) => e.kind === "model_call");
-  const usages = calls.map((e: any) => e.usage).filter(Boolean);
-  const sum = (k: string) => (usages.length === calls.length && calls.length ? usages.reduce((n: number, u: any) => n + (u[k] ?? 0), 0) : null);
-  const promptTokens = sum("prompt_tokens");
-  const completionTokens = sum("completion_tokens");
+  const run = await runExamOnEngine(engine, exam, {
+    secrets: [setup.key],
+    register: (e) => registerActions({ register: (definition: any) => e.actions.register({ base: e.top.base, network: e.top.network.name }, definition) }),
+  });
   const price = prices[setup.id];
   const cost =
-    promptTokens != null && completionTokens != null && price?.input_per_mtok_usd != null && price?.output_per_mtok_usd != null
-      ? (promptTokens * price.input_per_mtok_usd + completionTokens * price.output_per_mtok_usd) / 1e6
+    run.prompt_tokens != null && run.completion_tokens != null && price?.input_per_mtok_usd != null && price?.output_per_mtok_usd != null
+      ? (run.prompt_tokens * price.input_per_mtok_usd + run.completion_tokens * price.output_per_mtok_usd) / 1e6
       : null;
-  const grade = answer == null ? { verdict: "CANNOT CHECK" as Verdict, reason: "no answer: " + error } : exam.grade(answer);
-  return {
-    model_id: setup.id,
+  return { model_id: setup.id, model: setup.model, repeat, cost_usd: cost, ...run };
+}
+
+// The capsule a run leaves, so anyone can import it and re-run its check on their own model.
+// FABRIC_SITE_URL is where the site is published (default: its local address).
+export async function capsuleForRun(rec: RunRecord, exam: Exam, setup: ModelSetup): Promise<Capsule> {
+  const manifest = JSON.parse(await readFile(path.join(SITE_DIR, "agent-manifest.json"), "utf8"));
+  const net = manifest.networks[0];
+  const network = JSON.parse(await readFile(path.join(SITE_DIR, net.hocon), "utf8"));
+  const site = (process.env.FABRIC_SITE_URL ?? "http://127.0.0.1:4173/").replace(/\/?$/, "/");
+  return capsuleFromExamRun(exam, rec, {
+    network,
+    networkUrl: site + net.name,
     model: setup.model,
-    exam: exam.id,
-    repeat,
-    started_at: startedAt.toISOString(),
-    duration_ms: Math.round(performance.now() - t0),
-    verdict: grade.verdict,
-    reason: grade.reason,
-    answer: answer == null ? null : scrub(answer, [setup.key]),
-    error,
-    model_calls: calls.length,
-    resp_models: [...new Set(calls.map((e: any) => e.respModel).filter(Boolean))] as string[],
-    prompt_tokens: promptTokens,
-    completion_tokens: completionTokens,
-    cost_usd: cost,
-    tool_calls: ends.filter((e: any) => e.kind === "tool").map((e: any) => String(e.name ?? e.tool ?? "?")),
-    trace_errors: ends.filter((e: any) => e.status === "error").map((e: any) => scrub(`${e.kind}: ${e.error ?? e.responseText ?? ""}`.slice(0, 300), [setup.key])),
-  };
+    provider: new URL(setup.baseUrl).host,
+    author: { agent: "fabric-bench" },
+    costUsd: rec.cost_usd,
+  });
 }

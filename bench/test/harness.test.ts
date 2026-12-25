@@ -1,7 +1,7 @@
 // Runs the official runtime in Node against a scripted router: no key, no network.
 import { describe, expect, it } from "vitest";
-import { EXAMS } from "../src/exams.ts";
-import { runExam, setUpstreamFetch } from "../src/harness.ts";
+import { EXAMS, regrade, verifyCapsule } from "@fabric/core";
+import { capsuleForRun, runExam, setUpstreamFetch } from "../src/harness.ts";
 
 const ROUTER = "https://router.test/v1";
 const KEY = "sk-test-not-a-real-key";
@@ -51,5 +51,13 @@ describe("harness on the official runtime", () => {
     expect(seen[0].body.stream_options).toEqual({ include_usage: true });
     // The published instructions reach the model.
     expect(JSON.stringify(seen[0].body.messages)).toContain("Kestrel Parts");
+    // The run leaves a sealed capsule whose own output re-grades to the same verdict.
+    const setup = { id: "scripted", baseUrl: ROUTER, model: "scripted", key: KEY };
+    const capsule = await capsuleForRun(rec, exam, setup);
+    expect(await verifyCapsule(capsule)).toMatchObject({ ok: true, intact: true });
+    expect(await regrade(capsule)).toMatchObject({ verdict: "PASS" });
+    expect(capsule.check).toMatchObject({ kind: "exam", exam_id: "E2-lookup", network_url: "http://127.0.0.1:4173/fabric_bench" });
+    expect(capsule.setup).toMatchObject({ model: "scripted", provider: "router.test" });
+    expect(JSON.stringify(capsule)).not.toContain(KEY);
   });
 });

@@ -168,6 +168,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@fabric/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       react:
         specifier: ^19.2.0
         version: 19.3.1
@@ -192,12 +195,20 @@ importers:
         version: 7.3.8
 
   bench:
+    dependencies:
+      '@fabric/core':
+        specifier: workspace:*
+        version: link:../packages/core
     devDependencies:
       vitest:
         specifier: ^3.2.4
         version: 3.2.7
 
   e2e:
+    dependencies:
+      '@fabric/core':
+        specifier: workspace:*
+        version: link:../packages/core
     devDependencies:
       playwright-core:
         specifier: ^1.57.0

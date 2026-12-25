@@ -4,8 +4,8 @@
 import { existsSync } from "node:fs";
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
-import { EXAMS } from "./exams.ts";
-import { runExam, scrub, type ModelSetup, type Prices, type RunRecord } from "./harness.ts";
+import { EXAMS } from "@fabric/core";
+import { capsuleForRun, runExam, scrub, type ModelSetup, type Prices, type RunRecord } from "./harness.ts";
 
 const ROOT = new URL("../../", import.meta.url);
 const envFile = new URL(".env", ROOT);
@@ -83,6 +83,8 @@ const stamp = new Date().toISOString().replace(/[:.]/g, "-");
 const outDir = new URL(`bench/results/${stamp}/`, ROOT);
 await mkdir(outDir, { recursive: true });
 const runsFile = new URL("runs.jsonl", outDir);
+const capsuleDir = new URL("capsules/", outDir);
+await mkdir(capsuleDir, { recursive: true });
 const total = repeats * exams.length * setups.length;
 console.log(`Writing ${total} runs to ${outDir.pathname}`);
 
@@ -104,6 +106,8 @@ for (let r = 1; r <= repeats; r++) {
         await new Promise((ok) => setTimeout(ok, retryWait));
       }
       records.push(rec);
+      const capsule = await capsuleForRun(rec, exam, setup);
+      await writeFile(new URL(`${capsule.id}.capsule.json`, capsuleDir), scrub(JSON.stringify(capsule, null, 2), secrets) + "\n");
       if (delay) await new Promise((ok) => setTimeout(ok, delay));
     }
   }

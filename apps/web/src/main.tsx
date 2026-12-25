@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./assistant.css";
+import { CapsulePanel } from "./CapsulePanel.tsx";
+import "./fabric.css";
 
 let booted = false; // the runtime fills the mount once; React may run effects twice in dev
 
 function App() {
   const [status, setStatus] = useState("Connecting the assistant…");
+  const [engine, setEngine] = useState<any>(null);
 
   useEffect(() => {
     if (booted) return;
@@ -15,6 +18,7 @@ function App() {
     import(/* @vite-ignore */ new URL("runtime/index.js", base).href)
       .then(({ boot }) => boot("#agent-app", { originUrl: base, sandboxWorkerUrl: new URL("runtime/sandbox-worker.js", base).href }))
       .then(({ engine }) => {
+        setEngine(engine);
         const needsKey = !engine.mockLLM && !engine.publisherFundedLLM && (!engine.byokKey || engine.byokKey === "demo");
         setStatus(needsKey ? "Add your AI provider key in AI model settings below. It stays in this browser." : "Assistant connected.");
       })
@@ -25,9 +29,10 @@ function App() {
   }, []);
 
   return (
-    <main style={{ maxWidth: 1100, margin: "0 auto", padding: "24px 16px", font: "16px/1.5 system-ui, sans-serif" }}>
+    <main className="fabric">
       <h1>Fabric</h1>
-      <p>It worked on my agent. Prove that it works on mine.</p>
+      <p className="lead">Agent work that arrives with its own check, so you can run it again on your own model.</p>
+      <CapsulePanel engine={engine} />
       <section id="assistant" className="assistant" aria-labelledby="assistant-heading">
         <h2 id="assistant-heading">Ask the Kestrel Parts bench network</h2>
         <p>

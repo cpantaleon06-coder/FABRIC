@@ -1,0 +1,58 @@
+# Work capsules
+
+A capsule is one piece of agent work with the check that proves it. The receiver runs the
+check again on their own setup. Fixed code decides PASS, FAIL or CANNOT CHECK; a model never
+decides.
+
+Schema: `packages/core/src/capsule.schema.json`. Fields:
+
+| Field | What it holds |
+| --- | --- |
+| `claim` | What the author says the work does. |
+| `output` | The answer, or the tail of a command's log. |
+| `evidence` | Logs, quotes, files or URLs, with sha256 where it applies. |
+| `check` | An exam (`exam_id`, `exam_digest`, `network_url`) or a command (`command`, `expect_exit_code`). |
+| `setup` | Model, provider, tools, limits, agent fingerprint, network digest. |
+| `cost` | USD when known (else `null`), and tokens. |
+| `result` | The author's verdict and the reason fixed code gave. |
+| `digest` | sha256 of everything else. It shows a change after writing; it is not a signature. |
+| `parent` | For a re-run: the digest of the capsule it re-runs. |
+
+## Three ways to check a capsule
+
+1. **Seal**: the schema holds and the digest matches.
+2. **Re-grade**: the check's fixed code, applied to the author's own output, gives the
+   verdict the author claims. No model, no cost.
+3. **Re-run**: the check runs on your setup. The result is a child capsule whose `parent`
+   is the author's capsule. Exam checks run in the site, on your model and key. Command
+   checks run where code can run, with the CLI.
+
+An exam's `exam_digest` names its version. A site with another version of the exam answers
+CANNOT CHECK instead of comparing answers graded two ways.
+
+## For coding agents (Claude Code, Codex)
+
+After finishing a task, write a capsule whose check is the command that proves it:
+
+```bash
+pnpm capsule command --claim "Adds rate limiting to the upload route" --agent claude-code --model claude-opus-5-5 --out work.capsule.json -- pnpm test
+```
+
+The command runs without a shell, so the capsule records exactly what ran. Exit 0 (or
+`--expect N`) is PASS.
+
+The receiver checks it and runs it on their own setup:
+
+```bash
+pnpm capsule verify work.capsule.json
+```
+
+```bash
+pnpm capsule rerun work.capsule.json --model their-model --agent codex --out mine.capsule.json --yes
+```
+
+`rerun` prints the command first and runs it only with `--yes`, because the command comes
+from the file. Exit codes: 0 PASS, 1 FAIL, 3 CANNOT CHECK or a changed capsule.
+
+The bench (`pnpm bench`) writes one exam capsule per run to
+`bench/results/<time>/capsules/`. Import them in the site under "Check a capsule".

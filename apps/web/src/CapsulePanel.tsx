@@ -1,0 +1,151 @@
+import { compareRuns, regrade, verifyCapsule, type Capsule, type Grade, type Verdict } from "@fabric/core";
+import { useEffect, useRef, useState } from "react";
+import { CannotRerun, rerunOnMyModel } from "./rerun.ts";
+import { deleteEntry, listEntries, putEntry, type Entry } from "./store.ts";
+
+const MAX_FILE_BYTES = 2 * 1024 * 1024;
+const short = (digest: string) => digest.replace("sha256:", "").slice(0, 12);
+
+function VerdictBadge({ verdict }: { verdict: Verdict }) {
+  const cls = verdict === "PASS" ? "pass" : verdict === "FAIL" ? "fail" : "cannot";
+  return <span className={`verdict ${cls}`}>{verdict}</span>;
+}
+
+function Cell({ title, grade, note }: { title: string; grade: Grade | null; note: string }) {
+  return (
+    <div className="cell">
+      <h4>{title}</h4>
+      {grade ? <VerdictBadge verdict={grade.verdict} /> : <span className="verdict none">Not run</span>}
+      {grade && <p className="reason">{grade.reason}</p>}
+      <p className="note">{note}</p>
+    </div>
+  );
+}
+
+function download(capsule: Capsule) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(capsule, null, 2) + "\n"], { type: "application/json" }));
+  const a = Object.assign(document.createElement("a"), { href: url, download: `${capsule.id}.capsule.json` });
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function CapsuleCard({ entry, engine, onChange }: { entry: Entry; engine: any; onChange: () => void }) {
+  const { capsule, mine } = entry;
+  const [running, setRunning] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const cmp = mine ? compareRuns(capsule, mine) : null;
+  const isExam = capsule.check.kind === "exam";
+
+  async function run() {
+    setRunning(true);
+    setProblem(null);
+    try {
+      await putEntry({ ...entry, mine: await rerunOnMyModel(capsule, engine) });
+      onChange();
+    } catch (err) {
+      setProblem(err instanceof CannotRerun ? err.message : `the run failed: ${(err as Error).message}`);
+    } finally {
+      setRunning(false);
+    }
+  }
+
+  const yours: Grade | null = mine ? mine.result : problem ? { verdict: "CANNOT CHECK", reason: problem } : null;
+  return (
+    <article className="capsule" aria-labelledby={`c-${short(capsule.digest)}`}>
+      <header>
+        <h3 id={`c-${short(capsule.digest)}`}>{capsule.claim}</h3>
+        <p className="meta">
+          From {capsule.author?.agent ?? "an unnamed agent"} · {new Date(capsule.created_at).toLocaleString()} · capsule {short(capsule.digest)} ·{" "}
+          {entry.intact ? <span className="seal ok">Seal intact</span> : <span className="seal bad">Changed after it was written</span>}
+        </p>
+      </header>
+
+      <div className="cells">
+        <Cell title="Author says" grade={capsule.result} note={`on ${capsule.setup.model}${capsule.setup.provider ? ` via ${capsule.setup.provider}` : ""}`} />
+        <Cell title="Re-graded here" grade={entry.regraded} note="the check's fixed code on the author's own output, no model" />
+        <Cell title="Your run" grade={yours} note={mine ? `on ${mine.setup.model}${mine.setup.provider ? ` via ${mine.setup.provider}` : ""}` : isExam ? "on your model, with your key" : "a command check runs where code can run"} />
+      </div>
+
+      {cmp && (
+        <p className="compare" role="status">
+          {cmp.agree == null ? "One side could not check, so the results cannot be compared." : cmp.agree ? "Your result agrees with the author's." : "Your result differs from the author's."}{" "}
+          {cmp.sameNetwork === false && "This site's network differs from the one the author ran. "}
+          {cmp.sameModel ? "Same model." : `Different model: ${capsule.setup.model} vs ${mine!.setup.model}.`}
+        </p>
+      )}
+
+      <div className="actions">
+        {isExam ? (
+          <button onClick={run} disabled={running || !entry.intact}>
+            {running ? "Running on your model…" : mine ? "Run again on my model" : "Run on my model"}
+          </button>
+        ) : (
+          <code className="cmd">pnpm capsule rerun {capsule.id}.capsule.json --yes</code>
+        )}
+        {mine && <button onClick={() => download(mine)}>Download my capsule</button>}
+        <button className="ghost" onClick={async () => { await deleteEntry(entry.digest); onChange(); }}>Remove</button>
+      </div>
+      {!entry.intact && <p className="warn">This capsule changed after it was written, so Fabric does not re-run it.</p>}
+
+      <details>
+        <summary>Output, evidence and setup</summary>
+        <h4>Author's output</h4>
+        <pre>{capsule.output.text || "(empty)"}</pre>
+        <h4>Check</h4>
+        <pre>{capsule.check.kind === "exam" ? `exam ${capsule.check.exam_id} on ${capsule.check.network_url}` : `command: ${capsule.check.command}`}</pre>
+        <h4>Evidence</h4>
+        <ul>{capsule.evidence.map((e, i) => <li key={i}>{e.kind}: {e.ref}</li>)}</ul>
+        <h4>Setup</h4>
+        <pre>{JSON.stringify(capsule.setup, null, 2)}</pre>
+        {mine && (<><h4>Your output</h4><pre>{mine.output.text || "(empty)"}</pre></>)}
+      </details>
+    </article>
+  );
+}
+
+export function CapsulePanel({ engine }: { engine: any }) {
+  const [entries, setEntries] = useState<Entry[]>([]);
+  const [messages, setMessages] = useState<string[]>([]);
+  const [dragging, setDragging] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const refresh = () => listEntries().then(setEntries).catch((e) => setMessages([`Could not read saved capsules: ${e.message}`]));
+  useEffect(() => void refresh(), []);
+
+  // Each file is untrusted: size limit, JSON parse, schema, then the seal.
+  async function importFiles(files: FileList | File[]) {
+    const notes: string[] = [];
+    for (const file of Array.from(files)) {
+      if (file.size > MAX_FILE_BYTES) { notes.push(`${file.name}: larger than 2 MB, not imported.`); continue; }
+      let data: unknown;
+      try { data = JSON.parse(await file.text()); } catch { notes.push(`${file.name}: not JSON.`); continue; }
+      const v = await verifyCapsule(data);
+      if (!v.ok) { notes.push(`${file.name}: not a valid capsule (${v.errors.slice(0, 3).join("; ")}).`); continue; }
+      await putEntry({ digest: v.capsule.digest, capsule: v.capsule, intact: v.intact, regraded: await regrade(v.capsule), imported_at: new Date().toISOString() });
+      notes.push(`${file.name}: imported${v.intact ? "" : ", but it changed after it was written"}.`);
+    }
+    setMessages(notes);
+    refresh();
+  }
+
+  return (
+    <section id="capsules" className="capsules" aria-labelledby="capsules-heading">
+      <h2 id="capsules-heading">Check a capsule</h2>
+      <p>
+        A capsule is a piece of agent work with the check that proves it. Import one to see what its author claims, what the check's
+        fixed code says about the author's own output, and what you get when you run the check on your own model.
+      </p>
+      <div
+        className={`drop ${dragging ? "over" : ""}`}
+        onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(e) => { e.preventDefault(); setDragging(false); importFiles(e.dataTransfer.files); }}
+      >
+        <label htmlFor="capsule-files">Import capsule files</label>
+        <input id="capsule-files" ref={input} type="file" accept=".json,application/json" multiple onChange={(e) => e.target.files && importFiles(e.target.files)} />
+        <p className="note">or drop them here. They stay in this browser.</p>
+      </div>
+      {messages.length > 0 && <ul className="messages" role="status">{messages.map((m, i) => <li key={i}>{m}</li>)}</ul>}
+      {entries.map((e) => <CapsuleCard key={e.digest} entry={e} engine={engine} onChange={refresh} />)}
+    </section>
+  );
+}

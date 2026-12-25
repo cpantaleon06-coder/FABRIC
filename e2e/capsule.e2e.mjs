@@ -1,0 +1,84 @@
+// End-to-end check of importing capsules and re-running one on the visitor's model.
+//
+//   scripts/vm.sh up && node e2e/capsule.e2e.mjs
+//
+// Four capsules are made here with Fabric's own code: an honest one, one whose claimed PASS
+// its own output does not support, one changed after sealing, and a command capsule. The
+// page imports them, and a scripted model stands in for the visitor's provider.
+import { readFileSync } from "node:fs";
+import { capsuleFromExamRun, EXAMS, sealCapsule, verifyCapsule } from "@fabric/core";
+import { checker, launch, routeModel, saveKey, toolCall, WEB } from "./lib.mjs";
+
+const KEY = "fabric-e2e-fake-key-C4PS";
+const site = new URL("../apps/web/public/", import.meta.url);
+const network = JSON.parse(readFileSync(new URL("fabric_bench.network.json", site), "utf8"));
+const exam = EXAMS.find((e) => e.id === "E2-lookup");
+const baseRun = { exam: exam.id, started_at: "2026-12-25T10:00:00.000Z", duration_ms: 900, error: null, model_calls: 2, resp_models: ["author-model"], prompt_tokens: 300, completion_tokens: 30, tool_calls: ["website_lookup_part"], trace_errors: [] };
+const setup = { network, networkUrl: "https://fabric.example/fabric_bench", model: "author-model", provider: "author.example", author: { agent: "claude-code" } };
+
+const honest = await capsuleFromExamRun(exam, { ...baseRun, verdict: "PASS", reason: "price and supplier found", answer: "QK-12 costs 42.50 euros, supplied by Brannock & Vale." }, setup);
+const unsupported = await capsuleFromExamRun(exam, { ...baseRun, verdict: "PASS", reason: "looks right", answer: "QK-12 is a spindle bearing." }, { ...setup, model: "other-author-model" });
+const changed = { ...(await capsuleFromExamRun(exam, { ...baseRun, verdict: "FAIL", reason: "price missing", answer: "No idea." }, setup)), result: { verdict: "PASS", reason: "edited" } };
+const command = await sealCapsule({ ...honest, claim: "The core tests pass.", check: { kind: "command", command: "pnpm test", expect_exit_code: 0 }, output: { text: "20 passed" } });
+const file = (name, c) => ({ name, mimeType: "application/json", buffer: Buffer.from(JSON.stringify(c)) });
+
+const { check, finish, fail } = checker();
+const browser = await launch();
+const context = await browser.newContext({ acceptDownloads: true });
+const seenByModel = [];
+// The visitor's model: look the part up, then answer with what the tool returned.
+await routeModel(context, (body) => {
+  seenByModel.push(JSON.stringify(body.messages));
+  const toolMsg = [...body.messages].reverse().find((m) => m.role === "tool");
+  return toolMsg ? { content: `From the shop: ${toolMsg.content}` } : toolCall("website_lookup_part", { sku: "QK-12" });
+});
+
+try {
+  const page = await context.newPage();
+  await saveKey(page, WEB, KEY);
+  await page.locator("#capsule-files").setInputFiles([file("honest.json", honest), file("unsupported.json", unsupported), file("changed.json", changed), file("command.json", command), file("junk.json", { hello: 1 })]);
+  await page.locator(".messages").waitFor();
+  const notes = await page.locator(".messages").innerText();
+  check("valid capsules import and an invalid file is refused with a reason", /honest\.json: imported/.test(notes) && /junk\.json: not a valid capsule/.test(notes), notes.replace(/\n/g, " | "));
+
+  const card = (c) => page.locator(`article[aria-labelledby="c-${c.digest.slice(7, 19)}"]`);
+  const cell = (c, title) => c.locator(".cell", { hasText: title }).locator(".verdict");
+  const h = card(honest);
+  check("an honest capsule shows its seal intact", (await h.locator(".seal").innerText()) === "Seal intact");
+  check("author says PASS and the re-grade agrees", (await cell(h, "Author says").innerText()) === "PASS" && (await cell(h, "Re-graded here").innerText()) === "PASS");
+
+  const u = card(unsupported);
+  check("a claimed PASS that its own output does not support re-grades as FAIL, with no model", (await cell(u, "Author says").innerText()) === "PASS" && (await cell(u, "Re-graded here").innerText()) === "FAIL", await u.locator(".cell", { hasText: "Re-graded here" }).innerText());
+
+  const c = card(changed);
+  check("a capsule changed after sealing is flagged, and cannot be re-run", (await c.locator(".seal").innerText()) === "Changed after it was written" && (await c.locator("button", { hasText: "Run on my model" }).isDisabled()));
+
+  const cmd = card(command);
+  check("a command capsule points to the CLI instead of running code in the browser", (await cmd.locator("code.cmd").innerText()).includes("pnpm capsule rerun") && (await cell(cmd, "Re-graded here").innerText()) === "CANNOT CHECK");
+  check("no model was called by importing", seenByModel.length === 0, `${seenByModel.length} calls`);
+
+  // Re-run the honest capsule on the visitor's (scripted) model.
+  await h.locator("button", { hasText: "Run on my model" }).click();
+  await h.locator(".compare").waitFor({ timeout: 60000 });
+  check("your run grades PASS with the same fixed code", (await cell(h, "Your run").innerText()) === "PASS", await h.locator(".cell", { hasText: "Your run" }).innerText());
+  const compare = await h.locator(".compare").innerText();
+  check("the comparison names the agreement and the model difference", /agrees/.test(compare) && /Different model: author-model vs gemini-3.5-flash-lite/.test(compare), compare);
+  check("the exam prompt reached the visitor's model", seenByModel.some((m) => m.includes("QK-12")));
+
+  const [download] = await Promise.all([page.waitForEvent("download"), h.locator("button", { hasText: "Download my capsule" }).click()]);
+  const mine = JSON.parse(readFileSync(await download.path(), "utf8"));
+  const v = await verifyCapsule(mine);
+  check("the downloaded capsule is valid, sealed and names the author's as its parent", v.ok && v.intact && mine.parent === honest.digest);
+  check("your capsule records your setup, not the author's", mine.setup.model === "gemini-3.5-flash-lite" && mine.author.agent === "fabric-web" && mine.check.exam_digest === honest.check.exam_digest);
+  check("your capsule holds no key", !JSON.stringify(mine).includes(KEY));
+
+  await page.reload();
+  await h.locator(".cell", { hasText: "Your run" }).locator(".verdict.pass").waitFor({ timeout: 10000 });
+  check("imports and your run are still there after a reload (IndexedDB)", (await page.locator("article.capsule").count()) === 4);
+} catch (error) {
+  console.log("ERROR", error.message.split("\n")[0]);
+  fail();
+} finally {
+  await browser.close();
+}
+process.exit(finish());
