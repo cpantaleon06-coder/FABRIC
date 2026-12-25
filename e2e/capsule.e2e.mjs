@@ -26,10 +26,14 @@ const { check, finish, fail } = checker();
 const browser = await launch();
 const context = await browser.newContext({ acceptDownloads: true });
 const seenByModel = [];
+const models = [];
+let failMode = false; // later: the visitor's model answers badly, unless an agent runs on repair-model
 // The visitor's model: look the part up, then answer with what the tool returned.
 await routeModel(context, (body) => {
   seenByModel.push(JSON.stringify(body.messages));
+  models.push(body.model);
   const toolMsg = [...body.messages].reverse().find((m) => m.role === "tool");
+  if (failMode && body.model !== "repair-model") return { content: "I could not find it." };
   return toolMsg ? { content: `From the shop: ${toolMsg.content}` } : toolCall("website_lookup_part", { sku: "QK-12" });
 });
 
@@ -75,8 +79,31 @@ try {
   await page.reload();
   await h.locator(".cell", { hasText: "Your run" }).locator(".verdict.pass").waitFor({ timeout: 10000 });
   check("imports and your run are still there after a reload (IndexedDB)", (await page.locator("article.capsule").count()) === 4);
+
+  // Repair: your run fails, you approve one substitution, the repaired run passes.
+  failMode = true;
+  check("no repair is offered while your run passes", (await h.locator("form.repair").count()) === 0);
+  await u.locator("button:enabled", { hasText: "Run on my model" }).click();
+  await u.locator(".compare").waitFor({ timeout: 60000 });
+  check("your run fails on the weak model", (await cell(u, "Your run").innerText()) === "FAIL");
+  const form = u.locator("form.repair");
+  await form.locator("select").selectOption("fabric_lead");
+  const before = models.length;
+  await form.locator("input").fill("repair-model");
+  check("the repair says exactly what changes before it runs", (await form.locator(".note").innerText()).includes("fabric_lead uses repair-model instead of gemini-3.5-flash-lite") && models.length === before);
+  await form.locator("button").click();
+  await u.locator(".cell", { hasText: "Repaired run" }).waitFor({ timeout: 60000 });
+  check("the repaired run passes with the same exam and grading", (await cell(u, "Repaired run").innerText()) === "PASS");
+  check("the substituted agent ran on the substitute model", models.slice(before).includes("repair-model"));
+  const [rd] = await Promise.all([page.waitForEvent("download"), u.locator("button", { hasText: "Download the repair capsule" }).click()]);
+  const [md] = await Promise.all([page.waitForEvent("download"), u.locator("button", { hasText: "Download my capsule" }).click()]);
+  const repaired = JSON.parse(readFileSync(await rd.path(), "utf8"));
+  const mineU = JSON.parse(readFileSync(await md.path(), "utf8"));
+  const rv = await verifyCapsule(repaired);
+  check("the repair capsule is sealed, a child of your run, with its own network digest", rv.ok && rv.intact && repaired.parent === mineU.digest && mineU.parent === unsupported.digest && repaired.setup.network_digest !== mineU.setup.network_digest, repaired.claim);
 } catch (error) {
   console.log("ERROR", error.message.split("\n")[0]);
+  console.log((await context.pages()[0]?.locator("article.capsule").allInnerTexts().catch(() => [])).join("\n---\n").replace(/\n+/g, " | ").slice(0, 2500));
   fail();
 } finally {
   await browser.close();

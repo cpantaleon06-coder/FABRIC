@@ -1,4 +1,4 @@
-import { compareRuns, regrade, verifyCapsule, type Capsule, type Grade, type Verdict } from "@fabric/core";
+import { agentsOf, compareRuns, regrade, verifyCapsule, type Capsule, type Grade, type Verdict } from "@fabric/core";
 import { useEffect, useRef, useState } from "react";
 import { CannotRerun, rerunOnMyModel } from "./rerun.ts";
 import { deleteEntry, listEntries, putEntry, type Entry } from "./store.ts";
@@ -29,7 +29,40 @@ function download(capsule: Capsule) {
   URL.revokeObjectURL(url);
 }
 
-function CapsuleCard({ entry, engine, onChange }: { entry: Entry; engine: any; onChange: () => void }) {
+// Substitute one agent's model after your run fails. Nothing runs until the visitor approves
+// exactly what changes.
+function RepairForm({ entry, engine, agents, onChange }: { entry: Entry; engine: any; agents: string[]; onChange: () => void }) {
+  const [agent, setAgent] = useState(agents[0] ?? "");
+  const [model, setModel] = useState("");
+  const [running, setRunning] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const mine = entry.mine!;
+  async function approve(e: React.FormEvent) {
+    e.preventDefault();
+    setRunning(true);
+    setProblem(null);
+    try {
+      await putEntry({ ...entry, repaired: await rerunOnMyModel(entry.capsule, engine, { agent, model: model.trim(), parent: mine }) });
+      onChange();
+    } catch (err) {
+      setProblem((err as Error).message);
+    } finally {
+      setRunning(false);
+    }
+  }
+  return (
+    <form className="repair" onSubmit={approve}>
+      <h4>Repair</h4>
+      <label>Agent <select value={agent} onChange={(e) => setAgent(e.target.value)}>{agents.map((a) => <option key={a}>{a}</option>)}</select></label>
+      <label>Substitute model <input value={model} onChange={(e) => setModel(e.target.value)} required placeholder="a model your provider offers" /></label>
+      <p className="note">For this run only, {agent || "the agent"} uses {model.trim() || "the substitute model"} instead of {mine.setup.model}. The other agents, the exam and its grading stay the same.</p>
+      <button disabled={running || !model.trim() || !engine}>{running ? "Running the repair…" : "Approve and run the repair"}</button>
+      {problem && <p className="warn">{problem}</p>}
+    </form>
+  );
+}
+
+function CapsuleCard({ entry, engine, agents, onChange }: { entry: Entry; engine: any; agents: string[]; onChange: () => void }) {
   const { capsule, mine } = entry;
   const [running, setRunning] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -64,6 +97,7 @@ function CapsuleCard({ entry, engine, onChange }: { entry: Entry; engine: any; o
         <Cell title="Author says" grade={capsule.result} note={`on ${capsule.setup.model}${capsule.setup.provider ? ` via ${capsule.setup.provider}` : ""}`} />
         <Cell title="Re-graded here" grade={entry.regraded} note="the check's fixed code on the author's own output, no model" />
         <Cell title="Your run" grade={yours} note={mine ? `on ${mine.setup.model}${mine.setup.provider ? ` via ${mine.setup.provider}` : ""}` : isExam ? "on your model, with your key" : "a command check runs where code can run"} />
+        {entry.repaired && <Cell title="Repaired run" grade={entry.repaired.result} note={entry.repaired.claim.split(",")[0]} />}
       </div>
 
       {cmp && (
@@ -76,8 +110,8 @@ function CapsuleCard({ entry, engine, onChange }: { entry: Entry; engine: any; o
 
       <div className="actions">
         {isExam ? (
-          <button onClick={run} disabled={running || !entry.intact}>
-            {running ? "Running on your model…" : mine ? "Run again on my model" : "Run on my model"}
+          <button onClick={run} disabled={running || !entry.intact || !engine}>
+            {!engine ? "Starting the assistant…" : running ? "Running on your model…" : mine ? "Run again on my model" : "Run on my model"}
           </button>
         ) : (
           <code className="cmd">pnpm capsule rerun {capsule.id}.capsule.json --yes</code>
@@ -85,6 +119,8 @@ function CapsuleCard({ entry, engine, onChange }: { entry: Entry; engine: any; o
         {mine && <button onClick={() => download(mine)}>Download my capsule</button>}
         <button className="ghost" onClick={async () => { await deleteEntry(entry.digest); onChange(); }}>Remove</button>
       </div>
+      {mine && mine.result.verdict !== "PASS" && agents.length > 0 && <RepairForm entry={entry} engine={engine} agents={agents} onChange={onChange} />}
+      {entry.repaired && <button className="ghost" onClick={() => download(entry.repaired!)}>Download the repair capsule</button>}
       {!entry.intact && <p className="warn">This capsule changed after it was written, so Fabric does not re-run it.</p>}
 
       <details>
@@ -108,6 +144,13 @@ export function CapsulePanel({ engine }: { engine: any }) {
   const [messages, setMessages] = useState<string[]>([]);
   const [dragging, setDragging] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const [agents, setAgents] = useState<string[]>([]);
+  useEffect(() => {
+    const base = new URL("./", document.baseURI);
+    fetch(new URL("agent-manifest.json", base)).then((r) => r.json())
+      .then((m) => fetch(new URL(m.networks[0].hocon, base))).then((r) => r.json())
+      .then((n) => setAgents(agentsOf(n))).catch(() => setAgents([]));
+  }, []);
   const refresh = () => listEntries().then(setEntries).catch((e) => setMessages([`Could not read saved capsules: ${e.message}`]));
   useEffect(() => void refresh(), []);
 
@@ -145,7 +188,7 @@ export function CapsulePanel({ engine }: { engine: any }) {
         <p className="note">or drop them here. They stay in this browser.</p>
       </div>
       {messages.length > 0 && <ul className="messages" role="status">{messages.map((m, i) => <li key={i}>{m}</li>)}</ul>}
-      {entries.map((e) => <CapsuleCard key={e.digest} entry={e} engine={engine} onChange={refresh} />)}
+      {entries.map((e) => <CapsuleCard key={e.digest} entry={e} engine={engine} agents={agents} onChange={refresh} />)}
     </section>
   );
 }

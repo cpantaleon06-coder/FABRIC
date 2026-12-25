@@ -31,6 +31,7 @@ machine() { # name site-folder host-port open-as
 
 case "${1:-}" in
   up)
+    "$0" down
     pnpm --dir "$ROOT/apps/web" exec vite build --logLevel warn
     mkdir -p "$LOGS" && rm -f "$LOGS"/*.jsonl && chmod 777 "$LOGS"
     docker network inspect "$NET" >/dev/null 2>&1 || docker network create "$NET" >/dev/null

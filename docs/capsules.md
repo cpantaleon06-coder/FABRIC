@@ -56,3 +56,14 @@ from the file. Exit codes: 0 PASS, 1 FAIL, 3 CANNOT CHECK or a changed capsule.
 
 The bench (`pnpm bench`) writes one exam capsule per run to
 `bench/results/<time>/capsules/`. Import them in the site under "Check a capsule".
+
+## Credit and repair
+
+- **Credit per agent** (`pnpm credit --model gemini:<model>`): Shapley values over the lead
+  agent's tools. Each coalition's network (`withoutTools`) runs every exam; a tool's credit
+  is the average number of exams it adds. Exact, so 2^n coalitions: keep players few.
+  Partners are left out (they need a consent card). Results go to `bench/results/credit-*/`.
+- **Repair** (site, after your run fails): pick an agent and a substitute model, read what
+  changes, approve. Only that agent's model changes (`withAgentModel`); the exam and its
+  grading stay the same. The repaired run is a child capsule of your run, so the family
+  tree reads author, your run, repair.

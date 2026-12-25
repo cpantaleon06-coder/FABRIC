@@ -30,3 +30,8 @@
 .actions button:focus-visible { outline: 3px solid #93b4f5; outline-offset: 2px; }
 .cmd { background: #f6f8fa; padding: 4px 8px; border-radius: 6px; font-size: 0.85rem; }
 .capsule pre { white-space: pre-wrap; background: #f6f8fa; padding: 8px; border-radius: 8px; max-height: 240px; overflow: auto; }
+.repair { display: grid; gap: 8px; margin: 12px 0; padding: 12px; border: 1px solid #d5dae0; border-radius: 10px; justify-items: start; }
+.repair h4 { margin: 0; }
+.repair label { display: grid; gap: 2px; }
+.repair input, .repair select { font: inherit; padding: 4px 8px; }
+.repair button { font: inherit; padding: 6px 14px; border-radius: 8px; border: 1px solid #2563eb; background: #2563eb; color: #fff; }

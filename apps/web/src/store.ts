@@ -8,6 +8,7 @@ export type Entry = {
   regraded: Grade;
   imported_at: string;
   mine?: Capsule; // the visitor's re-run, a child capsule of `capsule`
+  repaired?: Capsule; // an approved repair of `mine`, its child capsule
 };
 
 const open = () =>

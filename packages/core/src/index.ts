@@ -14,6 +14,7 @@ import type { ExamRun } from "./run.ts";
 
 export * from "./exams.ts";
 export * from "./run.ts";
+export * from "./team.ts";
 
 export type Sha256 = string; // "sha256:" + 64 hex digits
 
@@ -124,6 +125,7 @@ export type ExamSetup = {
   author?: Capsule["author"];
   parent?: Sha256;
   costUsd?: number | null;
+  claim?: string; // replaces the default claim, such as for a repair
 };
 
 // A sealed capsule for one exam run. The claim says what was run, never more than the result.
@@ -138,7 +140,7 @@ export async function capsuleFromExamRun(exam: Exam, run: ExamRun, setup: ExamSe
     created_at: new Date().toISOString(),
     ...(setup.parent ? { parent: setup.parent } : {}),
     ...(setup.author ? { author: setup.author } : {}),
-    claim: `The ${name} network gives a passing answer to exam ${exam.id} (${exam.title}) on ${setup.model}.`,
+    claim: setup.claim ?? `The ${name} network gives a passing answer to exam ${exam.id} (${exam.title}) on ${setup.model}.`,
     output: answer == null ? { text: "" } : { text: answer },
     evidence: [
       { kind: "log", ref: `${run.model_calls} model calls; tools called: ${run.tool_calls.join(", ") || "none"}`, sha256: await sha256(canonicalJson(run)) },
