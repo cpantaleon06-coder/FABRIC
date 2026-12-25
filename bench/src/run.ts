@@ -1,5 +1,5 @@
 // The slogan test: 1 network x 5 exams x 2 models x 3 repeats = 30 runs.
-// Usage (from the repo root): node bench/src/run.ts [--repeats 3] [--exams E1-math,E2-lookup] [--models deepseek,gemini] [--delay-ms 3000] [--list-models]
+// Usage (from the repo root): node bench/src/run.ts [--repeats 3] [--exams E1-math,E2-lookup] [--models deepseek,gemini:gemini-3.6-flash] [--delay-ms 3000] [--list-models]
 // Keys come from the repo's .env (see .env.example). They are never written to the results.
 import { existsSync } from "node:fs";
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
@@ -30,7 +30,9 @@ const PROVIDERS: Record<string, { key: string; base: string; model: string }> = 
 
 const setups: ModelSetup[] = [];
 const problems: string[] = [];
-for (const id of args.models!.split(",")) {
+// Each entry is a provider id, or provider:model to override that provider's model.
+for (const entry of args.models!.split(",")) {
+  const [id, modelOverride] = entry.split(/:(.*)/s);
   const p = PROVIDERS[id];
   if (!p) {
     problems.push(`unknown model id ${id}`);
@@ -38,11 +40,11 @@ for (const id of args.models!.split(",")) {
   }
   const key = process.env[p.key] ?? "";
   const baseUrl = (process.env[p.base] ?? "").replace(/\/$/, "");
-  const model = process.env[p.model] ?? "";
+  const model = modelOverride || process.env[p.model] || "";
   if (!key) problems.push(`${p.key} is not set in .env`);
   if (!baseUrl) problems.push(`${p.base} is not set in .env`);
   if (!model && !args["list-models"]) problems.push(`${p.model} is not set in .env (run with --list-models to see the ids)`);
-  setups.push({ id, baseUrl, model, key });
+  setups.push({ id: modelOverride ? entry : id, baseUrl, model, key });
 }
 const secrets = setups.map((s) => s.key);
 if (problems.length) {
@@ -64,7 +66,9 @@ if (args["list-models"]) {
 }
 
 const pricesFile = new URL("bench/prices.json", ROOT);
-const prices: Prices = JSON.parse(await readFile(pricesFile, "utf8"));
+const providerPrices: Prices = JSON.parse(await readFile(pricesFile, "utf8"));
+// A listed price is for the provider's default model only; an overridden model gets no price.
+const prices: Prices = Object.fromEntries(setups.map((s) => [s.id, providerPrices[s.id]]).filter(([, v]) => v));
 const exams = args.exams!.split(",").map((id) => {
   const e = EXAMS.find((x) => x.id === id);
   if (!e) throw new Error(`unknown exam ${id}`);

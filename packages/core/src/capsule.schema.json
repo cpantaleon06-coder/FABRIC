@@ -1,0 +1,123 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://fabric.dev/schemas/capsule-1.json",
+  "title": "Fabric work capsule",
+  "description": "One piece of agent work with the check that lets a receiver run it again on their own setup.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["capsule_version", "id", "created_at", "claim", "output", "evidence", "check", "setup", "cost", "result"],
+  "properties": {
+    "capsule_version": { "const": 1 },
+    "id": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "created_at": { "type": "string", "format": "date-time" },
+    "author": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "maxLength": 200 },
+        "agent": { "type": "string", "maxLength": 200, "description": "The coding agent or app that wrote the capsule, such as claude-code or codex." }
+      }
+    },
+    "claim": { "type": "string", "minLength": 1, "maxLength": 2000, "description": "What the author says the work does." },
+    "output": {
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "text": { "type": "string", "maxLength": 100000 },
+        "files": { "type": "array", "maxItems": 500, "items": { "$ref": "#/definitions/fileRef" } }
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "ref"],
+        "properties": {
+          "kind": { "enum": ["log", "url", "file", "quote"] },
+          "ref": { "type": "string", "minLength": 1, "maxLength": 4000 },
+          "sha256": { "$ref": "#/definitions/sha256" }
+        }
+      }
+    },
+    "check": {
+      "description": "How to check the claim again. An exam runs in the browser; a command runs only where code can run, so the web app reports CANNOT CHECK for it.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "exam_id", "network_url"],
+          "properties": {
+            "kind": { "const": "exam" },
+            "exam_id": { "type": "string", "minLength": 1, "maxLength": 200 },
+            "network_url": { "type": "string", "pattern": "^https?://" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "command"],
+          "properties": {
+            "kind": { "const": "command" },
+            "command": { "type": "string", "minLength": 1, "maxLength": 4000 },
+            "expect_exit_code": { "type": "integer" }
+          }
+        }
+      ]
+    },
+    "setup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["model", "tools", "limits", "agent_fingerprint"],
+      "properties": {
+        "model": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "provider": { "type": "string", "maxLength": 200 },
+        "tools": { "type": "array", "maxItems": 200, "items": { "type": "string", "maxLength": 200 } },
+        "limits": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "max_steps": { "type": "integer", "minimum": 1 },
+            "max_tokens": { "type": "integer", "minimum": 1 },
+            "timeout_ms": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "agent_fingerprint": { "$ref": "#/definitions/sha256" }
+      }
+    },
+    "cost": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["usd"],
+      "properties": {
+        "usd": { "type": ["number", "null"], "minimum": 0, "description": "null when the cost cannot be confirmed." },
+        "prompt_tokens": { "type": ["integer", "null"], "minimum": 0 },
+        "completion_tokens": { "type": ["integer", "null"], "minimum": 0 }
+      }
+    },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["verdict", "reason"],
+      "description": "What the author's run of the check gave. Fixed code decides it, never a model.",
+      "properties": {
+        "verdict": { "enum": ["PASS", "FAIL", "CANNOT CHECK"] },
+        "reason": { "type": "string", "maxLength": 2000 }
+      }
+    }
+  },
+  "definitions": {
+    "sha256": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" },
+    "fileRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "sha256": { "$ref": "#/definitions/sha256" }
+      }
+    }
+  }
+}
