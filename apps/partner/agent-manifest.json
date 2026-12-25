@@ -1,0 +1,25 @@
+{
+  "networks": [
+    {
+      "name": "ostrava_belts",
+      "front_man": "ostrava_belts_desk",
+      "hocon": "./ostrava_belts.network.json",
+      "description": "Ostrava Belts, a belt supplier: answers lead times and minimum orders from its own catalog.",
+      "sample_queries": ["What is the lead time for LM-330?"]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
+    "mock": false,
+    "byok_router": "https://generativelanguage.googleapis.com/v1beta/openai"
+  },
+  "allowed_peers": [],
+  "peer_policy": { "mode": "closed", "deny_origins": [], "note": "Calls no partner site." },
+  "deployment": { "mode": "static" },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": ["get_lead_time"]
+  }
+}

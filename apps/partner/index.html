@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Ostrava Belts: lead times</title>
+    <link rel="agent-manifest" href="./agent-manifest.json">
+    <link rel="stylesheet" href="./assistant.css">
+  </head>
+  <body style="max-width: 1100px; margin: 0 auto; padding: 24px 16px; font: 16px/1.5 system-ui, sans-serif">
+    <h1>Ostrava Belts</h1>
+    <p>A belt supplier, used as the partner site in Fabric's demo. The data is made up.</p>
+    <table>
+      <thead><tr><th scope="col">SKU</th><th scope="col">Belt</th><th scope="col">Lead time</th><th scope="col">Minimum order</th></tr></thead>
+      <tbody><tr><td>LM-330</td><td>Drive belt</td><td>9 days</td><td>5</td></tr><tr><td>LM-410</td><td>Timing belt</td><td>14 days</td><td>2</td></tr></tbody>
+    </table>
+    <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
+      <h2 id="assistant-heading">Ask the order desk</h2>
+      <p class="assistant-note">Your messages go to the AI provider you choose in the settings below, with your own key.</p>
+      <p id="assistant-status" role="status">Connecting the assistant…</p>
+      <div id="agent-app">
+        <div data-ns-slot="header"></div>
+        <div class="assistant-panels"><div data-ns-slot="chat"></div><div data-ns-slot="agents"></div></div>
+        <div data-ns-slot="settings"></div>
+      </div>
+    </section>
+    <script type="module">
+      import { boot } from "./runtime/index.js";
+      const base = new URL("./", document.baseURI).href;
+      const status = document.getElementById("assistant-status");
+      boot("#agent-app", { originUrl: base, sandboxWorkerUrl: new URL("runtime/sandbox-worker.js", base).href })
+        .then(() => { status.textContent = "Assistant ready. Add your AI provider key in AI model settings if asked."; })
+        .catch((error) => { console.error(error); status.textContent = "The assistant could not load."; });
+    </script>
+  </body>
+</html>
