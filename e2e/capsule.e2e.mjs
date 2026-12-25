@@ -40,6 +40,10 @@ await routeModel(context, (body) => {
 try {
   const page = await context.newPage();
   await saveKey(page, WEB, KEY);
+  await page.locator("table.scores tbody tr").first().waitFor();
+  const rows = await page.locator("table.scores tbody tr").count();
+  const facts = await page.evaluate(async () => (await fetch("agent-facts.json")).json());
+  check("the passport shows one score per model and task, and no overall score", rows === facts.fabric.scores.length && rows > 0 && facts.evaluations.performanceScore === undefined, `${rows} rows`);
   await page.locator("#capsule-files").setInputFiles([file("honest.json", honest), file("unsupported.json", unsupported), file("changed.json", changed), file("command.json", command), file("junk.json", { hello: 1 })]);
   await page.locator(".messages").waitFor();
   const notes = await page.locator(".messages").innerText();

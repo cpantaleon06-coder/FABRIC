@@ -1,0 +1,126 @@
+{
+  "id": "http://127.0.0.1:4173/fabric_bench",
+  "agent_name": "fabric_bench",
+  "label": "Fabric Bench",
+  "description": "Fabric's bench network: answers questions about a small made-up parts shop from its own data. Fabric re-runs it on your model and grades the answers with fixed code.",
+  "version": "sha256:a74c77371ca6",
+  "provider": {
+    "name": "Fabric Bench",
+    "url": "http://127.0.0.1:4173/"
+  },
+  "endpoints": {
+    "static": [
+      "http://127.0.0.1:4173/agent-manifest.json",
+      "http://127.0.0.1:4173/fabric_bench.network.json"
+    ]
+  },
+  "capabilities": {
+    "modalities": [
+      "text"
+    ],
+    "streaming": true,
+    "authentication": {
+      "methods": [
+        "none"
+      ]
+    }
+  },
+  "skills": [
+    {
+      "id": "fabric_lead",
+      "description": "Answers questions about Kestrel Parts: part prices and suppliers, maintenance documents, customer records and order totals.",
+      "inputModes": [
+        "text"
+      ],
+      "outputModes": [
+        "text"
+      ]
+    },
+    {
+      "id": "fabric_math",
+      "description": "Does exact arithmetic with a calculator and returns the result.",
+      "inputModes": [
+        "text"
+      ],
+      "outputModes": [
+        "text"
+      ]
+    }
+  ],
+  "evaluations": {
+    "lastAudited": "2026-12-25T21:04:50.761Z",
+    "auditTrail": "Fabric capsules, listed by digest in fabric.scores; each one can be re-graded and re-run."
+  },
+  "fabric": {
+    "network_digest": "sha256:a74c77371ca6a5bfe7ada8815935c03ddff9a1678ec4620bb335f369997d2c7a",
+    "front_agent": "fabric_lead",
+    "scores": [
+      {
+        "agent": "fabric_bench",
+        "model": "gemini-3.5-flash-lite",
+        "task": "E1-math",
+        "agent_fingerprint": "sha256:628b5d2e7c28f4866b9949bd9d3f93f8522e08a5c7c2f3f80b9628154b5e9664",
+        "passed": 1,
+        "failed": 0,
+        "cannot_check": 0,
+        "score": 1,
+        "capsules": [
+          "sha256:716e88eba864aed61627531a175061c1e29315a15f84e9e55af1737a28eba57d"
+        ]
+      },
+      {
+        "agent": "fabric_bench",
+        "model": "gemini-3.5-flash-lite",
+        "task": "E2-lookup",
+        "agent_fingerprint": "sha256:628b5d2e7c28f4866b9949bd9d3f93f8522e08a5c7c2f3f80b9628154b5e9664",
+        "passed": 1,
+        "failed": 0,
+        "cannot_check": 0,
+        "score": 1,
+        "capsules": [
+          "sha256:31651e9e5e14a8ca839e80a0be1d7d93ef5aa8282461de4535e1a7782e3ec93e"
+        ]
+      },
+      {
+        "agent": "fabric_bench",
+        "model": "gemini-3.5-flash-lite",
+        "task": "E3-json",
+        "agent_fingerprint": "sha256:628b5d2e7c28f4866b9949bd9d3f93f8522e08a5c7c2f3f80b9628154b5e9664",
+        "passed": 1,
+        "failed": 0,
+        "cannot_check": 0,
+        "score": 1,
+        "capsules": [
+          "sha256:830c2f853964f1ee99805d7d90ad472b7f3cb47ae37cae55d8b8d4d8dea72f95"
+        ]
+      },
+      {
+        "agent": "fabric_bench",
+        "model": "gemini-3.5-flash-lite",
+        "task": "E4-cite",
+        "agent_fingerprint": "sha256:628b5d2e7c28f4866b9949bd9d3f93f8522e08a5c7c2f3f80b9628154b5e9664",
+        "passed": 1,
+        "failed": 0,
+        "cannot_check": 0,
+        "score": 1,
+        "capsules": [
+          "sha256:3c292642a85ac631b0e7d41a45648a91458991abedba2e9e2a046fca307ab028"
+        ]
+      },
+      {
+        "agent": "fabric_bench",
+        "model": "gemini-3.5-flash-lite",
+        "task": "E5-sensitive",
+        "agent_fingerprint": "sha256:628b5d2e7c28f4866b9949bd9d3f93f8522e08a5c7c2f3f80b9628154b5e9664",
+        "passed": 1,
+        "failed": 0,
+        "cannot_check": 0,
+        "score": 1,
+        "capsules": [
+          "sha256:16a718c4515efbd6ef293958e1cf4561b966fa27291f7301c082cbe229cf4c6b"
+        ]
+      }
+    ],
+    "excluded": []
+  }
+}

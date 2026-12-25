@@ -1,0 +1,28 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { buildPassport, capsuleFromExamRun, EXAMS, validatePassport } from "../src/index.ts";
+
+const site = new URL("../../../apps/web/public/", import.meta.url);
+const manifest = JSON.parse(readFileSync(new URL("agent-manifest.json", site), "utf8"));
+const network = JSON.parse(readFileSync(new URL("fabric_bench.network.json", site), "utf8"));
+const exam = EXAMS.find((e) => e.id === "E2-lookup")!;
+const run = (verdict: "PASS" | "FAIL", answer: string) => ({ exam: exam.id, started_at: "2026-12-25T10:00:00.000Z", duration_ms: 1, error: null, model_calls: 1, resp_models: [], prompt_tokens: null, completion_tokens: null, tool_calls: [], trace_errors: [], verdict, reason: "", answer });
+const make = (verdict: "PASS" | "FAIL", answer: string, model = "m1", url = "https://site.test/fabric_bench") => capsuleFromExamRun(exam, run(verdict, answer), { network, networkUrl: url, model });
+const good = "QK-12 costs 42.50 euros, supplied by Brannock & Vale.";
+
+describe("passport", () => {
+  it("meets the AgentFacts schema and has no global score", async () => {
+    const p = await buildPassport({ manifest, network, siteUrl: "https://site.test/", capsules: [] });
+    expect(validatePassport(p)).toEqual({ ok: true });
+    expect(validatePassport({ ...p, skills: undefined }).ok).toBe(false);
+    expect((p.evaluations as any).performanceScore).toBeUndefined();
+    expect(p.skills.map((s: any) => s.id)).toEqual(["fabric_lead", "fabric_math"]);
+  });
+  it("scores per model and task from trusted capsules only", async () => {
+    const tampered = { ...(await make("FAIL", "no")), result: { verdict: "PASS", reason: "edited" } };
+    const capsules = [await make("PASS", good), await make("FAIL", "no idea"), await make("PASS", good, "m2"), await make("PASS", "a bearing"), tampered, await make("PASS", good, "m1", "https://x.test/other")];
+    const p = await buildPassport({ manifest, network, siteUrl: "https://site.test/", capsules });
+    expect(p.fabric.scores.map((s) => [s.model, s.task, s.passed, s.failed, s.score])).toEqual([["m1", "E2-lookup", 1, 1, 0.5], ["m2", "E2-lookup", 1, 0, 1]]);
+    expect(p.fabric.excluded.map((e) => e.reason)).toEqual(["claims PASS, its own output re-grades FAIL", "changed after it was written", "another agent"]);
+  });
+});

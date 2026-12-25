@@ -34,3 +34,13 @@ describe("the two sites", () => {
     expect(bridge.actions.module).toBe("./bridge-actions.js");
   });
 });
+
+it("the published passport meets AgentFacts and matches the current network", async () => {
+  const { networkDigest, validatePassport } = await import("@fabric/core");
+  const pub = new URL("../../apps/web/public/", import.meta.url);
+  const passport = JSON.parse(readFileSync(new URL("agent-facts.json", pub), "utf8"));
+  const network = JSON.parse(readFileSync(new URL("fabric_bench.network.json", pub), "utf8"));
+  expect(validatePassport(passport)).toEqual({ ok: true });
+  // A stale passport describes another network: regenerate it with pnpm capsule passport.
+  expect(passport.fabric.network_digest).toBe(await networkDigest(network));
+});

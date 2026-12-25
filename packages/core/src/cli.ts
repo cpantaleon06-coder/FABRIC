@@ -12,12 +12,13 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { agentFingerprint, regrade, sealCapsule, sha256, verifyCapsule, type Capsule, type Grade } from "./index.ts";
+import { agentFingerprint, buildPassport, regrade, validatePassport, sealCapsule, sha256, verifyCapsule, type Capsule, type Grade } from "./index.ts";
 
 const LOG_TAIL = 4000; // characters of output kept in the capsule; the whole log is hashed
 
 const usage = (msg: string): never => {
-  console.error(`${msg}\nUsage: pnpm capsule command --claim TEXT [--model M] [--agent A] [--out FILE] [--expect N] -- CMD...\n       pnpm capsule verify FILE\n       pnpm capsule rerun FILE [--yes] [--model M] [--agent A] [--out FILE]`);
+  console.error(`${msg}\nUsage: pnpm capsule command --claim TEXT [--model M] [--agent A] [--out FILE] [--expect N] -- CMD...\n       pnpm capsule verify FILE\n       pnpm capsule rerun FILE [--yes] [--model M] [--agent A] [--out FILE]
+       pnpm capsule passport --site DIR --url SITE_URL [--out FILE] CAPSULE...`);
   process.exit(2);
 };
 const exitFor = (g: Grade) => (g.verdict === "PASS" ? 0 : g.verdict === "FAIL" ? 1 : 3);
@@ -31,6 +32,8 @@ const { values: opt, positionals } = parseArgs({
     out: { type: "string" },
     expect: { type: "string", default: "0" },
     yes: { type: "boolean", default: false },
+    site: { type: "string" },
+    url: { type: "string" },
   },
 });
 const [verb, ...rest] = positionals;
@@ -121,6 +124,21 @@ if (verb === "command") {
   console.error(`Author says: ${capsule.result.verdict} on ${capsule.setup.model}. Your result: ${mine.result.verdict} on ${mine.setup.model}.`);
   save(mine);
   process.exit(exitFor(mine.result));
+} else if (verb === "passport") {
+  // Write the site's passport (agent-facts.json) from capsules; untrusted ones are listed, not scored.
+  if (!opt.site || !opt.url) usage("--site and --url are required");
+  const site = opt.site!.replace(/\/?$/, "/");
+  const manifest = JSON.parse(readFileSync(site + "agent-manifest.json", "utf8"));
+  const network = JSON.parse(readFileSync(site + manifest.networks[0].hocon, "utf8"));
+  const capsules = rest.map((f) => { try { return JSON.parse(readFileSync(f, "utf8")); } catch { return null; } });
+  const passport = await buildPassport({ manifest, network, siteUrl: opt.url!.replace(/\/?$/, "/"), capsules });
+  const v = validatePassport(passport);
+  if (!v.ok) { console.error("The passport does not meet the AgentFacts schema:", v.errors.join("; ")); process.exit(1); }
+  const out = opt.out ?? site + "agent-facts.json";
+  writeFileSync(out, JSON.stringify(passport, null, 2) + "\n");
+  for (const s of passport.fabric.scores) console.log(`${s.task} on ${s.model}: ${s.passed} pass, ${s.failed} fail, ${s.cannot_check} cannot check`);
+  for (const e of passport.fabric.excluded) console.log(`left out ${e.capsule.slice(0, 19)}: ${e.reason}`);
+  console.log(`Wrote ${out}`);
 } else {
   usage(verb ? `Unknown command ${verb}` : "Give a command");
 }

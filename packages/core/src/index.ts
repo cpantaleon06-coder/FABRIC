@@ -15,6 +15,7 @@ import type { ExamRun } from "./run.ts";
 export * from "./exams.ts";
 export * from "./run.ts";
 export * from "./team.ts";
+export * from "./passport.ts";
 
 export type Sha256 = string; // "sha256:" + 64 hex digits
 

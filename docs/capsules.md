@@ -67,3 +67,18 @@ The bench (`pnpm bench`) writes one exam capsule per run to
   changes, approve. Only that agent's model changes (`withAgentModel`); the exam and its
   grading stay the same. The repaired run is a child capsule of your run, so the family
   tree reads author, your run, repair.
+
+## Passport
+
+`apps/web/public/agent-facts.json` is the site's passport. Its fields follow NANDA
+AgentFacts (schema copied unchanged to `packages/core/src/vendor/`). Fabric adds
+`fabric.scores`: one score per agent, model and task type (exam), with the agent
+fingerprint and the capsule digests behind it. A capsule counts only if its seal holds
+and its own output re-grades to the verdict it claims; the others are listed in
+`fabric.excluded` with the reason. There is no global score, so `performanceScore` is
+left out. Regenerate it when the network or the capsules change (a test fails if the
+network changed):
+
+```bash
+pnpm capsule passport --site apps/web/public --url http://127.0.0.1:4173/ bench/results/<time>/capsules/*.json
+```
