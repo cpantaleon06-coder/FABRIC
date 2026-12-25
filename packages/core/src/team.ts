@@ -1,3 +1,5 @@
+import { networkDigest } from "./index.ts"; // used only inside functions, so the import cycle is safe
+
 // Credit and repair for a team of agents (one network).
 //   shapley: each player's average marginal gain over every order of joining. Exact, so
 //     only for a few players (2^n coalitions, each measured by real exam runs).
@@ -60,4 +62,42 @@ export async function withNetwork<T>(url: string, network: unknown, fn: () => Pr
   } finally {
     globalThis.fetch = real;
   }
+}
+
+// Rename an agent and every reference to it.
+export function renameAgent(network: any, from: string, to: string): any {
+  const out = clone(network);
+  for (const t of out.tools ?? []) {
+    if (t.name === from) t.name = to;
+    if (Array.isArray(t.tools)) t.tools = t.tools.map((x: string) => (x === from ? to : x));
+  }
+  return out;
+}
+
+export type Team = { network: any; front: string };
+
+// A child team: a new lead that can call both parents' front agents. Agents and tools both
+// parents have must be identical, or the merge is refused. The parents' network digests are
+// written into the child, so a capsule's network_digest seals its family tree.
+export async function combineTeams(a: Team, b: Team, lead: { name: string; instructions: string }): Promise<any> {
+  if (a.front === b.front) throw new Error(`both teams' front agents are named ${a.front}: rename one first`);
+  const tools = clone(a.network.tools ?? []);
+  for (const t of b.network.tools ?? []) {
+    const same = tools.find((x: any) => x.name === t.name);
+    if (!same) tools.push(clone(t));
+    else if (JSON.stringify(same) !== JSON.stringify(t)) throw new Error(`both teams define ${t.name} differently`);
+  }
+  if (tools.some((t: any) => t.name === lead.name)) throw new Error(`a team already has an agent named ${lead.name}`);
+  const front = tools.find((t: any) => t.name === a.front);
+  return {
+    ...clone(a.network),
+    tools: [{ name: lead.name, function: clone(front?.function ?? { description: "Answers the visitor's request." }), instructions: lead.instructions, tools: [a.front, b.front] }, ...tools],
+    fabric_parents: [await networkDigest(a.network), await networkDigest(b.network)],
+  };
+}
+
+// The gate a child team must pass: every exam PASS. Anything else names what is missing.
+export function childGate(results: { exam: string; verdict: string }[], exams: string[]): { accepted: boolean; missing: string[] } {
+  const missing = exams.filter((id) => !results.some((r) => r.exam === id && r.verdict === "PASS"));
+  return { accepted: missing.length === 0, missing };
 }

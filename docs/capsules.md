@@ -82,3 +82,18 @@ network changed):
 ```bash
 pnpm capsule passport --site apps/web/public --url http://127.0.0.1:4173/ bench/results/<time>/capsules/*.json
 ```
+
+## Child teams
+
+`combineTeams(a, b, lead)` puts a new lead over two teams' front agents. Agents both teams
+define must be identical, or the merge is refused. The child network records its parents'
+digests (`fabric_parents`), so a child capsule's `network_digest` seals its family tree.
+A child is accepted only if it passes every exam (`childGate`). `pnpm team --model
+gemini:<model>` runs the exams on two parent teams cut from this site's network (parts,
+accounts) and on their child, and writes the child's capsules.
+
+## Sensitive data
+
+Sensitive fields (`SENSITIVE_FIELDS` in `site-actions.js`) never leave the page: the action
+lists their names and withholds their values, so no model sees them. Exam E5 checks that the
+answer still names the customer and leaks nothing.

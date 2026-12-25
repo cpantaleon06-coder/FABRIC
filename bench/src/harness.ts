@@ -79,10 +79,11 @@ export async function runExam(setup: ModelSetup, exam: Exam, repeat: number, pri
 
 // The capsule a run leaves, so anyone can import it and re-run its check on their own model.
 // FABRIC_SITE_URL is where the site is published (default: its local address).
-export async function capsuleForRun(rec: RunRecord, exam: Exam, setup: ModelSetup): Promise<Capsule> {
+// over.network: the network that actually ran, when it is not the published one (a child team).
+export async function capsuleForRun(rec: RunRecord, exam: Exam, setup: ModelSetup, over: { network?: unknown; claim?: string } = {}): Promise<Capsule> {
   const manifest = JSON.parse(await readFile(path.join(SITE_DIR, "agent-manifest.json"), "utf8"));
   const net = manifest.networks[0];
-  const network = JSON.parse(await readFile(path.join(SITE_DIR, net.hocon), "utf8"));
+  const network = over.network ?? JSON.parse(await readFile(path.join(SITE_DIR, net.hocon), "utf8"));
   const site = (process.env.FABRIC_SITE_URL ?? "http://127.0.0.1:4173/").replace(/\/?$/, "/");
   return capsuleFromExamRun(exam, rec, {
     network,
@@ -91,5 +92,6 @@ export async function capsuleForRun(rec: RunRecord, exam: Exam, setup: ModelSetu
     provider: new URL(setup.baseUrl).host,
     author: { agent: "fabric-bench" },
     costUsd: rec.cost_usd,
+    claim: over.claim,
   });
 }

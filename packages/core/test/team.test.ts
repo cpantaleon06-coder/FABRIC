@@ -36,3 +36,27 @@ describe("network edits", () => {
     await expect(fetch(url)).rejects.toThrow();
   });
 });
+
+import { childGate, combineTeams, renameAgent } from "../src/index.ts";
+
+describe("child teams", () => {
+  const a = { network: renameAgent(withoutTools(net, ["website_a"]), "lead", "a_lead"), front: "a_lead" };
+  const b = { network: renameAgent(withoutTools(net, ["math"]), "lead", "b_lead"), front: "b_lead" };
+  it("give a new lead both parents' fronts and record the parents", async () => {
+    const child = await combineTeams(a, b, { name: "lead", instructions: "split the work" });
+    expect(child.tools[0]).toMatchObject({ name: "lead", tools: ["a_lead", "b_lead"] });
+    expect(child.tools.map((t: any) => t.name).sort()).toEqual(["a_lead", "b_lead", "lead", "math", "website_a"]);
+    expect(child.fabric_parents).toHaveLength(2);
+    expect(child.max_steps).toBe(6);
+  });
+  it("refuse conflicting agents and clashing names", async () => {
+    const odd = { network: { tools: [{ name: "math", instructions: "other" }, { name: "c", instructions: "x", tools: ["math"] }] }, front: "c" };
+    await expect(combineTeams(a, odd, { name: "lead", instructions: "" })).rejects.toThrow(/math differently/);
+    await expect(combineTeams(a, a, { name: "lead", instructions: "" })).rejects.toThrow(/front agents/);
+    await expect(combineTeams(a, b, { name: "math", instructions: "" })).rejects.toThrow(/already has/);
+  });
+  it("accept a child only when it passes every exam", () => {
+    expect(childGate([{ exam: "E1", verdict: "PASS" }, { exam: "E2", verdict: "FAIL" }], ["E1", "E2"])).toEqual({ accepted: false, missing: ["E2"] });
+    expect(childGate([{ exam: "E1", verdict: "PASS" }], ["E1"]).accepted).toBe(true);
+  });
+});

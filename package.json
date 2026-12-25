@@ -13,6 +13,7 @@
     "check": "node scripts/check-sites.mjs",
     "bench": "pnpm --filter @fabric/bench run bench",
     "capsule": "node packages/core/src/cli.ts",
-    "credit": "node bench/src/credit.ts"
+    "credit": "node bench/src/credit.ts",
+    "team": "node bench/src/team.ts"
   }
 }

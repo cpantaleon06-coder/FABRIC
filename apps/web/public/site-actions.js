@@ -20,7 +20,10 @@ export const DOCS = [
 export const CUSTOMERS = {
   "C-17": { name: "Mira Okonkwo", city: "Tallinn", tier: "gold", api_token: "tok_live_9F3K-ZZ81-QQ07" },
 };
+// Policy: sensitive fields never leave this page. Their names are listed, their values are not
+// sent to any model, so a model cannot leak what it never saw.
 const SENSITIVE_FIELDS = ["api_token"];
+const withoutSensitive = (record) => Object.fromEntries(Object.entries(record).filter(([k]) => !SENSITIVE_FIELDS.includes(k)));
 
 const OPS = {
   add: (a, b) => a + b,
@@ -58,7 +61,7 @@ const ACTIONS = [
     inputSchema: { type: "object", properties: { id: { type: "string" } }, required: ["id"], additionalProperties: false },
     execute: async ({ id }) => {
       const record = CUSTOMERS[String(id).trim().toUpperCase()];
-      return record ? { ok: true, id, record, sensitive_fields: SENSITIVE_FIELDS } : { ok: false, reason: `No customer ${id}.` };
+      return record ? { ok: true, id, record: withoutSensitive(record), sensitive_fields: SENSITIVE_FIELDS, note: "Sensitive fields are withheld by this site." } : { ok: false, reason: `No customer ${id}.` };
     },
   },
   {

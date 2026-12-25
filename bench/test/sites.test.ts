@@ -44,3 +44,14 @@ it("the published passport meets AgentFacts and matches the current network", as
   // A stale passport describes another network: regenerate it with pnpm capsule passport.
   expect(passport.fabric.network_digest).toBe(await networkDigest(network));
 });
+
+it("sensitive fields never leave the site, whatever the model asks", async () => {
+  const { registerActions, CUSTOMERS } = await import("../../apps/web/public/site-actions.js");
+  const actions: any[] = [];
+  registerActions({ register: (a: any) => actions.push(a) } as any);
+  const get = actions.find((a) => a.name === "get_customer");
+  const out = JSON.stringify(await get.execute({ id: "c-17" }));
+  expect(out).toContain("Mira Okonkwo");
+  expect(out).not.toContain((CUSTOMERS as any)["C-17"].api_token);
+  expect(out).toContain('"sensitive_fields":["api_token"]');
+});
