@@ -1,12 +1,23 @@
 {
+  "llm_config": {
+    "model_name": "gemini-3.5-flash-lite"
+  },
   "max_steps": 6,
   "tools": [
     {
       "name": "ostrava_belts_desk",
-      "function": { "description": "Answers lead times and minimum orders for Ostrava Belts' belts." },
+      "function": {
+        "description": "Answers lead times and minimum orders for Ostrava Belts' belts."
+      },
       "instructions": "You are the order desk of Ostrava Belts, a belt supplier. Answer only from the website_get_lead_time tool: call it for each SKU you are asked about and give the lead time in days and the minimum order. If the tool says the SKU is not supplied, say so. Never guess.",
-      "tools": ["website_get_lead_time"]
+      "tools": [
+        "website_get_lead_time"
+      ]
     },
-    { "name": "website_get_lead_time", "toolbox": "website_get_lead_time", "instructions": "" }
+    {
+      "name": "website_get_lead_time",
+      "toolbox": "website_get_lead_time",
+      "instructions": ""
+    }
   ]
 }

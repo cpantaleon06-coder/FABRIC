@@ -2,11 +2,12 @@
 // and the runtime offers the names in "actions.agentTools" as website_<name> tools.
 // The bench (bench/src/harness.ts) imports this same file, so both run the same actions.
 // The shop data is made up, so a model can only answer from tool results.
+// shortcut: the partner's address is its local one (here, the network file and the manifest), replace all three with its https URL before hosting.
 
 export const PARTS = {
   "FX-209": { name: "Coolant pump seal", unit_price_cents: 1873, supplier: "Halvorsen Tooling", stock: 41 },
   "QK-12": { name: "Spindle bearing", unit_price_cents: 4250, supplier: "Brannock & Vale", stock: 7 },
-  "LM-330": { name: "Drive belt", unit_price_cents: 990, supplier: "Ostrava Belts", stock: 120 },
+  "LM-330": { name: "Drive belt", unit_price_cents: 990, supplier: "Ostrava Belts", stock: 120, supplier_page: "http://localhost:4174/" },
 };
 
 export const DOCS = [

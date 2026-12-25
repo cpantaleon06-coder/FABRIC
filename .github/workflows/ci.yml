@@ -25,3 +25,8 @@ jobs:
       # The official conformance check on both sites. It needs no API key.
       - run: pnpm dlx playwright install --with-deps chromium
       - run: pnpm check
+      # Both sites on their own simulated machines, then the link and tenant checks.
+      - run: scripts/vm.sh up
+      - run: pnpm --filter @fabric/e2e e2e
+      - if: always()
+        run: scripts/vm.sh down

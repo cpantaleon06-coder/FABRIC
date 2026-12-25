@@ -1,0 +1,7 @@
+{
+  "name": "@fabric/e2e",
+  "private": true,
+  "type": "module",
+  "scripts": { "e2e": "node link.e2e.mjs" },
+  "devDependencies": { "playwright-core": "^1.57.0" }
+}
