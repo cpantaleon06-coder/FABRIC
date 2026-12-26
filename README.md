@@ -1,0 +1,118 @@
+# Fabric
+
+Agent work that arrives with its own check, so you can run it again on your own model.
+
+Fabric is our entry for the [Open Agentic Web Challenge](https://cognizant-agenticweb.devpost.com/).
+Teammates keep their own agents and setups. Each piece of work travels as a **capsule**:
+the claim, the output, the evidence, the check that proves it, and the setup it ran on.
+The receiver checks it on their own setup. Fixed code decides PASS, FAIL or CANNOT CHECK;
+a model never decides.
+
+On top of capsules, Fabric measures **credit** (how much each agent or tool adds to a team)
+and offers **repair** (substitute one agent's model, with your approval, and run the same
+check again).
+
+## What it does
+
+| | What you get |
+| --- | --- |
+| **Check a capsule** | Import a capsule file in the site. See three columns: *Author says*, *Re-graded here* (the check's fixed code applied to the author's own output, no model, no cost) and *Your run* (the check run again on your model, with your key). |
+| **Seal** | Each capsule carries a sha256 digest of its content. A capsule changed after it was written is flagged and not re-run. The seal shows a change; it is not a signature. |
+| **Family tree** | A re-run is a child capsule whose `parent` is the author's capsule. A repair is a child of your run. |
+| **Repair** | When your run fails, pick an agent and a substitute model. The page says exactly what changes before anything runs. |
+| **Credit** | Shapley values per tool or agent, measured with real exam runs over every coalition. |
+| **Passport** | `agent-facts.json` with NANDA AgentFacts fields. One score per agent, model and task type, built only from capsules whose seal holds and whose output re-grades to the claimed verdict. No global score. |
+| **Child teams** | Two teams under a new lead. The child is accepted only if it passes every exam. |
+| **Policy** | A consent card before any partner site is contacted (official runtime). Sensitive fields are withheld in code, so no model sees them. |
+| **Coding agents** | Claude Code or Codex can write a capsule whose check is a command (`pnpm capsule command`). The site shows how to re-run it; the browser never runs code. |
+
+## Try it locally
+
+Requirements: Node 22.18 or newer, pnpm, and Chrome or Playwright's Chromium for the checks.
+
+```bash
+pnpm install
+```
+
+```bash
+pnpm build && pnpm --dir apps/web exec vite preview --port 4173
+```
+
+Open http://127.0.0.1:4173/, then add your own AI provider key in *AI model settings*
+(bring your own key). The key stays in your browser and goes only to the provider you chose.
+To try the import, use the capsules the bench writes to `bench/results/<time>/capsules/`,
+or write one with `pnpm capsule command` (see `docs/capsules.md`).
+
+## The sites
+
+- `apps/web`: the main site (Kestrel Parts, a made-up parts shop). It publishes the
+  `fabric_bench` network, the official runtime, the capsule panel and the passport.
+- `apps/partner`: a second site on its own origin (Ostrava Belts). The main site calls it
+  only after the visitor agrees on a consent card. The partner never sees the chat or the
+  main site's instructions.
+
+Both pass the official checker (`conformance/check_site.mjs`, Stage 1).
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `pnpm test` | Unit tests (core, bench). |
+| `pnpm typecheck` | Type check of the site. |
+| `pnpm check` | Builds and serves both sites and runs the official checker on each. |
+| `scripts/vm.sh up` then `pnpm --filter @fabric/e2e e2e` | Runs each site in its own hardened Docker container and checks the consent card, where the key goes, what the partner sees, tenant isolation, import, re-run and repair in a real browser. `scripts/vm.sh down` stops them. |
+| `pnpm capsule command\|verify\|rerun\|passport` | The capsule CLI. See `docs/capsules.md`. |
+| `pnpm bench` | Runs the exams on one or more models and writes one capsule per run. |
+| `pnpm credit --model gemini:<model>` | Credit per tool (Shapley). |
+| `pnpm team --model gemini:<model>` | Two parent teams and their child, with the exam gate. |
+
+The bench reads keys from a local `.env` (see `.env.example`). Keys are never written to
+results, capsules or the repository.
+
+## Results so far
+
+All on made-up shop data, graded by fixed code. Single runs are noisy; read them as a
+first measurement.
+
+- **Model comparison** (1 network, 5 exams, 3 repeats): `gemini-3.5-flash-lite` passed
+  14 of 15, `gemini-3.1-flash-lite` passed 15 of 15. The gap is too small to make claims
+  about models, which is why Fabric leads with credit and repair.
+- **Credit** on `gemini-3.5-flash-lite` (15 coalitions x 5 exams, 1 repeat, 75 runs):
+  `website_lookup_part` 2.25 exams, `website_search_docs` 0.92, `website_get_customer`
+  0.92, `fabric_math` 0.92. Each exam depends on one tool, and the lookup tool serves two.
+- **Child team**: not measured yet (the provider's free quota ran out).
+- **Cost**: not known for these models, so capsules record `null`.
+
+## Modules
+
+| Module | State |
+| --- | --- |
+| Identity and trust | Agent fingerprint, capsule seal, passport with AgentFacts fields and per-task scores. Not signed. |
+| Policy | Consent per partner origin (runtime), sensitive fields withheld in code, bounded composition (runtime depth and step limits). |
+| Orchestration | Repair with approval, child teams with an exam gate. |
+| Ledger | Capsules with parents and cost fields, Shapley credit. No family tree view yet. |
+| Conformance | Official checker on both sites, plus five exams graded by code. |
+| Discovery | Not started. |
+
+## Layout
+
+```
+apps/web        main site (React, Vite) and its public files (manifest, network, runtime)
+apps/partner    partner site (static)
+packages/core   capsule, seal, exams, run loop, credit, teams, passport, CLI
+bench           runs exams on real models (Node, same runtime and actions as the site)
+e2e             browser checks with Playwright
+scripts         checker runner, static server, simulated machines (Docker)
+docs            capsules.md
+```
+
+## Sources and credits
+
+- [Open Agentic Web spec and checker](https://github.com/cognizant-ai-labs/agentic-web).
+  The runtime in `apps/*/public/runtime/` is an unchanged copy (commit in its `SOURCE.md`).
+- [NANDA AgentFacts schema](https://github.com/projnanda/agentfacts-format), copied
+  unchanged to `packages/core/src/vendor/`.
+
+## License
+
+Apache 2.0. See `LICENSE`.
