@@ -16,6 +16,7 @@ export * from "./exams.ts";
 export * from "./run.ts";
 export * from "./team.ts";
 export * from "./passport.ts";
+export * from "./ledger.ts";
 
 export type Sha256 = string; // "sha256:" + 64 hex digits
 

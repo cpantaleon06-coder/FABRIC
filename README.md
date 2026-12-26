@@ -18,7 +18,7 @@ check again).
 | --- | --- |
 | **Check a capsule** | Import a capsule file in the site. See three columns: *Author says*, *Re-graded here* (the check's fixed code applied to the author's own output, no model, no cost) and *Your run* (the check run again on your model, with your key). |
 | **Seal** | Each capsule carries a sha256 digest of its content. A capsule changed after it was written is flagged and not re-run. The seal shows a change; it is not a signature. |
-| **Family tree** | A re-run is a child capsule whose `parent` is the author's capsule. A repair is a child of your run. |
+| **Ledger** | Every capsule in your browser as family trees: a re-run is a child of the author's capsule, a repair a child of your run. Each step says what changed (model, network) and whether the results agree. Costs are summed only where recorded; otherwise the total is marked not known. |
 | **Repair** | When your run fails, pick an agent and a substitute model. The page says exactly what changes before anything runs. |
 | **Credit** | Shapley values per tool or agent, measured with real exam runs over every coalition. |
 | **Passport** | `agent-facts.json` with NANDA AgentFacts fields. One score per agent, model and task type, built only from capsules whose seal holds and whose output re-grades to the claimed verdict. No global score. |
@@ -97,7 +97,7 @@ first measurement.
 | Identity and trust | Agent fingerprint, capsule seal, passport with AgentFacts fields and per-task scores. Not signed. |
 | Policy | Consent per partner origin (runtime), sensitive fields withheld in code, bounded composition (runtime depth and step limits). |
 | Orchestration | Repair with approval, child teams with an exam gate. |
-| Ledger | Capsules with parents and cost fields, Shapley credit. No family tree view yet. |
+| Ledger | Family trees from capsule parents, recorded cost and tokens, Shapley credit (bench). |
 | Conformance | Official checker on both sites, plus five exams graded by code. |
 | Discovery | Site list, probe of manifest, networks, partners and passport, exam matching by digest, one consent gate per origin, hand-off to *Run and verify*. |
 

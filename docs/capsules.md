@@ -68,6 +68,15 @@ The bench (`pnpm bench`) writes one exam capsule per run to
   grading stay the same. The repaired run is a child capsule of your run, so the family
   tree reads author, your run, repair.
 
+## Ledger
+
+The site's Ledger section shows every capsule in the browser (imported, re-run or repaired)
+as family trees (`familyTree` in `packages/core/src/ledger.ts`). The `parent` field is inside
+each capsule's seal, so the tree needs no other record. Each child says how it differs from
+its parent (model, network digest) and whether the two verdicts agree. A capsule whose parent
+is not in the browser is shown as a root with that parent's digest. `ledgerTotals` sums only
+recorded costs and counts the capsules without one, so an unknown cost is never shown as zero.
+
 ## Passport
 
 `apps/web/public/agent-facts.json` is the site's passport. Its fields follow NANDA

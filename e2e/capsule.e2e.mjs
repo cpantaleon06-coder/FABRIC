@@ -105,6 +105,15 @@ try {
   const mineU = JSON.parse(readFileSync(await md.path(), "utf8"));
   const rv = await verifyCapsule(repaired);
   check("the repair capsule is sealed, a child of your run, with its own network digest", rv.ok && rv.intact && repaired.parent === mineU.digest && mineU.parent === unsupported.digest && repaired.setup.network_digest !== mineU.setup.network_digest, repaired.claim);
+
+  // Ledger: the same three capsules as one family, read from their parents.
+  const short = (c) => c.digest.slice(7, 19);
+  const root = page.locator("#ledger .ledger-tree > li").filter({ has: page.locator(":scope > .ledger-node code", { hasText: short(unsupported) }) });
+  const grandchild = root.locator(":scope > ul > li > ul > li > .ledger-node");
+  check("the ledger shows the author's capsule, your run and the repair as one family", (await root.count()) === 1 && (await grandchild.locator("code").first().innerText()) === short(repaired) && (await root.locator(":scope > ul > li > .ledger-node code").first().innerText()) === short(mineU));
+  check("the ledger says what changed at each step", (await grandchild.locator(".note").innerText()).includes("network changed"), await grandchild.locator(".note").innerText());
+  const summary = await page.locator("#ledger-summary").innerText();
+  check("the ledger does not invent a cost it does not have", /without a recorded cost, so the total is not known/.test(summary) && !/Recorded cost/.test(summary), summary);
 } catch (error) {
   console.log("ERROR", error.message.split("\n")[0]);
   console.log((await context.pages()[0]?.locator("article.capsule").allInnerTexts().catch(() => [])).join("\n---\n").replace(/\n+/g, " | ").slice(0, 2500));

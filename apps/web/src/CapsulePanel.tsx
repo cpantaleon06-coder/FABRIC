@@ -1,5 +1,6 @@
 import { agentsOf, compareRuns, regrade, verifyCapsule, type Capsule, type Grade, type Verdict } from "@fabric/core";
 import { useEffect, useRef, useState } from "react";
+import { Ledger } from "./Ledger.tsx";
 import { CannotRerun, rerunOnMyModel } from "./rerun.ts";
 import { deleteEntry, listEntries, putEntry, type Entry } from "./store.ts";
 
@@ -171,6 +172,7 @@ export function CapsulePanel({ engine }: { engine: any }) {
   }
 
   return (
+    <>
     <section id="capsules" className="capsules" aria-labelledby="capsules-heading">
       <h2 id="capsules-heading">Check a capsule</h2>
       <p>
@@ -190,5 +192,7 @@ export function CapsulePanel({ engine }: { engine: any }) {
       {messages.length > 0 && <ul className="messages" role="status">{messages.map((m, i) => <li key={i}>{m}</li>)}</ul>}
       {entries.map((e) => <CapsuleCard key={e.digest} entry={e} engine={engine} agents={agents} onChange={refresh} />)}
     </section>
+    <Ledger capsules={entries.flatMap((e) => [e.capsule, e.mine, e.repaired].filter((c): c is Capsule => !!c))} />
+    </>
   );
 }
