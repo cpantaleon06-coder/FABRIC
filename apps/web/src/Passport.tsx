@@ -9,6 +9,7 @@ export function Passport() {
   }, []);
   if (!p) return null;
   const scores: any[] = p.fabric?.scores ?? [];
+  const titles: Record<string, string> = Object.fromEntries((p.fabric?.exams ?? []).map((e: any) => [e.id, e.title]));
   return (
     <section id="passport" className="capsules" aria-labelledby="passport-heading">
       <h2 id="passport-heading">Agent passport</h2>
@@ -18,12 +19,12 @@ export function Passport() {
       </p>
       {scores.length ? (
         <table className="scores">
-          <caption>Scores from sealed capsules whose own output re-grades to the claimed verdict</caption>
+          <caption>Scores from sealed capsules whose own output re-grades to the claimed verdict. Each exam is published with its digest, so another site can tell whether its fixed code grades the same exam.</caption>
           <thead><tr><th scope="col">Task</th><th scope="col">Model</th><th scope="col">Pass</th><th scope="col">Fail</th><th scope="col">Cannot check</th><th scope="col">Fingerprint</th></tr></thead>
           <tbody>
             {scores.map((s) => (
               <tr key={s.task + s.model + s.agent_fingerprint}>
-                <td>{s.task}</td><td>{s.model}</td><td>{s.passed}</td><td>{s.failed}</td><td>{s.cannot_check}</td><td><code>{s.agent_fingerprint.slice(7, 19)}</code></td>
+                <td>{s.task}{titles[s.task] && <div className="note">{titles[s.task]}</div>}</td><td>{s.model}</td><td>{s.passed}</td><td>{s.failed}</td><td>{s.cannot_check}</td><td><code>{s.agent_fingerprint.slice(7, 19)}</code></td>
               </tr>
             ))}
           </tbody>

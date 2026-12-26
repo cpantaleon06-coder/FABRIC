@@ -10,10 +10,13 @@ verify* section only renders what these functions return.
 `runLifecycle()` does all of this under one execution id. Every step writes to a
 hash-chained event log, and a failure at any step still produces a result and a receipt.
 
-1. `discover(siteUrl)` reads the site's `agent-manifest.json`.
-2. `inspectArtifact(manifestUrl)` fetches the manifest, each network definition and the
-   actions module. It validates them, records origins, partners and MCP servers, and
-   hashes everything with SHA-256 over canonical JSON. It never runs the module.
+1. Discovery (`docs/discovery.md`) finds a site's `agent-manifest.json`.
+2. `inspectArtifact(manifestUrl)` fetches the manifest, each network definition,
+   `links.json` and the actions module. Networks are parsed (HOCON or JSON) and validated by
+   the official runtime's own `hocon.js` and `kernel.js`, with published links merged first,
+   as the runtime does. It records origins, partners and MCP servers, and hashes everything
+   with SHA-256 over canonical JSON. It never runs the module; when the module cannot be read
+   (usual for another origin), it says so, and the browser adapter refuses to run.
 3. `requirementsOf()` turns the network into structured capability requirements.
 4. `evaluateCompatibility()` compares those requirements with a runtime's offers. The
    outcome is `COMPATIBLE`, `COMPATIBLE_WITH_RESTRICTIONS`, `INCOMPATIBLE` or `UNKNOWN`,
@@ -113,7 +116,6 @@ All twenty codes from the spec are defined in `ERROR_CODES`.
 
 ## Limits
 
-- Network definitions in HOCON are not parsed by the inspector, only JSON.
 - MCP tools are detected but not offered: the browser runtime's MCP path has no test here.
 - The change check runs just before the run. A change between that check and the
   runtime loading the actions module is not caught.

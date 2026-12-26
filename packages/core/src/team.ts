@@ -97,7 +97,11 @@ export async function combineTeams(a: Team, b: Team, lead: { name: string; instr
 }
 
 // The gate a child team must pass: every exam PASS. Anything else names what is missing.
-export function childGate(results: { exam: string; verdict: string }[], exams: string[]): { accepted: boolean; missing: string[] } {
-  const missing = exams.filter((id) => !results.some((r) => r.exam === id && r.verdict === "PASS"));
-  return { accepted: missing.length === 0, missing };
+// An exam passes with at least one PASS and no FAIL; with neither, it could not be checked.
+export function childGate(results: { exam: string; verdict: string }[], exams: string[]): { verdict: "PASS" | "FAIL" | "CANNOT CHECK"; accepted: boolean; failed: string[]; unchecked: string[] } {
+  const runs = (id: string) => results.filter((r) => r.exam === id).map((r) => r.verdict);
+  const failed = exams.filter((id) => runs(id).includes("FAIL"));
+  const unchecked = exams.filter((id) => !failed.includes(id) && !runs(id).includes("PASS"));
+  const verdict = failed.length ? "FAIL" : unchecked.length ? "CANNOT CHECK" : "PASS";
+  return { verdict, accepted: verdict === "PASS", failed, unchecked };
 }

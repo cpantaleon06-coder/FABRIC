@@ -40,3 +40,8 @@
 .scores th, .scores td { border-bottom: 1px solid #e5e7eb; padding: 4px 12px 4px 0; text-align: left; }
 .report { background: #f6f8fa; border-radius: 10px; padding: 12px; white-space: pre-wrap; font-size: 0.85rem; overflow-x: auto; }
 #workbench input[type="text"], #workbench input:not([type]) { font: inherit; padding: 4px 8px; max-width: 100%; }
+#workbench input[type="url"], #discovery input { font: inherit; padding: 4px 8px; max-width: 100%; }
+#discovery td button { font: inherit; padding: 4px 12px; border-radius: 8px; border: 1px solid #2563eb; background: transparent; color: #2563eb; cursor: pointer; white-space: nowrap; }
+#discovery td button:disabled { opacity: 0.6; cursor: default; }
+#discovery td { vertical-align: top; }
+#discovery .table-scroll { overflow-x: auto; }

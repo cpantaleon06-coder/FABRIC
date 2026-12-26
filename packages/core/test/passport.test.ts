@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { buildPassport, capsuleFromExamRun, EXAMS, validatePassport } from "../src/index.ts";
+import { buildPassport, capsuleFromExamRun, EXAMS, examDigest, validatePassport } from "../src/index.ts";
 
 const site = new URL("../../../apps/web/public/", import.meta.url);
 const manifest = JSON.parse(readFileSync(new URL("agent-manifest.json", site), "utf8"));
@@ -24,5 +24,7 @@ describe("passport", () => {
     const p = await buildPassport({ manifest, network, siteUrl: "https://site.test/", capsules });
     expect(p.fabric.scores.map((s) => [s.model, s.task, s.passed, s.failed, s.score])).toEqual([["m1", "E2-lookup", 1, 1, 0.5], ["m2", "E2-lookup", 1, 0, 1]]);
     expect(p.fabric.excluded.map((e) => e.reason)).toEqual(["claims PASS, its own output re-grades FAIL", "changed after it was written", "another agent"]);
+    expect(p.fabric.exams.map((e) => [e.id, e.version])).toEqual([["E2-lookup", 1]]); // only the exams the scores use, with their digest
+    expect(p.fabric.exams[0].digest).toBe(await examDigest(EXAMS.find((e) => e.id === "E2-lookup")!));
   });
 });

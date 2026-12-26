@@ -4,6 +4,14 @@
 import Ajv from "ajv";
 import { canonicalJson, sha256 } from "@fabric/core";
 import type { Requirement } from "./capabilities.ts";
+// The official runtime's own parser and validator, unchanged: a network is judged by the rules
+// that will run it. The runtime ships plain JavaScript without type declarations.
+// @ts-ignore
+import { parseHocon } from "../../../apps/web/public/runtime/hocon.js";
+// @ts-ignore
+import { AgentNetwork, validateNetwork } from "../../../apps/web/public/runtime/kernel.js";
+// @ts-ignore
+import { resolveUrl } from "../../../apps/web/public/runtime/remote.js";
 
 const ajv = new Ajv({ allErrors: true, strict: false });
 const validateManifest = ajv.compile({
@@ -12,13 +20,8 @@ const validateManifest = ajv.compile({
   properties: {
     networks: { type: "array", minItems: 1, items: { type: "object", required: ["name", "hocon", "front_man"], properties: { name: { type: "string", minLength: 1 }, hocon: { type: "string", minLength: 1 }, front_man: { type: "string", minLength: 1 } } } },
     allowed_peers: { type: "array", items: { type: "string" } },
-    actions: { type: "object", properties: { module: { type: "string" }, agentTools: { type: "array", items: { type: "string" } } } },
+    actions: { type: "object", properties: { module: { type: "string" } } },
   },
-});
-const validateNetwork = ajv.compile({
-  type: "object",
-  required: ["tools"],
-  properties: { tools: { type: "array", minItems: 1, items: { type: "object", required: ["name"], properties: { name: { type: "string", minLength: 1 }, tools: { type: "array", items: { type: "string" } } } } } },
 });
 
 export type InspectedNetwork = {
@@ -44,17 +47,15 @@ export type Inspection = {
   manifest_validation: { ok: boolean; errors: string[] };
   allowed_peers: string[];
   provider_origin: string | null;
-  actions: { module_url: string | null; module_hash: string | null; tools: string[] };
+  actions: { module_url: string | null; module_hash: string | null; module_error: string | null; tools: string[] };
   networks: InspectedNetwork[];
-  artifact_hash: string; // over the manifest, every network and the actions module
+  artifact_hash: string; // over the manifest, every network, the actions module and links.json
   documents: Record<string, unknown>; // the parsed manifest and networks, as fetched
 };
 
 const isLoopback = (u: URL) => ["localhost", "127.0.0.1", "[::1]"].includes(u.hostname) || u.hostname.endsWith(".localhost") || u.hostname.endsWith(".test");
 // Production endpoints must use HTTPS; loopback and .test hosts are development.
 export const secureOrigin = (url: string) => { const u = new URL(url); return u.protocol === "https:" || isLoopback(u); };
-// The runtime's own rule (kernel.js): an external tool URL whose host or path names "mcp" is an MCP server.
-const isMcp = (u: URL) => u.hostname.split(".").includes("mcp") || u.pathname.split("/").includes("mcp");
 
 async function getText(url: string, f: typeof fetch): Promise<string> {
   const res = await f(url);
@@ -67,44 +68,65 @@ export async function inspectArtifact(manifestUrl: string, f: typeof fetch = fet
   const manifest = JSON.parse(manifestText);
   const mv = validateManifest(manifest);
   const manifest_validation = { ok: !!mv, errors: (validateManifest.errors ?? []).map((e) => `${e.instancePath || "/"} ${e.message}`) };
-  const allowed = (manifest.allowed_peers ?? []).map((p: string) => new URL(p).origin);
+  // A peer that is not a URL is reported, not fatal: one bad entry must not hide the rest.
+  const urlOrNull = (u: unknown, rel?: string) => { try { return new URL(String(u), rel); } catch { return null; } };
+  const peers = Array.isArray(manifest.allowed_peers) ? manifest.allowed_peers : [];
+  const allowed: string[] = peers.map((p: unknown) => urlOrNull(p, manifestUrl)?.origin).filter((o: string | undefined): o is string => !!o && o !== "null");
+  for (const p of peers) if (!urlOrNull(p, manifestUrl)) manifest_validation.errors.push(`allowed_peers: ${String(p)} is not a URL`);
+  manifest_validation.ok = manifest_validation.errors.length === 0;
   const networks: InspectedNetwork[] = [];
   const documents: Record<string, unknown> = { [manifestUrl]: manifest };
   const entries: any[] = mv ? manifest.networks : [];
+  const base = new URL("./", manifestUrl).href;
   const moduleUrl = manifest.actions?.module ? new URL(manifest.actions.module, manifestUrl).href : null;
   // Fetched together; the results are read in manifest order, so the hashes do not depend on timing.
-  const [moduleText, ...texts] = await Promise.all([
-    moduleUrl ? getText(moduleUrl, f) : null,
-    ...entries.map((e) => getText(new URL(e.hocon, manifestUrl).href, f).then((t) => ({ t }), (err: Error) => ({ err }))),
+  // Another site's actions module is usually not readable from this origin (the spec keeps it on its
+  // owner's normal browser policy): record that, rather than fail the whole inspection.
+  let moduleError: string | null = null;
+  const linksUrl = resolveUrl(base, "/links.json");
+  const [moduleText, linksDoc, ...texts] = await Promise.all([
+    moduleUrl ? getText(moduleUrl, f).catch((err: Error) => ((moduleError = err.message), null)) : null,
+    // As the runtime does: a missing or unreadable links.json means no published links.
+    f(linksUrl).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+    ...entries.map((e) => getText(resolveUrl(base, e.hocon), f).then((t) => ({ t }), (err: Error) => ({ err }))),
   ]);
+  if (linksDoc) documents[linksUrl] = linksDoc;
   for (const [i, entry] of entries.entries()) {
-    const url = new URL(entry.hocon, manifestUrl).href;
+    const url = resolveUrl(base, entry.hocon);
     const errors: string[] = [];
     const warnings: string[] = [];
     let net: any = null;
     try {
       const got = texts[i] as { t?: string; err?: Error };
       if (got.err) throw got.err;
-      net = JSON.parse(got.t!);
+      net = parseHocon(got.t!);
     } catch (err: any) {
-      errors.push(`cannot read the definition as JSON: ${err.message}`); // shortcut: HOCON definitions are not parsed here; the runtime's parser would be the one to reuse.
+      errors.push(`cannot read the definition: ${err.message}`);
     }
-    if (net && !validateNetwork(net)) errors.push(...(validateNetwork.errors ?? []).map((e) => `${e.instancePath || "/"} ${e.message}`));
-    const tools: any[] = net?.tools ?? [];
-    const names = tools.map((t) => t.name);
-    if (net && !names.includes(entry.front_man)) errors.push(`front agent ${entry.front_man} is not in the network`);
-    const refs = [...new Set(tools.flatMap((t) => (Array.isArray(t.tools) ? t.tools : [])))] as string[];
-    const external = refs.filter((r) => /^https?:\/\//.test(r)).map((r) => new URL(r));
-    for (const r of refs) if (!/^https?:\/\//.test(r) && !names.includes(r)) errors.push(`tool ${r} is not defined`);
-    for (const u of external) {
+    let remote: string[] = [];
+    let mcp: string[] = [];
+    if (net) {
+      // Mirrors the engine's compile step: published links are merged before validation.
+      const config = { ...net, links: { ...(net.links ?? {}), ...(linksDoc?.networks?.[entry.name] ?? {}) } };
+      const v = validateNetwork(new AgentNetwork(config, entry.name));
+      errors.push(...v.errors);
+      warnings.push(...v.warnings);
+      remote = [...new Set<string>(v.externals.map((r: string) => (r.startsWith("/") ? resolveUrl(base, r) : r)))];
+      mcp = [...new Set<string>(v.mcps)];
+      if (!(net.tools ?? []).some((t: any) => t?.name === entry.front_man)) errors.push(`front agent ${entry.front_man} is not in the network`);
+    }
+    for (const r of [...remote, ...mcp]) {
+      const u = urlOrNull(r);
+      if (!u) { errors.push(`${r} is not a URL`); continue; }
       if (!secureOrigin(u.href)) errors.push(`${u.href} is not HTTPS`);
-      if (!allowed.includes(u.origin)) warnings.push(`${u.origin} is not in allowed_peers, so the runtime will refuse it`);
+      if (remote.includes(r) && u.origin !== new URL(base).origin && !allowed.includes(u.origin)) warnings.push(`${u.origin} is not in allowed_peers, so the runtime will refuse it`);
     }
+    const tools: any[] = net?.tools ?? [];
     const hash = await sha256(canonicalJson(net));
     documents[url] = net;
     networks.push({
       name: entry.name, url, version: hash.slice(0, 19), hash, front_man: entry.front_man, agents: tools.filter((t) => t.instructions && !t.toolbox).map((t) => t.name),
-      dependencies: { site_tools: tools.filter((t) => t.toolbox).map((t) => t.name), remote: external.filter((u) => !isMcp(u)).map((u) => u.href), mcp: external.filter(isMcp).map((u) => u.href) },
+      dependencies: { site_tools: tools.filter((t) => t.toolbox).map((t) => t.name), remote, mcp },
       limits: { max_steps: net?.max_steps ?? null }, model: net?.llm_config?.model_name ?? null, validation: { ok: errors.length === 0, errors, warnings },
     });
   }
@@ -113,9 +135,9 @@ export async function inspectArtifact(manifestUrl: string, f: typeof fetch = fet
   const router = manifest.llm_router?.byok_router ?? manifest.llm_router?.base_url;
   return {
     schema: "fabric.inspection/1", manifest_url: manifestUrl, origin: new URL(manifestUrl).origin, retrieved_at: new Date().toISOString(),
-    protocol: "open-agentic-web/agent-manifest", manifest_hash: manifestHash, manifest_validation, allowed_peers: allowed, provider_origin: router ? new URL(router).origin : null,
-    actions: { module_url: moduleUrl, module_hash: moduleHash, tools: manifest.actions?.agentTools ?? [] }, networks,
-    artifact_hash: await sha256(canonicalJson({ manifest: manifestHash, networks: networks.map((n) => [n.name, n.hash]), module: moduleHash })),
+    protocol: "open-agentic-web/agent-manifest", manifest_hash: manifestHash, manifest_validation, allowed_peers: allowed, provider_origin: urlOrNull(router)?.protocol.startsWith("http") ? urlOrNull(router)!.origin : null,
+    actions: { module_url: moduleUrl, module_hash: moduleHash, module_error: moduleError, tools: Array.isArray(manifest.actions?.agentTools) ? manifest.actions.agentTools.map((t: any) => (typeof t === "string" ? t : String(t?.name ?? ""))) : [] }, networks,
+    artifact_hash: await sha256(canonicalJson({ manifest: manifestHash, networks: networks.map((n) => [n.name, n.hash]), module: moduleHash, links: linksDoc ? await sha256(canonicalJson(linksDoc)) : null })),
     documents,
   };
 }
@@ -138,8 +160,11 @@ export async function recheckArtifact(previous: Inspection, f: typeof fetch = fe
   const changes: string[] = [];
   if (current.manifest_hash !== previous.manifest_hash) changes.push("manifest");
   if (current.actions.module_hash !== previous.actions.module_hash) changes.push("actions module");
+  if (current.actions.module_error) changes.push(`actions module unreadable (${current.actions.module_error})`);
   for (const n of current.networks) if (previous.networks.find((p) => p.name === n.name)?.hash !== n.hash) changes.push(`network ${n.name}`);
-  return { changed: current.artifact_hash !== previous.artifact_hash, changes, current };
+  const changed = current.artifact_hash !== previous.artifact_hash || !!current.actions.module_error;
+  if (changed && !changes.length) changes.push("links.json");
+  return { changed, changes, current };
 }
 
 // The inspection without the fetched documents, for reports and hashing.

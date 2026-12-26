@@ -88,7 +88,8 @@ pnpm capsule passport --site apps/web/public --url http://127.0.0.1:4173/ bench/
 `combineTeams(a, b, lead)` puts a new lead over two teams' front agents. Agents both teams
 define must be identical, or the merge is refused. The child network records its parents'
 digests (`fabric_parents`), so a child capsule's `network_digest` seals its family tree.
-A child is accepted only if it passes every exam (`childGate`). `pnpm team --model
+A child is accepted only if it passes every exam (`childGate`): an exam passes with at least one
+PASS and no FAIL. With no answer to grade, the gate is CANNOT CHECK, not a failure. `pnpm team --model
 gemini:<model>` runs the exams on two parent teams cut from this site's network (parts,
 accounts) and on their child, and writes the child's capsules.
 

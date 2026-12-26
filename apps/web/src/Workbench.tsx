@@ -6,6 +6,7 @@ import {
   lastStatus, runLifecycle, verifyReceipt, verifyResult, type CompatibilityResult, type HumanReview, type Inspection, type LifecycleRun,
 } from "@fabric/exec";
 import { useEffect, useMemo, useState } from "react";
+import { gate } from "./gate.ts";
 
 export const RUNTIME_VERSION = "2775370b5614"; // the official runtime commit in public/runtime/SOURCE.md
 // Lifecycle steps, by the event type that records each one.
@@ -21,12 +22,13 @@ const download = (name: string, data: unknown) => {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000); // revoking at once can cancel the download in some browsers
 };
 
-export function Workbench({ engine }: { engine: any }) {
+// target: a manifest picked in Discover, inspected here when it changes.
+export function Workbench({ engine, target }: { engine: any; target?: { url: string; at: number } | null }) {
   const base = new URL("./", document.baseURI).href;
   const registry = useMemo(() => {
     const r = new RuntimeRegistry();
     r.register(browserRuntime({
-      version: RUNTIME_VERSION, origin: base,
+      version: RUNTIME_VERSION, origin: base, fetch: gate.fetch,
       createEngine: async (c) => {
         const { Engine } = await import(/* @vite-ignore */ new URL("runtime/engine.js", base).href);
         return new Engine({ originUrl: c.originUrl, byokKey: c.key, routerOverride: c.router, modelOverride: c.model });
@@ -51,17 +53,24 @@ export function Workbench({ engine }: { engine: any }) {
     for (const r of runtimes) registry.get(r.id)!.health().then((h) => setHealth((x) => ({ ...x, [r.id]: (h.ok ? "Healthy: " : "Unhealthy: ") + h.detail })));
   }, [registry]);
 
-  async function inspect(e?: React.FormEvent) {
+  useEffect(() => {
+    if (!target) return;
+    setManifestUrl(target.url);
+    inspect(undefined, target.url);
+    document.getElementById("workbench")?.scrollIntoView({ behavior: "smooth" });
+  }, [target]);
+
+  async function inspect(e?: React.FormEvent, url = manifestUrl) {
     e?.preventDefault();
     setProblem(null);
     try {
-      const i = await inspectArtifact(manifestUrl);
+      const i = await inspectArtifact(url, gate.fetch);
       setInspection(i);
       setCompat(evaluateCompatibility(requirementsOf(i, i.networks[0]?.name), runtimes[0], i.artifact_hash));
     } catch (err) {
       setInspection(null);
       setCompat(null);
-      setProblem(`Cannot inspect ${manifestUrl}: ${(err as Error).message}`);
+      setProblem(`Cannot inspect ${url}: ${(err as Error).message}`);
     }
   }
 
@@ -72,7 +81,7 @@ export function Workbench({ engine }: { engine: any }) {
     setProblem(null);
     try {
       const r = await runLifecycle({
-        manifestUrl, input: exam.prompt, registry, runtimeId: "oaw-browser", initiatingOrigin: location.origin,
+        manifestUrl, input: exam.prompt, registry, runtimeId: "oaw-browser", initiatingOrigin: location.origin, fetch: gate.fetch,
         hooks: {
           credentials: engine?.byokKey && engine.byokKey !== "demo" ? { key: engine.byokKey, router: engine.routerOverride, model: engine.modelOverride } : undefined,
           onConsent: async ({ origin, text }) => (window.confirm(`Allow this page to contact ${origin}? It will receive only: "${text.slice(0, 140)}"`) ? "allow" : "decline"),
@@ -153,7 +162,7 @@ export function Workbench({ engine }: { engine: any }) {
       {inspection && net && (
         <div className="cell" id="artifact">
           <p><strong>{net.name}</strong> from {inspection.origin}, version <code>{net.version}</code></p>
-          <p>Network hash <code>{net.hash}</code><br />Artifact hash <code>{inspection.artifact_hash}</code><br />Actions module hash <code>{inspection.actions.module_hash ?? "none"}</code> (hashed, not run by Fabric)</p>
+          <p>Network hash <code>{net.hash}</code><br />Artifact hash <code>{inspection.artifact_hash}</code><br />Actions module hash <code>{inspection.actions.module_hash ?? (inspection.actions.module_error ? `not readable from this page (${inspection.actions.module_error})` : "none")}</code> (hashed, not run by Fabric)</p>
           <p>Front agent {net.front_man}; agents {net.agents.join(", ")}; site tools {net.dependencies.site_tools.join(", ") || "none"}; partners {net.dependencies.remote.join(", ") || "none"}; MCP {net.dependencies.mcp.join(", ") || "none"}.</p>
           <p>Input: text. Output: text. Validation: {net.validation.ok ? "valid" : net.validation.errors.join("; ")}{net.validation.warnings.length ? `. Warnings: ${net.validation.warnings.join("; ")}` : ""}</p>
         </div>

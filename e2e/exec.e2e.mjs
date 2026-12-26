@@ -60,6 +60,32 @@ try {
   await page.locator("#verification-status", { hasText: "HUMAN_APPROVED" }).waitFor();
   const after = await page.locator("#workbench").innerText();
   check("a human approval is recorded apart from the technical status", /HUMAN_APPROVED \(technical: DETERMINISTICALLY_VERIFIED\)/.test(after));
+
+  // Discover: this site, the partner after consent, a declined origin, and the hand-off to Run and verify.
+  const disc = page.locator("#discovery-table");
+  await disc.getByText("graded by Fabric's code").first().waitFor();
+  const own = await disc.locator("tbody tr").first().innerText();
+  check("discovery reads this site's passport and its 5 exams as Fabric's own", /valid AgentFacts/.test(own) && /5 of 5 graded by Fabric's code/.test(own) && /fabric_bench/.test(own), own.replace(/\s+/g, " "));
+  const asked = [];
+  page.once("dialog", (d) => { asked.push(d.message()); d.accept(); });
+  await page.locator("#discover-url").fill("http://localhost:4174/");
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+  const partnerRow = disc.locator("tr").filter({ has: page.locator("td:first-child", { hasText: "localhost:4174" }) });
+  await partnerRow.getByText("ostrava_belts").waitFor();
+  const partner = await partnerRow.innerText();
+  check("another origin is read only after the visitor allows it by name", asked.length === 1 && /localhost:4174/.test(asked[0]) && /no key, no chat and no cookies/.test(asked[0]));
+  check("the partner has a network and no passport, and that is said plainly", /none published/.test(partner), partner.replace(/\s+/g, " "));
+  const declinedHits = [];
+  page.on("request", (r) => { if (new URL(r.url()).hostname === "example.org") declinedHits.push(r.url()); });
+  page.once("dialog", (d) => d.dismiss());
+  await page.locator("#discover-url").fill("https://example.org/");
+  await page.getByRole("button", { name: "Check", exact: true }).click();
+  await disc.locator("tr").filter({ has: page.locator("td:first-child", { hasText: "example.org" }) }).getByText("not read: you declined").first().waitFor();
+  check("a declined origin is not contacted and is reported as declined", declinedHits.length === 0, declinedHits.join(", "));
+  await partnerRow.getByRole("button", { name: "Inspect in Run and verify" }).click();
+  await page.locator("#artifact strong", { hasText: /^ostrava_belts$/ }).waitFor();
+  const handed = await page.locator("#compat-report").innerText();
+  check("a discovered site opens in Run and verify with its own compatibility report", /^Network ostrava_belts/.test(handed), handed.split("\n")[1]);
 } catch (error) {
   console.log("ERROR", error.message.split("\n")[0]);
   fail();

@@ -56,9 +56,10 @@ for (const [i, rec] of results.child.entries()) {
   const c = await capsuleForRun(rec, EXAMS[i], setup, { network: child, claim: `The child team of parts and accounts gives a passing answer to exam ${rec.exam} on ${setup.model}.` });
   await writeFile(new URL(`capsules/child-${rec.exam}.capsule.json`, out), JSON.stringify(JSON.parse(scrub(JSON.stringify(c), [setup.key])), null, 2) + "\n");
 }
-const line = (k: string) => `| ${k} | ${gates[k].accepted ? "accepted" : "not accepted"} | ${gates[k].missing.join(", ") || "none"} |`;
-const md = [`# Child team on ${setup.model}`, "", "| Team | Gate (every exam passes) | Failed exams |", "| --- | --- | --- |", ...Object.keys(gates).map(line), "", "## Runs", "", "| Team | Exam | Verdict | Reason |", "| --- | --- | --- | --- |", ...rows].join("\n");
+const GATE = { PASS: "accepted", FAIL: "not accepted", "CANNOT CHECK": "cannot check (no answer to grade)" };
+const line = (k: string) => `| ${k} | ${GATE[gates[k].verdict]} | ${gates[k].failed.join(", ") || "none"} | ${gates[k].unchecked.join(", ") || "none"} |`;
+const md = [`# Child team on ${setup.model}`, "", "| Team | Gate (every exam passes) | Failed exams | Not checked |", "| --- | --- | --- | --- |", ...Object.keys(gates).map(line), "", "## Runs", "", "| Team | Exam | Verdict | Reason |", "| --- | --- | --- | --- |", ...rows].join("\n");
 await writeFile(new URL("team.md", out), md + "\n");
 await writeFile(new URL("child.network.json", out), JSON.stringify(child, null, 2) + "\n");
 console.log("\n" + md.split("## Runs")[0]);
-process.exit(gates.child.accepted ? 0 : 1);
+process.exit(gates.child.verdict === "PASS" ? 0 : gates.child.verdict === "FAIL" ? 1 : 3); // the CLI's exit codes

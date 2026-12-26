@@ -22,9 +22,10 @@ check again).
 | **Repair** | When your run fails, pick an agent and a substitute model. The page says exactly what changes before anything runs. |
 | **Credit** | Shapley values per tool or agent, measured with real exam runs over every coalition. |
 | **Passport** | `agent-facts.json` with NANDA AgentFacts fields. One score per agent, model and task type, built only from capsules whose seal holds and whose output re-grades to the claimed verdict. No global score. |
-| **Child teams** | Two teams under a new lead. The child is accepted only if it passes every exam. |
+| **Child teams** | Two teams under a new lead. The child is accepted only if it passes every exam; an exam with no answer to grade is *cannot check*, never a failure. |
 | **Policy** | A consent card before any partner site is contacted (official runtime). Sensitive fields are withheld in code, so no model sees them. |
 | **Run and verify** | Inspect a published network (hashes pinned), check runtime compatibility, run it through a runtime contract, verify the result in six separate stages with a label per claim, and export a receipt anyone can check. See `docs/exec.md`. |
+| **Discover** | Find agent sites (one URL or the challenge's public list), read their manifest, networks, partners and passport, and see which of their exams Fabric's fixed code can grade. Each other origin is read only after you allow it. Any site found opens in *Run and verify*. See `docs/discovery.md`. |
 | **Coding agents** | Claude Code or Codex can write a capsule whose check is a command (`pnpm capsule command`). The site shows how to re-run it; the browser never runs code. |
 
 ## Try it locally
@@ -58,14 +59,15 @@ Both pass the official checker (`conformance/check_site.mjs`, Stage 1).
 
 | Command | What it does |
 | --- | --- |
-| `pnpm test` | Unit tests (core, bench). |
-| `pnpm typecheck` | Type check of the site. |
+| `pnpm test` | Unit tests (core, exec, bench). |
+| `pnpm typecheck` | Type check of the site and `@fabric/exec`. |
 | `pnpm check` | Builds and serves both sites and runs the official checker on each. |
 | `scripts/vm.sh up` then `pnpm --filter @fabric/e2e e2e` | Runs each site in its own hardened Docker container and checks the consent card, where the key goes, what the partner sees, tenant isolation, import, re-run and repair in a real browser. `scripts/vm.sh down` stops them. |
 | `pnpm capsule command\|verify\|rerun\|passport` | The capsule CLI. See `docs/capsules.md`. |
 | `pnpm bench` | Runs the exams on one or more models and writes one capsule per run. |
 | `pnpm credit --model gemini:<model>` | Credit per tool (Shapley). |
 | `pnpm team --model gemini:<model>` | Two parent teams and their child, with the exam gate. |
+| `pnpm discover` | Probes every site on the challenge's public list and writes a report. |
 
 The bench reads keys from a local `.env` (see `.env.example`). Keys are never written to
 results, capsules or the repository.
@@ -81,7 +83,11 @@ first measurement.
 - **Credit** on `gemini-3.5-flash-lite` (15 coalitions x 5 exams, 1 repeat, 75 runs):
   `website_lookup_part` 2.25 exams, `website_search_docs` 0.92, `website_get_customer`
   0.92, `fabric_math` 0.92. Each exam depends on one tool, and the lookup tool serves two.
-- **Child team**: not measured yet (the provider's free quota ran out).
+- **Child team**: not measured yet. The last run got HTTP 429 (quota) on every exam, so
+  every gate is *cannot check*.
+- **Discovery** (2026-12-26 UTC, `pnpm discover`): of 335 sites on the public list, 330
+  manifests were read, 321 have a network that passes the official runtime's own validation,
+  156 call partner sites, and none publishes a passport (`agent-facts.json`) yet.
 - **Cost**: not known for these models, so capsules record `null`.
 
 ## Modules
@@ -93,7 +99,7 @@ first measurement.
 | Orchestration | Repair with approval, child teams with an exam gate. |
 | Ledger | Capsules with parents and cost fields, Shapley credit. No family tree view yet. |
 | Conformance | Official checker on both sites, plus five exams graded by code. |
-| Discovery | Not started. |
+| Discovery | Site list, probe of manifest, networks, partners and passport, exam matching by digest, one consent gate per origin, hand-off to *Run and verify*. |
 
 ## Layout
 
@@ -101,11 +107,11 @@ first measurement.
 apps/web        main site (React, Vite) and its public files (manifest, network, runtime)
 apps/partner    partner site (static)
 packages/core   capsule, seal, exams, run loop, credit, teams, passport, CLI
-packages/exec   runtime contract, artifact inspection, envelope, states, retries, verification, receipts
+packages/exec   discovery, runtime contract, artifact inspection, envelope, states, retries, verification, receipts
 bench           runs exams on real models (Node, same runtime and actions as the site)
 e2e             browser checks with Playwright
 scripts         checker runner, static server, simulated machines (Docker)
-docs            capsules.md, exec.md
+docs            capsules.md, exec.md, discovery.md
 ```
 
 ## Sources and credits

@@ -4,7 +4,8 @@
 // AgentFacts `evaluations.performanceScore` field is left out on purpose.
 import Ajv from "ajv";
 import facts from "./vendor/agentfacts_schema.json" with { type: "json" };
-import { networkDigest, regrade, verifyCapsule, type Capsule } from "./index.ts";
+import { EXAMS } from "./exams.ts";
+import { examDigest, networkDigest, regrade, verifyCapsule, type Capsule } from "./index.ts";
 
 const validateFacts = new Ajv({ allErrors: true, validateFormats: false, strict: false }).compile(facts);
 // shortcut: formats (uri, date-time) are not checked, the values come from our own code; add ajv-formats if passports are imported.
@@ -41,6 +42,11 @@ export async function scoreCapsules(agent: string, files: unknown[]): Promise<{ 
   return { scores, excluded };
 }
 
+// The exams the scores refer to, pinned by digest: a reader re-runs an exam only if its digest matches.
+export type PublishedExam = { id: string; version: number; title: string; prompt: string; digest: string };
+const examsOf = async (scores: Score[]): Promise<PublishedExam[]> =>
+  Promise.all(EXAMS.filter((e) => scores.some((s) => s.task === e.id)).map(async (e) => ({ id: e.id, version: e.version, title: e.title, prompt: e.prompt, digest: await examDigest(e) })));
+
 // siteUrl ends with "/". The network is the agent a visitor talks to.
 export async function buildPassport(o: { manifest: any; network: any; siteUrl: string; capsules: unknown[]; now?: string }) {
   const entry = o.manifest.networks[0];
@@ -57,7 +63,7 @@ export async function buildPassport(o: { manifest: any; network: any; siteUrl: s
     capabilities: { modalities: ["text"], streaming: true, authentication: { methods: ["none"] } }, // the visitor brings their own model key
     skills: (o.network.tools ?? []).filter((t: any) => t.function?.description).map((t: any) => ({ id: t.name, description: t.function.description, inputModes: ["text"], outputModes: ["text"] })),
     evaluations: { lastAudited: o.now ?? audited, auditTrail: "Fabric capsules, listed by digest in fabric.scores; each one can be re-graded and re-run." },
-    fabric: { network_digest: await networkDigest(o.network), front_agent: entry.front_man, scores, excluded },
+    fabric: { network_digest: await networkDigest(o.network), front_agent: entry.front_man, exams: await examsOf(scores), scores, excluded },
   };
   if (!passport.evaluations.lastAudited) delete (passport.evaluations as any).lastAudited;
   return passport;

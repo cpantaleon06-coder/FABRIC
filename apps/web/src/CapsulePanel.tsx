@@ -26,7 +26,7 @@ function download(capsule: Capsule) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(capsule, null, 2) + "\n"], { type: "application/json" }));
   const a = Object.assign(document.createElement("a"), { href: url, download: `${capsule.id}.capsule.json` });
   a.click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000); // revoking at once can cancel the download in some browsers
 }
 
 // Substitute one agent's model after your run fails. Nothing runs until the visitor approves

@@ -11,7 +11,8 @@ const hashOf = (e: Omit<ExecEvent, "hash">) => sha256(canonicalJson(e));
 export class EventLog {
   readonly events: ExecEvent[] = [];
   private tail: Promise<unknown> = Promise.resolve();
-  constructor(readonly execution_id: string) {}
+  readonly execution_id: string;
+  constructor(execution_id: string) { this.execution_id = execution_id; }
   // Appends run one after another, so the chain order is the call order.
   append(type: EventType, actor: string, data: Record<string, unknown> = {}): Promise<ExecEvent> {
     const p = this.tail.then(async () => {

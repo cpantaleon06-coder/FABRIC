@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./assistant.css";
 import { CapsulePanel } from "./CapsulePanel.tsx";
+import { Discovery } from "./Discovery.tsx";
 import { Passport } from "./Passport.tsx";
 import { Workbench } from "./Workbench.tsx";
 import "./fabric.css";
@@ -11,6 +12,7 @@ let booted = false; // the runtime fills the mount once; React may run effects t
 function App() {
   const [status, setStatus] = useState("Connecting the assistant…");
   const [engine, setEngine] = useState<any>(null);
+  const [target, setTarget] = useState<{ url: string; at: number } | null>(null);
 
   useEffect(() => {
     if (booted) return;
@@ -34,9 +36,10 @@ function App() {
     <main className="fabric">
       <h1>Fabric</h1>
       <p className="lead">Agent work that arrives with its own check, so you can run it again on your own model.</p>
+      <Discovery onInspect={(url) => setTarget({ url, at: Date.now() })} />
       <Passport />
       <CapsulePanel engine={engine} />
-      <Workbench engine={engine} />
+      <Workbench engine={engine} target={target} />
       <section id="assistant" className="assistant" aria-labelledby="assistant-heading">
         <h2 id="assistant-heading">Ask the Kestrel Parts bench network</h2>
         <p>

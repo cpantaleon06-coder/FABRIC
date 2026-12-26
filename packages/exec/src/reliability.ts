@@ -13,7 +13,7 @@ export class MemoryStore implements IdempotencyStore {
 }
 
 // An operation reports a lost confirmation by throwing an error with code UNKNOWN_OUTCOME.
-export class OperationError extends Error { constructor(public code: ErrorCode, message: string) { super(message); } }
+export class OperationError extends Error { code: ErrorCode; constructor(code: ErrorCode, message: string) { super(message); this.code = code; } }
 
 export type RunResult<T> = { status: "confirmed" | "failed" | "unknown" | "duplicate"; result?: T; error?: FabricError; attempts: number; semantics: Semantics };
 

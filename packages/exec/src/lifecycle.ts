@@ -1,4 +1,4 @@
-// The whole lifecycle, under one execution id: discover, inspect, pin, check compatibility, build
+// The whole lifecycle, under one execution id (discovery.ts finds the manifest): inspect, pin, check compatibility, build
 // the envelope, run, verify, and write the receipt. A failure at any step still yields a result
 // and a receipt, so the evidence of what happened is never lost.
 import { sha256 } from "@fabric/core";
@@ -13,14 +13,6 @@ import type { Claim, CompletionStatus, ResultContract } from "./result.ts";
 import type { ExecuteHooks, RawOutcome, RuntimeRegistry } from "./runtime.ts";
 import type { Oracle, Validator } from "./validators.ts";
 import { verifyResult, type HumanReview, type VerificationReport } from "./verify.ts";
-
-export async function discover(siteUrl: string, f: typeof fetch = fetch): Promise<{ manifest_url: string; networks: { name: string; description?: string }[] }> {
-  const manifest_url = new URL("agent-manifest.json", siteUrl.replace(/\/?$/, "/")).href;
-  const res = await f(manifest_url);
-  if (!res.ok) throw new Error(`no agent manifest at ${manifest_url} (HTTP ${res.status})`);
-  const m = await res.json();
-  return { manifest_url, networks: (m.networks ?? []).map((n: any) => ({ name: n.name, description: n.description })) };
-}
 
 export type LifecycleRun = { execution_id: string; inspection: Inspection | null; compatibility: CompatibilityResult | null; report_text: string; envelope: Envelope | null; log: EventLog; result: ResultContract | null; verification: VerificationReport | null; receipt: Receipt | null; errors: FabricError[] };
 

@@ -55,8 +55,10 @@ describe("child teams", () => {
     await expect(combineTeams(a, a, { name: "lead", instructions: "" })).rejects.toThrow(/front agents/);
     await expect(combineTeams(a, b, { name: "math", instructions: "" })).rejects.toThrow(/already has/);
   });
-  it("accept a child only when it passes every exam", () => {
-    expect(childGate([{ exam: "E1", verdict: "PASS" }, { exam: "E2", verdict: "FAIL" }], ["E1", "E2"])).toEqual({ accepted: false, missing: ["E2"] });
-    expect(childGate([{ exam: "E1", verdict: "PASS" }], ["E1"]).accepted).toBe(true);
+  it("accept a child only when it passes every exam, and never call an unchecked exam failed", () => {
+    expect(childGate([{ exam: "E1", verdict: "PASS" }, { exam: "E2", verdict: "FAIL" }], ["E1", "E2"])).toEqual({ verdict: "FAIL", accepted: false, failed: ["E2"], unchecked: [] });
+    expect(childGate([{ exam: "E1", verdict: "PASS" }], ["E1"]).verdict).toBe("PASS");
+    expect(childGate([{ exam: "E1", verdict: "PASS" }, { exam: "E2", verdict: "CANNOT CHECK" }], ["E1", "E2"])).toEqual({ verdict: "CANNOT CHECK", accepted: false, failed: [], unchecked: ["E2"] });
+    expect(childGate([{ exam: "E1", verdict: "PASS" }, { exam: "E1", verdict: "FAIL" }], ["E1"]).verdict).toBe("FAIL");
   });
 });
