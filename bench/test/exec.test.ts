@@ -1,0 +1,50 @@
+// @fabric/exec on the official runtime, unmodified, run in Node by the bench's browser shim,
+// with a scripted model in place of the provider.
+import { EXAMS } from "@fabric/core";
+import { browserRuntime, examValidator, referentialIntegrity, RuntimeRegistry, runLifecycle, verifyReceipt } from "@fabric/exec";
+import { expect, it } from "vitest";
+// @ts-ignore: plain JavaScript module without types
+import { Engine } from "../../apps/web/public/runtime/engine.js";
+// @ts-ignore: plain JavaScript module without types
+import { registerActions } from "../../apps/web/public/site-actions.js";
+import { installBrowserShim, ORIGIN, setUpstreamFetch } from "../src/harness.ts";
+
+const KEY = "sk-exec-test-key";
+const sse = (delta: any) => new Response(`data: ${JSON.stringify({ model: "scripted", choices: [{ index: 0, delta, finish_reason: "stop" }] })}\n\ndata: [DONE]\n\n`, { headers: { "Content-Type": "text/event-stream" } });
+
+it("inspects, pins, runs, verifies and writes a receipt on the official runtime", async () => {
+  installBrowserShim();
+  const seen: string[] = [];
+  setUpstreamFetch(async (_u: any, init?: any) => {
+    const url = String(_u?.url ?? _u);
+    seen.push(url + " " + (init?.headers?.Authorization ?? init?.headers?.authorization ?? ""));
+    if (!url.endsWith("/chat/completions")) return new Response("not found", { status: 404 }); // the runtime probes the router's own manifest
+    const body = JSON.parse(init.body);
+    const tool = [...body.messages].reverse().find((m: any) => m.role === "tool");
+    if (tool) return sse({ content: `From the shop: ${tool.content}` });
+    const name = body.tools.map((t: any) => t.function.name).find((n: string) => n.includes("lookup_part"));
+    return sse({ tool_calls: [{ index: 0, id: "c1", type: "function", function: { name, arguments: JSON.stringify({ sku: "QK-12" }) } }] });
+  });
+  const adapter = browserRuntime({
+    version: "2775370b5614", origin: ORIGIN + "/",
+    createEngine: async (c) => new Engine({ originUrl: c.originUrl, byokKey: c.key, routerOverride: "https://router.test/v1", modelOverride: "scripted" }),
+  });
+  const registry = new RuntimeRegistry();
+  registry.register(adapter);
+  const exam = EXAMS.find((e) => e.id === "E2-lookup")!;
+  const run = await runLifecycle({
+    manifestUrl: `${ORIGIN}/agent-manifest.json`, input: exam.prompt, registry, runtimeId: "oaw-browser", initiatingOrigin: ORIGIN,
+    hooks: { credentials: { key: KEY }, register: (e) => registerActions({ register: (d: any) => e.actions.register({ base: e.top.base, network: e.top.network.name }, d) }) },
+    validators: [examValidator(exam), referentialIntegrity],
+  });
+  expect(run.errors).toEqual([]);
+  expect(run.result!.status).toBe("COMPLETED");
+  expect(run.result!.provenance.operations.map((o) => o.kind)).toEqual(expect.arrayContaining(["model_call", "site_action"]));
+  expect(run.verification!.technical_status).toBe("DETERMINISTICALLY_VERIFIED");
+  expect((await verifyReceipt(JSON.parse(JSON.stringify(run.receipt)))).valid).toBe(true);
+  // The key went only to the provider's chat endpoint.
+  expect(seen.filter((h) => h.includes(KEY)).every((h) => h.startsWith("https://router.test/v1/chat/completions"))).toBe(true);
+  expect(seen.filter((h) => h.includes("/chat/completions")).every((h) => h.includes(KEY))).toBe(true);
+  expect(JSON.stringify(run.receipt)).not.toContain(KEY); // and nowhere in the record
+  expect(adapter.cancel(run.execution_id).supported).toBe(false);
+});

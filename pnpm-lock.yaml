@@ -199,6 +199,9 @@ importers:
       '@fabric/core':
         specifier: workspace:*
         version: link:../packages/core
+      '@fabric/exec':
+        specifier: workspace:*
+        version: link:../packages/exec
     devDependencies:
       vitest:
         specifier: ^3.2.4
@@ -216,6 +219,19 @@ importers:
 
   packages/core:
     dependencies:
+      ajv:
+        specifier: ^8.17.1
+        version: 8.20.0
+    devDependencies:
+      vitest:
+        specifier: ^3.2.4
+        version: 3.2.7
+
+  packages/exec:
+    dependencies:
+      '@fabric/core':
+        specifier: workspace:*
+        version: link:../core
       ajv:
         specifier: ^8.17.1
         version: 8.20.0
