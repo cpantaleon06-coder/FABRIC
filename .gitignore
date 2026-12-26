@@ -6,3 +6,16 @@ dist/
 bench/results/
 *.log
 .cache/
+# Local only: Python environments, agent folders and notes
+venv/
+.venv/
+.claude/
+CLAUDE.md
+CC-Session-Logs/
+# Markdown: only the README, docs/ and third-party notices (runtime and vendor) are published
+*.md
+!README.md
+!docs/*.md
+!**/SOURCE.md
+!apps/*/runtime/*.md
+!apps/*/public/runtime/*.md
