@@ -171,6 +171,9 @@ importers:
       '@fabric/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@fabric/exec':
+        specifier: workspace:*
+        version: link:../../packages/exec
       react:
         specifier: ^19.2.0
         version: 19.3.1

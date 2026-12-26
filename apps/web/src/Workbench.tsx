@@ -1,0 +1,223 @@
+// The execution workbench: runtime explorer, artifact inspector, execution monitor, result
+// verification and receipt explorer. All logic lives in @fabric/exec; this file renders it.
+import { EXAMS } from "@fabric/core";
+import {
+  browserRuntime, buildReceipt, compatibilityReport, evaluateCompatibility, examValidator, inspectArtifact, referentialIntegrity, requirementsOf, RuntimeRegistry,
+  runLifecycle, verifyReceipt, verifyResult, type CompatibilityResult, type HumanReview, type Inspection, type LifecycleRun,
+} from "@fabric/exec";
+import { useEffect, useMemo, useState } from "react";
+
+export const RUNTIME_VERSION = "2775370b5614"; // the official runtime commit in public/runtime/SOURCE.md
+const STAGES = ["inspected", "compatibility", "envelope", "state", "operation", "output", "validation", "oracle", "review"];
+const LABEL_CLASS: Record<string, string> = { VERIFIED: "pass", "PARTIALLY VERIFIED": "cannot", UNVERIFIED: "none", INCONCLUSIVE: "cannot", FAILED: "fail" };
+const okClass = (ok: boolean | null) => (ok === true ? "pass" : ok === false ? "fail" : "none");
+const okText = (ran: boolean, ok: boolean | null) => (!ran ? "Not run" : ok === true ? "Passed" : ok === false ? "Failed" : "No verdict");
+const download = (name: string, data: unknown) => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+
+export function Workbench({ engine }: { engine: any }) {
+  const base = new URL("./", document.baseURI).href;
+  const registry = useMemo(() => {
+    const r = new RuntimeRegistry();
+    r.register(browserRuntime({
+      version: RUNTIME_VERSION, origin: base,
+      createEngine: async (c) => {
+        const { Engine } = await import(/* @vite-ignore */ new URL("runtime/engine.js", base).href);
+        return new Engine({ originUrl: c.originUrl, byokKey: c.key, routerOverride: c.router, modelOverride: c.model });
+      },
+    }));
+    return r;
+  }, [base]);
+  const runtimes = registry.list();
+  const [health, setHealth] = useState<Record<string, string>>({});
+  const [manifestUrl, setManifestUrl] = useState(base + "agent-manifest.json");
+  const [inspection, setInspection] = useState<Inspection | null>(null);
+  const [compat, setCompat] = useState<CompatibilityResult | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [examId, setExamId] = useState("E2-lookup");
+  const [run, setRun] = useState<LifecycleRun | null>(null);
+  const [, setTick] = useState(0);
+  const [running, setRunning] = useState(false);
+  const [review, setReview] = useState<HumanReview["decision"]>("APPROVED");
+  const [why, setWhy] = useState("");
+  const [checked, setChecked] = useState<{ name: string; valid: boolean; problems: string[]; notes: string[] } | null>(null);
+
+  useEffect(() => {
+    for (const r of runtimes) registry.get(r.id)!.health().then((h) => setHealth((x) => ({ ...x, [r.id]: (h.ok ? "Healthy: " : "Unhealthy: ") + h.detail })));
+  }, [registry]);
+
+  async function inspect() {
+    setProblem(null);
+    try {
+      const i = await inspectArtifact(manifestUrl);
+      setInspection(i);
+      setCompat(evaluateCompatibility(requirementsOf(i, i.networks[0]?.name), runtimes[0], i.artifact_hash));
+    } catch (err) {
+      setInspection(null);
+      setCompat(null);
+      setProblem(`Cannot inspect ${manifestUrl}: ${(err as Error).message}`);
+    }
+  }
+
+  async function execute() {
+    const exam = EXAMS.find((e) => e.id === examId)!;
+    setRunning(true);
+    setChecked(null);
+    try {
+      const r = await runLifecycle({
+        manifestUrl, input: exam.prompt, registry, runtimeId: "oaw-browser", initiatingOrigin: location.origin,
+        hooks: {
+          credentials: engine?.byokKey && engine.byokKey !== "demo" ? { key: engine.byokKey, router: engine.routerOverride, model: engine.modelOverride } : undefined,
+          onConsent: async ({ origin, text }) => (window.confirm(`Allow this page to contact ${origin}? It will receive only: "${text.slice(0, 140)}"`) ? "allow" : "decline"),
+        },
+        validators: [examValidator(exam), referentialIntegrity],
+        onEvent: (x) => { setRun(x); setTick((t) => t + 1); },
+      });
+      setRun(r);
+      if (r.inspection) setInspection(r.inspection);
+      if (r.compatibility) setCompat(r.compatibility);
+    } finally {
+      setRunning(false);
+    }
+  }
+
+  async function recordReview(e: React.FormEvent) {
+    e.preventDefault();
+    if (!run?.result || !run.envelope) return;
+    const human: HumanReview = { decision: review, reviewer: "this visitor", at: new Date().toISOString(), justification: why.trim() || null };
+    const exam = EXAMS.find((x) => x.id === examId)!;
+    const verification = await verifyResult({ result: run.result, envelope: run.envelope, events: run.log.events, validators: [examValidator(exam), referentialIntegrity], review: human });
+    await run.log.append("review", "visitor", { decision: human.decision });
+    const receipt = await buildReceipt({ envelope: run.envelope, input: exam.prompt, result: run.result, events: run.log.events, report: verification });
+    setRun({ ...run, verification, receipt });
+  }
+
+  async function checkReceipt(file: File) {
+    try {
+      const v = await verifyReceipt(JSON.parse(await file.text()));
+      setChecked({ name: file.name, ...v });
+    } catch (err) {
+      setChecked({ name: file.name, valid: false, problems: [`not JSON: ${(err as Error).message}`], notes: [] });
+    }
+  }
+
+  const net = inspection?.networks[0];
+  const types = new Set(run?.log.events.map((e) => e.type) ?? []);
+  const state = run?.log.events.filter((e) => e.type === "state").at(-1)?.data.status as string | undefined;
+  const v = run?.verification;
+  const hasKey = !!engine?.byokKey && engine.byokKey !== "demo";
+
+  return (
+    <section id="workbench" className="capsules" aria-labelledby="workbench-heading">
+      <h2 id="workbench-heading">Run and verify</h2>
+      <p>Inspect a published agent network, check that a runtime can run it, run one exam on your model, and see exactly what the result proves and what it does not.</p>
+
+      <h3>Runtimes</h3>
+      <table className="scores">
+        <caption>Runtimes registered in this page. A runtime is listed only with capabilities a test shows it has.</caption>
+        <thead><tr><th scope="col">Runtime</th><th scope="col">Version</th><th scope="col">Capabilities</th><th scope="col">Features</th><th scope="col">Health</th></tr></thead>
+        <tbody>
+          {runtimes.map((r) => (
+            <tr key={r.id}>
+              <td>{r.id}</td><td><code>{r.version}</code></td>
+              <td>{r.capabilities.map((c) => <div key={c.capability}>{c.capability}{c.restriction ? `: ${c.restriction}` : ""}</div>)}</td>
+              <td>{Object.entries(r.features).map(([k, on]) => <div key={k}>{k}: {on ? "yes" : "no"}</div>)}</td>
+              <td>{health[r.id] ?? "Checking…"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {runtimes.map((r) => (
+        <details key={r.id}><summary>Restrictions of {r.id}</summary>
+          <ul>{[...r.restrictions.environment, ...r.restrictions.resources, ...r.restrictions.network].map((x) => <li key={x}>{x}</li>)}</ul>
+        </details>
+      ))}
+
+      <h3>Artifact</h3>
+      <div className="actions">
+        <label htmlFor="manifest-url">Manifest URL</label>
+        <input id="manifest-url" value={manifestUrl} onChange={(e) => setManifestUrl(e.target.value)} size={48} />
+        <button onClick={inspect}>Inspect</button>
+      </div>
+      {problem && <p className="warn" role="alert">{problem}</p>}
+      {inspection && net && (
+        <div className="cell" id="artifact">
+          <p><strong>{net.name}</strong> from {inspection.origin}, version <code>{net.version}</code></p>
+          <p>Network hash <code>{net.hash}</code><br />Artifact hash <code>{inspection.artifact_hash}</code><br />Actions module hash <code>{inspection.actions.module_hash ?? "none"}</code> (hashed, not run by Fabric)</p>
+          <p>Front agent {net.front_man}; agents {net.agents.join(", ")}; site tools {net.dependencies.site_tools.join(", ") || "none"}; partners {net.dependencies.remote.join(", ") || "none"}; MCP {net.dependencies.mcp.join(", ") || "none"}.</p>
+          <p>Input: text. Output: text. Validation: {net.validation.ok ? "valid" : net.validation.errors.join("; ")}{net.validation.warnings.length ? `. Warnings: ${net.validation.warnings.join("; ")}` : ""}</p>
+        </div>
+      )}
+      {compat && <pre className="report" id="compat-report">{compatibilityReport(compat, net && { name: net.name, version: net.version, hash: net.hash })}</pre>}
+
+      <h3>Execution</h3>
+      <div className="actions">
+        <label htmlFor="exam-pick">Exam</label>
+        <select id="exam-pick" value={examId} onChange={(e) => setExamId(e.target.value)}>{EXAMS.map((e) => <option key={e.id} value={e.id}>{e.id}: {e.title}</option>)}</select>
+        <button onClick={execute} disabled={running || !engine}>{running ? "Running…" : "Inspect, run and verify"}</button>
+      </div>
+      {!hasKey && <p className="note">Add your AI provider key in AI model settings to run. Without it the run is recorded as failed, with the reason.</p>}
+      {run && (
+        <div className="cell" id="monitor" aria-live="polite">
+          <p>Execution <code>{run.execution_id}</code> on {run.envelope?.runtime.id ?? "no runtime"}. Status: <strong>{state ?? "NOT_STARTED"}</strong></p>
+          <p>Done: {STAGES.filter((s) => types.has(s as any)).join(", ") || "none"}. Pending: {STAGES.filter((s) => !types.has(s as any)).join(", ") || "none"}.</p>
+          <p>Retries: none (this runtime does not retry a turn). Recovery: not available (this runtime cannot resume).</p>
+          {run.errors.length > 0 && <ul className="warn">{run.errors.map((e, i) => <li key={i}><code>{e.code}</code>: {e.description} Next: {e.recovery.suggestion}</li>)}</ul>}
+        </div>
+      )}
+
+      {v && (
+        <>
+          <h3>What the result proves</h3>
+          <p>Status: <strong id="verification-status">{v.status}</strong>{v.status !== v.technical_status ? ` (technical: ${v.technical_status})` : ""}. A valid run is not a true answer: each check below is separate.</p>
+          <div className="cells" id="stages">
+            {v.stages.map((s) => (
+              <div className="cell" key={s.stage}>
+                <h4>{s.stage}</h4>
+                <span className={`verdict ${okClass(s.ran ? s.ok : null)}`}>{okText(s.ran, s.ok)}</span>
+                <ul className="note">{s.detail.map((d, i) => <li key={i}>{d}</li>)}</ul>
+              </div>
+            ))}
+          </div>
+          <table className="scores" id="claims">
+            <caption>Claims. VERIFIED needs both fixed code and an independent check; one of them gives PARTIALLY VERIFIED.</caption>
+            <thead><tr><th scope="col">Claim</th><th scope="col">Fixed code</th><th scope="col">Independent</th><th scope="col">Label</th></tr></thead>
+            <tbody>{v.claims.map((c) => <tr key={c.id}><td>{c.text.slice(0, 160)}</td><td>{c.deterministic}</td><td>{c.independent}</td><td><span className={`verdict ${LABEL_CLASS[c.label]}`}>{c.label}</span></td></tr>)}</tbody>
+          </table>
+          <form className="repair" onSubmit={recordReview}>
+            <h4>Your review</h4>
+            <label>Decision <select value={review} onChange={(e) => setReview(e.target.value as HumanReview["decision"])}>{["APPROVED", "REJECTED", "NEEDS_REVISION"].map((d) => <option key={d}>{d}</option>)}</select></label>
+            <label>Why <input value={why} onChange={(e) => setWhy(e.target.value)} /></label>
+            <p className="note">Your review is recorded next to the technical checks. It does not change them.</p>
+            <button>Record review</button>
+          </form>
+        </>
+      )}
+
+      <h3>Receipts</h3>
+      {run?.receipt && (
+        <div className="actions">
+          <span>Receipt <code>{run.receipt.receipt_hash.slice(0, 19)}</code>, {run.receipt.events.length} events, {run.receipt.signature ? "signed" : "unsigned"}.</span>
+          <button onClick={() => download(`receipt-${run.execution_id}.json`, run.receipt)}>Download receipt</button>
+        </div>
+      )}
+      {run?.receipt && run.receipt.uncertain.length > 0 && <ul className="note">{run.receipt.uncertain.map((u) => <li key={u}>Uncertain: {u}</li>)}</ul>}
+      <div className="actions">
+        <label htmlFor="receipt-file">Check a receipt file</label>
+        <input id="receipt-file" type="file" accept="application/json,.json" onChange={(e) => e.target.files?.[0] && checkReceipt(e.target.files[0])} />
+      </div>
+      {checked && (
+        <div className="cell" id="receipt-check" role="status">
+          <p><strong>{checked.name}</strong>: <span className={`verdict ${checked.valid ? "pass" : "fail"}`}>{checked.valid ? "Consistent" : "Problems found"}</span></p>
+          {checked.problems.length > 0 && <ul className="warn">{checked.problems.map((p) => <li key={p}>{p}</li>)}</ul>}
+          <ul className="note">{checked.notes.map((n) => <li key={n}>{n}</li>)}</ul>
+        </div>
+      )}
+    </section>
+  );
+}

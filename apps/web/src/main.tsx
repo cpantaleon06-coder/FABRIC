@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import "./assistant.css";
 import { CapsulePanel } from "./CapsulePanel.tsx";
 import { Passport } from "./Passport.tsx";
+import { Workbench } from "./Workbench.tsx";
 import "./fabric.css";
 
 let booted = false; // the runtime fills the mount once; React may run effects twice in dev
@@ -35,6 +36,7 @@ function App() {
       <p className="lead">Agent work that arrives with its own check, so you can run it again on your own model.</p>
       <Passport />
       <CapsulePanel engine={engine} />
+      <Workbench engine={engine} />
       <section id="assistant" className="assistant" aria-labelledby="assistant-heading">
         <h2 id="assistant-heading">Ask the Kestrel Parts bench network</h2>
         <p>

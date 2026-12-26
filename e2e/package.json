@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "e2e": "node link.e2e.mjs && node capsule.e2e.mjs"
+    "e2e": "node link.e2e.mjs && node capsule.e2e.mjs && node exec.e2e.mjs"
   },
   "devDependencies": {
     "playwright-core": "^1.57.0"

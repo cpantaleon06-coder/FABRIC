@@ -24,6 +24,7 @@ check again).
 | **Passport** | `agent-facts.json` with NANDA AgentFacts fields. One score per agent, model and task type, built only from capsules whose seal holds and whose output re-grades to the claimed verdict. No global score. |
 | **Child teams** | Two teams under a new lead. The child is accepted only if it passes every exam. |
 | **Policy** | A consent card before any partner site is contacted (official runtime). Sensitive fields are withheld in code, so no model sees them. |
+| **Run and verify** | Inspect a published network (hashes pinned), check runtime compatibility, run it through a runtime contract, verify the result in six separate stages with a label per claim, and export a receipt anyone can check. See `docs/exec.md`. |
 | **Coding agents** | Claude Code or Codex can write a capsule whose check is a command (`pnpm capsule command`). The site shows how to re-run it; the browser never runs code. |
 
 ## Try it locally
@@ -100,10 +101,11 @@ first measurement.
 apps/web        main site (React, Vite) and its public files (manifest, network, runtime)
 apps/partner    partner site (static)
 packages/core   capsule, seal, exams, run loop, credit, teams, passport, CLI
+packages/exec   runtime contract, artifact inspection, envelope, states, retries, verification, receipts
 bench           runs exams on real models (Node, same runtime and actions as the site)
 e2e             browser checks with Playwright
 scripts         checker runner, static server, simulated machines (Docker)
-docs            capsules.md
+docs            capsules.md, exec.md
 ```
 
 ## Sources and credits
