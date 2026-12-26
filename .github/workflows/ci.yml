@@ -13,7 +13,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      # This repository uses SHA-256 object names; actions/checkout creates a SHA-1 clone and
+      # cannot fetch them, so the clone is made here with the right format.
+      - name: Check out
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          auth="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
+          git -c http.extraheader="$auth" fetch -q --depth=1 origin "$GITHUB_SHA"
+          git checkout -q --detach FETCH_HEAD
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -28,5 +38,5 @@ jobs:
       # Both sites on their own simulated machines, then the link and tenant checks.
       - run: scripts/vm.sh up
       - run: pnpm --filter @fabric/e2e e2e
-      - if: always()
+      - if: always() && hashFiles('scripts/vm.sh') != ''
         run: scripts/vm.sh down
