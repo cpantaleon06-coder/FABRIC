@@ -31,9 +31,10 @@ describe("network edits", () => {
   });
   it("serve a network in place of its file only during the run", async () => {
     const url = "https://site.test/n.network.json";
+    const before = globalThis.fetch;
     const got = await withNetwork(url, { hello: 1 }, async () => (await fetch("https://site.test/./n.network.json")).json());
     expect(got).toEqual({ hello: 1 });
-    await expect(fetch(url)).rejects.toThrow();
+    expect(globalThis.fetch).toBe(before); // restored after the run, checked without a network request
   });
 });
 
