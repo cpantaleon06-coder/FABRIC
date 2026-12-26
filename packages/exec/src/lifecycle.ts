@@ -5,7 +5,7 @@ import { sha256 } from "@fabric/core";
 import { compatibilityReport, evaluateCompatibility, type CompatibilityResult, type Requirement } from "./capabilities.ts";
 import { createEnvelope, validateEnvelope, type Envelope } from "./envelope.ts";
 import { fabricError, type ErrorCode, type FabricError } from "./errors.ts";
-import { EventLog } from "./evidence.ts";
+import { EventLog, lastStatus } from "./evidence.ts";
 import { inspectArtifact, requirementsOf, type Inspection } from "./inspect.ts";
 import { urlsIn } from "./provenance.ts";
 import { buildReceipt, type Receipt } from "./receipt.ts";
@@ -74,13 +74,13 @@ export async function runLifecycle(o: {
     }
   } catch (err: any) {
     await error((err?.code as ErrorCode) ?? "EXECUTION_ERROR", String(err?.message ?? err));
-    const last = log.events.filter((e) => e.type === "state").at(-1)?.data.status;
+    const last = lastStatus(log.events);
     if (!last || !done.has(last as CompletionStatus)) await log.append("state", "fabric", { status: "FAILED" });
   }
   tick();
 
   // The result, also for a failure. Without an envelope there is nothing to bind it to.
-  const lastState = (log.events.filter((e) => e.type === "state").at(-1)?.data.status as CompletionStatus) ?? "FAILED";
+  const lastState = (lastStatus(log.events) as CompletionStatus) ?? "FAILED";
   if (run.envelope && run.inspection) {
     const env = run.envelope;
     const net = run.inspection.networks.find((x) => x.name === env.network.name)!;

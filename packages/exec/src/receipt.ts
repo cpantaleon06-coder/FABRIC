@@ -3,7 +3,7 @@
 // is not proof that the result is true, and an unsigned one proves nothing about its author.
 import { canonicalJson, sha256 } from "@fabric/core";
 import type { Envelope } from "./envelope.ts";
-import { verifyChain, type ExecEvent } from "./evidence.ts";
+import { lastStatus, verifyChain, type ExecEvent } from "./evidence.ts";
 import type { ResultContract } from "./result.ts";
 import type { VerificationReport } from "./verify.ts";
 
@@ -56,7 +56,7 @@ export async function verifyReceipt(data: unknown, o: { verifySignature?: Signat
   const r = data as Receipt;
   const problems: string[] = [];
   const notes = ["A valid receipt shows the record is consistent. It does not show that the result is true."];
-  if (r?.schema !== "fabric.receipt/1" || !Array.isArray(r.events) || !r.result || !r.envelope) return { valid: false, problems: ["not a fabric.receipt/1 document"], notes };
+  if (r?.schema !== "fabric.receipt/1" || !Array.isArray(r.events) || !r.result?.artifact || !Array.isArray(r.result.evidence) || !r.envelope || !r.executed || !r.outcome) return { valid: false, problems: ["not a fabric.receipt/1 document"], notes };
   const { receipt_hash, signature, ...body } = r;
   if ((await hashBody(body)) !== receipt_hash) problems.push("the receipt hash does not match its content");
   problems.push(...(await verifyChain(r.events, r.execution_id)));
@@ -64,7 +64,7 @@ export async function verifyReceipt(data: unknown, o: { verifySignature?: Signat
   const env = r.events.find((e) => e.type === "envelope");
   if (r.executed.network_hash !== r.envelope.network_hash || r.result.artifact.hash !== r.envelope.network_hash || env?.data.network_hash !== r.envelope.network_hash) problems.push("artifact hashes do not match across the envelope, the log and the result");
   if (r.result.execution_id !== r.execution_id || r.envelope.execution_id !== r.execution_id) problems.push("parts of the receipt name another execution");
-  const last = r.events.filter((e) => e.type === "state").at(-1)?.data.status;
+  const last = lastStatus(r.events);
   if (last !== r.outcome.status || r.result.status !== r.outcome.status) problems.push(`inconsistent status: log ${last}, result ${r.result.status}, receipt ${r.outcome.status}`);
   if ((r.result.payload ? await sha256(r.result.payload.text) : null) !== r.outcome.payload_hash || r.result.payload_hash !== r.outcome.payload_hash) problems.push("the result payload does not match its reference");
   const hashes = new Set(r.events.map((e) => e.hash));

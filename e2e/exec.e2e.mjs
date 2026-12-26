@@ -54,6 +54,7 @@ try {
   const bad = await page.locator("#receipt-check").innerText();
   check("an edited receipt is caught", /Problems found/.test(bad) && /payload does not match/.test(bad));
 
+  await page.locator("#exam-pick").selectOption({ index: 0 }); // picking another exam must not change what the review re-checks
   await wb.locator("form.repair input").fill("checked against the shop page");
   await wb.getByRole("button", { name: "Record review" }).click();
   await page.locator("#verification-status", { hasText: "HUMAN_APPROVED" }).waitFor();

@@ -39,3 +39,6 @@ export async function verifyChain(events: ExecEvent[], executionId?: string): Pr
   }
   return problems;
 }
+
+// The execution status the log ends in, or undefined before any state event.
+export const lastStatus = (events: ExecEvent[]) => events.filter((e) => e.type === "state").at(-1)?.data.status as string | undefined;

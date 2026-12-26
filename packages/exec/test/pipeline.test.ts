@@ -1,7 +1,7 @@
 // The lifecycle end to end, on a scripted test runtime registered through the same contract.
 import { EXAMS } from "@fabric/core";
 import { describe, expect, it } from "vitest";
-import { examValidator, executionCondition, referentialIntegrity, RuntimeRegistry, runLifecycle, verifyReceipt, verifyResult, type Oracle, type RuntimeAdapter } from "../src/index.ts";
+import { browserRuntime, examValidator, executionCondition, referentialIntegrity, RuntimeRegistry, runLifecycle, verifyReceipt, verifyResult, type Oracle, type RuntimeAdapter } from "../src/index.ts";
 import { SITE, siteFetch } from "./helpers.ts";
 
 // A test runtime: it runs nothing, it replays a scripted outcome through the adapter contract.
@@ -83,6 +83,9 @@ describe("tampering", () => {
     const payload = copy(); payload.result.payload.text = "QK-12 costs 1 euro";
     expect((await verifyReceipt(payload)).problems.join()).toMatch(/payload does not match/);
     expect((await verifyReceipt({ hello: 1 })).valid).toBe(false);
+    const torn = JSON.parse(JSON.stringify(run.receipt));
+    delete torn.executed;
+    expect((await verifyReceipt(torn)).problems).toEqual(["not a fabric.receipt/1 document"]); // reported, not thrown
   });
   it("execution validation rejects a result whose runtime or status does not match the log", async () => {
     const run = await go(scripted(good));
@@ -92,5 +95,16 @@ describe("tampering", () => {
     expect(v.stages.find((s) => s.stage === "deterministic")!.ran).toBe(false);
     const broken = await verifyResult({ result: { nope: true }, envelope: run.envelope!, events: run.log.events });
     expect(broken.stages[0].ok).toBe(false);
+  });
+});
+
+describe("browser runtime", () => {
+  it("a turn that outlives the timeout is OUTCOME_UNKNOWN, and its later failure does not break the run", async () => {
+    const slow = { loadTop: async () => {}, runTurn: () => new Promise((_, no) => setTimeout(() => no(new Error("late failure")), 30)), trace: { events: [] } };
+    const adapter = browserRuntime({ version: "test", origin: SITE, createEngine: async () => slow, fetch: siteFetch() });
+    const run = await go(adapter, { timeoutMs: 5 });
+    expect(run.result!.status).toBe("OUTCOME_UNKNOWN");
+    expect(run.errors.map((e) => e.code)).toContain("TIMEOUT");
+    await new Promise((ok) => setTimeout(ok, 50)); // the late rejection lands inside this test, so Vitest would report it if unhandled
   });
 });

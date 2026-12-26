@@ -70,13 +70,22 @@ export async function inspectArtifact(manifestUrl: string, f: typeof fetch = fet
   const allowed = (manifest.allowed_peers ?? []).map((p: string) => new URL(p).origin);
   const networks: InspectedNetwork[] = [];
   const documents: Record<string, unknown> = { [manifestUrl]: manifest };
-  for (const entry of mv ? manifest.networks : []) {
+  const entries: any[] = mv ? manifest.networks : [];
+  const moduleUrl = manifest.actions?.module ? new URL(manifest.actions.module, manifestUrl).href : null;
+  // Fetched together; the results are read in manifest order, so the hashes do not depend on timing.
+  const [moduleText, ...texts] = await Promise.all([
+    moduleUrl ? getText(moduleUrl, f) : null,
+    ...entries.map((e) => getText(new URL(e.hocon, manifestUrl).href, f).then((t) => ({ t }), (err: Error) => ({ err }))),
+  ]);
+  for (const [i, entry] of entries.entries()) {
     const url = new URL(entry.hocon, manifestUrl).href;
     const errors: string[] = [];
     const warnings: string[] = [];
     let net: any = null;
     try {
-      net = JSON.parse(await getText(url, f));
+      const got = texts[i] as { t?: string; err?: Error };
+      if (got.err) throw got.err;
+      net = JSON.parse(got.t!);
     } catch (err: any) {
       errors.push(`cannot read the definition as JSON: ${err.message}`); // shortcut: HOCON definitions are not parsed here; the runtime's parser would be the one to reuse.
     }
@@ -99,8 +108,7 @@ export async function inspectArtifact(manifestUrl: string, f: typeof fetch = fet
       limits: { max_steps: net?.max_steps ?? null }, model: net?.llm_config?.model_name ?? null, validation: { ok: errors.length === 0, errors, warnings },
     });
   }
-  const moduleUrl = manifest.actions?.module ? new URL(manifest.actions.module, manifestUrl).href : null;
-  const moduleHash = moduleUrl ? await sha256(await getText(moduleUrl, f)) : null;
+  const moduleHash = moduleText == null ? null : await sha256(moduleText);
   const manifestHash = await sha256(canonicalJson(manifest));
   const router = manifest.llm_router?.byok_router ?? manifest.llm_router?.base_url;
   return {

@@ -55,8 +55,6 @@ class Path {
   }
 }
 
-const COMPLETION: Record<string, ExecutionStatus> = { COMPLETED: "COMPLETED", PARTIALLY_COMPLETED: "PARTIALLY_COMPLETED", FAILED: "FAILED", CANCELLED: "CANCELLED", OUTCOME_UNKNOWN: "OUTCOME_UNKNOWN" };
-
 // Stage 2: the recorded execution supports what the result says about it.
 export async function validateExecution(result: ResultContract, envelope: Envelope, events: ExecEvent[]): Promise<string[]> {
   const p: string[] = [];
@@ -70,7 +68,7 @@ export async function validateExecution(result: ResultContract, envelope: Envelo
   const states = events.filter((e) => e.type === "state").map((e) => e.data.status as ExecutionStatus);
   let cur: ExecutionStatus = "NOT_STARTED";
   for (const s of states) { if (!canTransition(cur, s)) p.push(`prohibited transition ${cur} -> ${s}`); cur = s; }
-  if (cur !== COMPLETION[result.status]) p.push(`the result says ${result.status} but the log ends in ${cur}`);
+  if (cur !== result.status) p.push(`the result says ${result.status} but the log ends in ${cur}`);
   const ops = events.filter((e) => e.type === "operation");
   if (result.status === "COMPLETED" && ops.some((e) => e.data.outcome === "pending")) p.push("an operation never finished");
   if (result.payload_hash !== (result.payload ? await sha256(result.payload.text) : null)) p.push("the payload hash does not match the payload");

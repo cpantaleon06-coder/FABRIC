@@ -3,12 +3,13 @@
 import { EXAMS } from "@fabric/core";
 import {
   browserRuntime, buildReceipt, compatibilityReport, evaluateCompatibility, examValidator, inspectArtifact, referentialIntegrity, requirementsOf, RuntimeRegistry,
-  runLifecycle, verifyReceipt, verifyResult, type CompatibilityResult, type HumanReview, type Inspection, type LifecycleRun,
+  lastStatus, runLifecycle, verifyReceipt, verifyResult, type CompatibilityResult, type HumanReview, type Inspection, type LifecycleRun,
 } from "@fabric/exec";
 import { useEffect, useMemo, useState } from "react";
 
 export const RUNTIME_VERSION = "2775370b5614"; // the official runtime commit in public/runtime/SOURCE.md
-const STAGES = ["inspected", "compatibility", "envelope", "state", "operation", "output", "validation", "oracle", "review"];
+// Lifecycle steps, by the event type that records each one.
+const STEPS: [string, string][] = [["inspected", "inspect"], ["compatibility", "compatibility"], ["envelope", "envelope"], ["operation", "run"], ["output", "answer"], ["validation", "checks"], ["oracle", "independent check"], ["review", "your review"]];
 const LABEL_CLASS: Record<string, string> = { VERIFIED: "pass", "PARTIALLY VERIFIED": "cannot", UNVERIFIED: "none", INCONCLUSIVE: "cannot", FAILED: "fail" };
 const okClass = (ok: boolean | null) => (ok === true ? "pass" : ok === false ? "fail" : "none");
 const okText = (ran: boolean, ok: boolean | null) => (!ran ? "Not run" : ok === true ? "Passed" : ok === false ? "Failed" : "No verdict");
@@ -17,7 +18,7 @@ const download = (name: string, data: unknown) => {
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
   a.download = name;
   a.click();
-  URL.revokeObjectURL(a.href);
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000); // revoking at once can cancel the download in some browsers
 };
 
 export function Workbench({ engine }: { engine: any }) {
@@ -40,8 +41,7 @@ export function Workbench({ engine }: { engine: any }) {
   const [compat, setCompat] = useState<CompatibilityResult | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [examId, setExamId] = useState("E2-lookup");
-  const [run, setRun] = useState<LifecycleRun | null>(null);
-  const [, setTick] = useState(0);
+  const [run, setRun] = useState<(LifecycleRun & { examId: string }) | null>(null);
   const [running, setRunning] = useState(false);
   const [review, setReview] = useState<HumanReview["decision"]>("APPROVED");
   const [why, setWhy] = useState("");
@@ -51,7 +51,8 @@ export function Workbench({ engine }: { engine: any }) {
     for (const r of runtimes) registry.get(r.id)!.health().then((h) => setHealth((x) => ({ ...x, [r.id]: (h.ok ? "Healthy: " : "Unhealthy: ") + h.detail })));
   }, [registry]);
 
-  async function inspect() {
+  async function inspect(e?: React.FormEvent) {
+    e?.preventDefault();
     setProblem(null);
     try {
       const i = await inspectArtifact(manifestUrl);
@@ -68,6 +69,7 @@ export function Workbench({ engine }: { engine: any }) {
     const exam = EXAMS.find((e) => e.id === examId)!;
     setRunning(true);
     setChecked(null);
+    setProblem(null);
     try {
       const r = await runLifecycle({
         manifestUrl, input: exam.prompt, registry, runtimeId: "oaw-browser", initiatingOrigin: location.origin,
@@ -76,11 +78,13 @@ export function Workbench({ engine }: { engine: any }) {
           onConsent: async ({ origin, text }) => (window.confirm(`Allow this page to contact ${origin}? It will receive only: "${text.slice(0, 140)}"`) ? "allow" : "decline"),
         },
         validators: [examValidator(exam), referentialIntegrity],
-        onEvent: (x) => { setRun(x); setTick((t) => t + 1); },
+        onEvent: (x) => setRun({ ...x, examId: exam.id }),
       });
-      setRun(r);
+      setRun({ ...r, examId: exam.id });
       if (r.inspection) setInspection(r.inspection);
       if (r.compatibility) setCompat(r.compatibility);
+    } catch (err) {
+      setProblem(`The run stopped before it could be recorded: ${(err as Error).message}`);
     } finally {
       setRunning(false);
     }
@@ -90,7 +94,7 @@ export function Workbench({ engine }: { engine: any }) {
     e.preventDefault();
     if (!run?.result || !run.envelope) return;
     const human: HumanReview = { decision: review, reviewer: "this visitor", at: new Date().toISOString(), justification: why.trim() || null };
-    const exam = EXAMS.find((x) => x.id === examId)!;
+    const exam = EXAMS.find((x) => x.id === run.examId)!; // the exam that ran, not the one picked since
     const verification = await verifyResult({ result: run.result, envelope: run.envelope, events: run.log.events, validators: [examValidator(exam), referentialIntegrity], review: human });
     await run.log.append("review", "visitor", { decision: human.decision });
     const receipt = await buildReceipt({ envelope: run.envelope, input: exam.prompt, result: run.result, events: run.log.events, report: verification });
@@ -98,17 +102,18 @@ export function Workbench({ engine }: { engine: any }) {
   }
 
   async function checkReceipt(file: File) {
+    let data: unknown;
     try {
-      const v = await verifyReceipt(JSON.parse(await file.text()));
-      setChecked({ name: file.name, ...v });
+      data = JSON.parse(await file.text());
     } catch (err) {
-      setChecked({ name: file.name, valid: false, problems: [`not JSON: ${(err as Error).message}`], notes: [] });
+      return setChecked({ name: file.name, valid: false, problems: [`not JSON: ${(err as Error).message}`], notes: [] });
     }
+    setChecked({ name: file.name, ...(await verifyReceipt(data)) });
   }
 
   const net = inspection?.networks[0];
-  const types = new Set(run?.log.events.map((e) => e.type) ?? []);
-  const state = run?.log.events.filter((e) => e.type === "state").at(-1)?.data.status as string | undefined;
+  const types = new Set<string>(run?.log.events.map((e) => e.type) ?? []);
+  const state = run && lastStatus(run.log.events);
   const v = run?.verification;
   const hasKey = !!engine?.byokKey && engine.byokKey !== "demo";
 
@@ -139,11 +144,11 @@ export function Workbench({ engine }: { engine: any }) {
       ))}
 
       <h3>Artifact</h3>
-      <div className="actions">
+      <form className="actions" onSubmit={inspect}>
         <label htmlFor="manifest-url">Manifest URL</label>
-        <input id="manifest-url" value={manifestUrl} onChange={(e) => setManifestUrl(e.target.value)} size={48} />
-        <button onClick={inspect}>Inspect</button>
-      </div>
+        <input id="manifest-url" type="url" required value={manifestUrl} onChange={(e) => setManifestUrl(e.target.value)} size={48} />
+        <button>Inspect</button>
+      </form>
       {problem && <p className="warn" role="alert">{problem}</p>}
       {inspection && net && (
         <div className="cell" id="artifact">
@@ -165,7 +170,7 @@ export function Workbench({ engine }: { engine: any }) {
       {run && (
         <div className="cell" id="monitor" aria-live="polite">
           <p>Execution <code>{run.execution_id}</code> on {run.envelope?.runtime.id ?? "no runtime"}. Status: <strong>{state ?? "NOT_STARTED"}</strong></p>
-          <p>Done: {STAGES.filter((s) => types.has(s as any)).join(", ") || "none"}. Pending: {STAGES.filter((s) => !types.has(s as any)).join(", ") || "none"}.</p>
+          <p>Done: {STEPS.filter(([t]) => types.has(t)).map(([, l]) => l).join(", ") || "none"}. Not done: {STEPS.filter(([t]) => !types.has(t)).map(([, l]) => l).join(", ") || "none"}.</p>
           <p>Retries: none (this runtime does not retry a turn). Recovery: not available (this runtime cannot resume).</p>
           {run.errors.length > 0 && <ul className="warn">{run.errors.map((e, i) => <li key={i}><code>{e.code}</code>: {e.description} Next: {e.recovery.suggestion}</li>)}</ul>}
         </div>
@@ -209,7 +214,7 @@ export function Workbench({ engine }: { engine: any }) {
       {run?.receipt && run.receipt.uncertain.length > 0 && <ul className="note">{run.receipt.uncertain.map((u) => <li key={u}>Uncertain: {u}</li>)}</ul>}
       <div className="actions">
         <label htmlFor="receipt-file">Check a receipt file</label>
-        <input id="receipt-file" type="file" accept="application/json,.json" onChange={(e) => e.target.files?.[0] && checkReceipt(e.target.files[0])} />
+        <input id="receipt-file" type="file" accept="application/json,.json" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) checkReceipt(file); }} />
       </div>
       {checked && (
         <div className="cell" id="receipt-check" role="status">
