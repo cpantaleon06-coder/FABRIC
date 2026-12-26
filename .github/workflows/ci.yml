@@ -34,7 +34,11 @@ jobs:
       - run: pnpm typecheck
       # The official conformance check on both sites. It needs no API key.
       - run: pnpm dlx playwright install --with-deps chromium
+      # Ubuntu 24.04's AppArmor blocks the sandbox of Playwright's Chromium, and the checker
+      # keeps the sandbox on; the runner's Google Chrome (.deb) ships an AppArmor profile.
       - run: pnpm check
+        env:
+          CHROME: /usr/bin/google-chrome
       # Both sites on their own simulated machines, then the link and tenant checks.
       - run: scripts/vm.sh up
       - run: pnpm --filter @fabric/e2e e2e

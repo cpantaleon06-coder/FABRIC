@@ -78,7 +78,7 @@ try {
     } catch (error) {
       out = `${error.stdout ?? ""}${error.stderr ?? ""}`;
     }
-    for (const line of out.split("\n")) if (/^(FAIL|WARN|Result)/.test(line)) console.log(line);
+    for (const line of out.split("\n")) if (/^(FAIL|WARN|Result|Page check stopped|Check failed)/.test(line)) console.log(line);
     if (!/^Result: PASS/m.test(out)) failed++;
   }
 } finally {
