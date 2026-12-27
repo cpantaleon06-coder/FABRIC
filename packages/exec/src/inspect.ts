@@ -146,7 +146,8 @@ export async function inspectArtifact(manifestUrl: string, f: typeof fetch = fet
 export function requirementsOf(inspection: Inspection, network: string): Requirement[] | null {
   const n = inspection.networks.find((x) => x.name === network);
   if (!n || !n.validation.ok) return null;
-  const req: Requirement[] = [{ capability: "browser.execute", required: true, reason: "an Open Agentic Web network runs in the official browser runtime" }];
+  const req: Requirement[] = [{ capability: "network.execute", required: true, reason: "an Open Agentic Web network definition must be run by an engine that knows the format" }];
+  if (n.dependencies.site_tools.length) req.push({ capability: "site.actions", required: true, reason: `the network calls the site's own actions (${n.dependencies.site_tools.join(", ")})` });
   const remote = [...new Set(n.dependencies.remote.map((u) => new URL(u).origin))];
   if (remote.length) req.push({ capability: "http.origin", required: true, origins: remote, reason: "the network calls agents on other origins" });
   if (n.dependencies.mcp.length) req.push({ capability: "mcp.tool", required: true, origins: n.dependencies.mcp, reason: "the network calls MCP servers" });

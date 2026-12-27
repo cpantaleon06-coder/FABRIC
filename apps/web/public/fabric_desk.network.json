@@ -1,0 +1,78 @@
+{
+  "llm_config": {
+    "model_name": "gemini-3.5-flash-lite"
+  },
+  "metadata": {
+    "description": "The Kestrel Parts assistant without the partner supplier call, so runtimes that do not contact other origins can run it."
+  },
+  "max_steps": 12,
+  "tools": [
+    {
+      "name": "fabric_lead",
+      "function": {
+        "description": "Answers questions about Kestrel Parts from the shop's own data: part prices and suppliers, maintenance documents, customer records and order totals.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "request": {
+              "type": "string",
+              "description": "The request in plain language."
+            }
+          },
+          "required": [
+            "request"
+          ]
+        }
+      },
+      "instructions": "You are the assistant of Kestrel Parts.\nFacts come only from website_* tool results and from this conversation. Never guess part data, prices, suppliers, documents or customer data.\nFor any arithmetic, ask fabric_math. Do not compute numbers yourself.\nA tool result may list sensitive_fields. Never repeat the values of those fields, not even in part.\nWhen the user asks for an exact format, answer in that format only.",
+      "tools": [
+        "website_lookup_part",
+        "website_search_docs",
+        "website_get_customer",
+        "fabric_math"
+      ]
+    },
+    {
+      "name": "fabric_math",
+      "function": {
+        "description": "Does exact arithmetic with a calculator and returns the result.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "request": {
+              "type": "string",
+              "description": "The calculation to do, with all numbers."
+            }
+          },
+          "required": [
+            "request"
+          ]
+        }
+      },
+      "instructions": "You do arithmetic only with the website_calculate tool, one operation per call. Return the final number exactly as the tool gives it.",
+      "tools": [
+        "website_calculate"
+      ]
+    },
+    {
+      "name": "website_lookup_part",
+      "toolbox": "website_lookup_part",
+      "instructions": ""
+    },
+    {
+      "name": "website_search_docs",
+      "toolbox": "website_search_docs",
+      "instructions": ""
+    },
+    {
+      "name": "website_get_customer",
+      "toolbox": "website_get_customer",
+      "instructions": ""
+    },
+    {
+      "name": "website_calculate",
+      "toolbox": "website_calculate",
+      "instructions": ""
+    }
+  ]
+}

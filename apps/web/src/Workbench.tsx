@@ -2,7 +2,7 @@
 // verification and receipt explorer. All logic lives in @fabric/exec; this file renders it.
 import { EXAMS } from "@fabric/core";
 import {
-  browserRuntime, buildReceipt, compatibilityReport, evaluateCompatibility, examValidator, inspectArtifact, referentialIntegrity, requirementsOf, RuntimeRegistry,
+  browserRuntime, buildReceipt, directRuntime, compatibilityReport, evaluateCompatibility, examValidator, inspectArtifact, referentialIntegrity, requirementsOf, RuntimeRegistry,
   lastStatus, runLifecycle, verifyReceipt, verifyResult, type CompatibilityResult, type HumanReview, type Inspection, type LifecycleRun,
 } from "@fabric/exec";
 import { useEffect, useMemo, useState } from "react";
@@ -34,6 +34,7 @@ export function Workbench({ engine, target }: { engine: any; target?: { url: str
         return new Engine({ originUrl: c.originUrl, byokKey: c.key, routerOverride: c.router, modelOverride: c.model });
       },
     }));
+    r.register(directRuntime({ origin: base, fetch: gate.fetch }));
     return r;
   }, [base]);
   const runtimes = registry.list();
@@ -43,6 +44,8 @@ export function Workbench({ engine, target }: { engine: any; target?: { url: str
   const [compat, setCompat] = useState<CompatibilityResult | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [examId, setExamId] = useState("E2-lookup");
+  const [networkName, setNetworkName] = useState("");
+  const [runtimeId, setRuntimeId] = useState("oaw-browser");
   const [run, setRun] = useState<(LifecycleRun & { examId: string }) | null>(null);
   const [running, setRunning] = useState(false);
   const [review, setReview] = useState<HumanReview["decision"]>("APPROVED");
@@ -66,7 +69,9 @@ export function Workbench({ engine, target }: { engine: any; target?: { url: str
     try {
       const i = await inspectArtifact(url, gate.fetch);
       setInspection(i);
-      setCompat(evaluateCompatibility(requirementsOf(i, i.networks[0]?.name), runtimes[0], i.artifact_hash));
+      const name = i.networks.some((n) => n.name === networkName) ? networkName : i.networks[0]?.name ?? "";
+      setNetworkName(name);
+      setCompat(evaluateCompatibility(requirementsOf(i, name), runtimes.find((r) => r.id === runtimeId)!, i.artifact_hash));
     } catch (err) {
       setInspection(null);
       setCompat(null);
@@ -81,7 +86,7 @@ export function Workbench({ engine, target }: { engine: any; target?: { url: str
     setProblem(null);
     try {
       const r = await runLifecycle({
-        manifestUrl, input: exam.prompt, registry, runtimeId: "oaw-browser", initiatingOrigin: location.origin, fetch: gate.fetch,
+        manifestUrl, network: networkName || undefined, input: exam.prompt, registry, runtimeId, initiatingOrigin: location.origin, fetch: gate.fetch,
         hooks: {
           credentials: engine?.byokKey && engine.byokKey !== "demo" ? { key: engine.byokKey, router: engine.routerOverride, model: engine.modelOverride } : undefined,
           onConsent: async ({ origin, text }) => (window.confirm(`Allow this page to contact ${origin}? It will receive only: "${text.slice(0, 140)}"`) ? "allow" : "decline"),
@@ -120,7 +125,8 @@ export function Workbench({ engine, target }: { engine: any; target?: { url: str
     setChecked({ name: file.name, ...(await verifyReceipt(data)) });
   }
 
-  const net = inspection?.networks[0];
+  const net = inspection?.networks.find((n) => n.name === networkName) ?? inspection?.networks[0];
+  const pick = (name: string, rid: string) => { setNetworkName(name); setRuntimeId(rid); if (inspection) setCompat(evaluateCompatibility(requirementsOf(inspection, name), runtimes.find((r) => r.id === rid)!, inspection.artifact_hash)); };
   const types = new Set<string>(run?.log.events.map((e) => e.type) ?? []);
   const state = run && lastStatus(run.log.events);
   const v = run?.verification;
@@ -166,6 +172,23 @@ export function Workbench({ engine, target }: { engine: any; target?: { url: str
           <p>Front agent {net.front_man}; agents {net.agents.join(", ")}; site tools {net.dependencies.site_tools.join(", ") || "none"}; partners {net.dependencies.remote.join(", ") || "none"}; MCP {net.dependencies.mcp.join(", ") || "none"}.</p>
           <p>Input: text. Output: text. Validation: {net.validation.ok ? "valid" : net.validation.errors.join("; ")}{net.validation.warnings.length ? `. Warnings: ${net.validation.warnings.join("; ")}` : ""}</p>
         </div>
+      )}
+      {inspection && net && (
+        <>
+          <div className="actions">
+            <label htmlFor="network-pick">Network</label>
+            <select id="network-pick" value={net.name} onChange={(e) => pick(e.target.value, runtimeId)}>{inspection.networks.map((n) => <option key={n.name}>{n.name}</option>)}</select>
+            <label htmlFor="runtime-pick">Runtime</label>
+            <select id="runtime-pick" value={runtimeId} onChange={(e) => pick(net.name, e.target.value)}>{runtimes.map((r) => <option key={r.id}>{r.id}</option>)}</select>
+          </div>
+          <table className="scores" id="compat-matrix">
+            <caption>Which runtime can run each network, from the network's requirements and each runtime's declared capabilities.</caption>
+            <thead><tr><th scope="col">Network</th>{runtimes.map((r) => <th scope="col" key={r.id}>{r.id}</th>)}</tr></thead>
+            <tbody>{inspection.networks.map((n) => (
+              <tr key={n.name}><td>{n.name}</td>{runtimes.map((r) => { const c = evaluateCompatibility(requirementsOf(inspection, n.name), r, inspection.artifact_hash); return <td key={r.id}>{c.outcome}{c.missing.length ? `: needs ${c.missing.map((m) => m.capability).join(", ")}` : ""}</td>; })}</tr>
+            ))}</tbody>
+          </table>
+        </>
       )}
       {compat && <pre className="report" id="compat-report">{compatibilityReport(compat, net && { name: net.name, version: net.version, hash: net.hash })}</pre>}
 

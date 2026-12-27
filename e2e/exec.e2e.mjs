@@ -61,6 +61,18 @@ try {
   const after = await page.locator("#workbench").innerText();
   check("a human approval is recorded apart from the technical status", /HUMAN_APPROVED \(technical: DETERMINISTICALLY_VERIFIED\)/.test(after));
 
+  // A second, independent engine: the matrix says which runtime can run which network, then fabric-direct runs fabric_desk.
+  const matrix = await page.locator("#compat-matrix").innerText();
+  check("the matrix refuses the partner network on Fabric's own engine and accepts the network without it", /fabric_bench\tCOMPATIBLE_WITH_RESTRICTIONS\tINCOMPATIBLE: needs http\.origin/.test(matrix) && /fabric_desk\tCOMPATIBLE_WITH_RESTRICTIONS\tCOMPATIBLE_WITH_RESTRICTIONS/.test(matrix), matrix.replace(/\n/g, " | "));
+  await page.locator("#network-pick").selectOption("fabric_desk");
+  await page.locator("#runtime-pick").selectOption("fabric-direct");
+  await page.locator("#exam-pick").selectOption("E2-lookup");
+  await wb.getByRole("button", { name: "Inspect, run and verify" }).click();
+  await page.locator("#monitor", { hasText: "on fabric-direct" }).filter({ hasText: "Status: COMPLETED" }).waitFor({ timeout: 60000 });
+  await page.locator("#verification-status").waitFor();
+  const direct = await page.locator("#verification-status").innerText();
+  check("Fabric's own engine runs the same exam and fixed code verifies it", direct === "DETERMINISTICALLY_VERIFIED", direct);
+
   // Discover: this site, the partner after consent, a declined origin, and the hand-off to Run and verify.
   const disc = page.locator("#discovery-table");
   await disc.getByText("graded by Fabric's code").first().waitFor();

@@ -41,7 +41,10 @@ export async function routeModel(context, reply) {
   await context.route(`${PROVIDER}**`, async (route) => {
     const req = route.request();
     if (req.url().endsWith("/models")) return route.fulfill({ json: { data: [{ id: "scripted" }] } });
-    return route.fulfill({ status: 200, headers: { "Content-Type": "text/event-stream", "Access-Control-Allow-Origin": "*" }, body: sse(reply(JSON.parse(req.postData()))) });
+    const body = JSON.parse(req.postData());
+    // The official runtime streams; Fabric's own engine asks for one JSON reply.
+    if (!body.stream) return route.fulfill({ status: 200, headers: { "Access-Control-Allow-Origin": "*" }, json: { model: "scripted", choices: [{ index: 0, message: { role: "assistant", ...reply(body) } }] } });
+    return route.fulfill({ status: 200, headers: { "Content-Type": "text/event-stream", "Access-Control-Allow-Origin": "*" }, body: sse(reply(body)) });
   });
 }
 

@@ -1,8 +1,8 @@
 // Capabilities as structured requirements, and the compatibility engine that compares what an
 // agent network needs with what a runtime offers.
 
-export type CapabilityId = "browser.execute" | "http.origin" | "mcp.tool" | "input.structured" | "output.structured" | "fs.local" | "state.persistent";
-export const KNOWN_CAPABILITIES: CapabilityId[] = ["browser.execute", "http.origin", "mcp.tool", "input.structured", "output.structured", "fs.local", "state.persistent"];
+export type CapabilityId = "network.execute" | "site.actions" | "browser.execute" | "http.origin" | "mcp.tool" | "input.structured" | "output.structured" | "fs.local" | "state.persistent";
+export const KNOWN_CAPABILITIES: CapabilityId[] = ["network.execute", "site.actions", "browser.execute", "http.origin", "mcp.tool", "input.structured", "output.structured", "fs.local", "state.persistent"];
 
 // origins: for http.origin, the exact origins the network needs. reason: why it is needed.
 export type Requirement = { capability: string; required: boolean; origins?: string[]; reason: string };
@@ -24,6 +24,7 @@ export type CompatibilityResult = {
 };
 
 const SECURITY: Partial<Record<CapabilityId, string>> = {
+  "site.actions": "Site actions are the site's own code and run where the runtime runs.",
   "http.origin": "The network contacts other origins; each one sees what the network sends it.",
   "mcp.tool": "MCP tools run outside the page and may act on outside systems.",
   "fs.local": "Local file access can read private files.",

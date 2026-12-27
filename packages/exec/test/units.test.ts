@@ -30,7 +30,7 @@ describe("artifact inspection", () => {
     expect(n.dependencies.remote).toEqual(["http://localhost:4174/ostrava_belts"]);
     expect(i.actions.module_hash).toMatch(/^sha256:/);
     expect(calls.some((c) => c.endsWith("site-actions.js"))).toBe(true); // fetched as text, hashed, never imported
-    expect(requirementsOf(i, "fabric_bench")!.map((r) => r.capability)).toEqual(["browser.execute", "http.origin"]);
+    expect(requirementsOf(i, "fabric_bench")!.map((r) => r.capability)).toEqual(["network.execute", "site.actions", "http.origin"]);
   });
   it("detects a change after inspection", async () => {
     const i = await inspectArtifact(SITE + "agent-manifest.json", siteFetch());

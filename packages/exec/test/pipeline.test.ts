@@ -5,7 +5,7 @@ import { browserRuntime, examValidator, executionCondition, referentialIntegrity
 import { SITE, siteFetch } from "./helpers.ts";
 
 // A test runtime: it runs nothing, it replays a scripted outcome through the adapter contract.
-function scripted(output: string | null, final: "COMPLETED" | "FAILED" = "COMPLETED", caps: any[] = [{ capability: "browser.execute" }, { capability: "http.origin", restriction: "consent" }]): RuntimeAdapter {
+function scripted(output: string | null, final: "COMPLETED" | "FAILED" = "COMPLETED", caps: any[] = [{ capability: "network.execute" }, { capability: "site.actions" }, { capability: "http.origin", restriction: "consent" }]): RuntimeAdapter {
   const info = { id: "scripted", version: "1", formats: ["open-agentic-web/network+json"], protocols: [], capabilities: caps, restrictions: { environment: [], resources: [], network: [] }, features: { validation: true, execution: true, cancellation: false, resume: false } };
   return {
     inspect: () => info, getCapabilities: () => caps, validate: () => ({ ok: true, errors: [], warnings: [] }),
@@ -51,7 +51,7 @@ describe("lifecycle", () => {
     expect((await verifyReceipt(run.receipt)).valid).toBe(true); // the record is sound; the result is not
   });
   it("refuses to run on an incompatible runtime, and still records a failed result and receipt", async () => {
-    const run = await go(scripted(good, "COMPLETED", [{ capability: "browser.execute" }]));
+    const run = await go(scripted(good, "COMPLETED", [{ capability: "network.execute" }, { capability: "site.actions" }]));
     expect(run.compatibility!.missing[0].capability).toBe("http.origin");
     expect(run.result!.status).toBe("FAILED");
     expect(run.errors[0].code).toBe("RUNTIME_INCOMPATIBLE");
