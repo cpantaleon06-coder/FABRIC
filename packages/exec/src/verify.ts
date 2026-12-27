@@ -28,7 +28,7 @@ export const VERIFICATION_TRANSITIONS: Record<VerificationStatus, VerificationSt
 
 export type StageResult = { stage: string; ran: boolean; ok: boolean | null; detail: string[] };
 export type ClaimLabel = "VERIFIED" | "PARTIALLY VERIFIED" | "UNVERIFIED" | "INCONCLUSIVE" | "FAILED";
-export type ClaimStatus = { id: string; text: string; deterministic: "passed" | "failed" | "not checked"; independent: "confirmed" | "refuted" | "agreement only" | "inconclusive" | "not available"; label: ClaimLabel };
+export type ClaimStatus = { id: string; text: string; deterministic: "passed" | "failed" | "not checked"; independent: "confirmed" | "refuted" | "contested" | "agreement only" | "inconclusive" | "not available"; label: ClaimLabel };
 export type HumanReview = { decision: "APPROVED" | "REJECTED" | "NEEDS_REVISION" | "NOT_REVIEWED"; reviewer: string | null; at: string | null; justification: string | null };
 
 export type VerificationReport = {
@@ -112,11 +112,13 @@ export async function verifyResult(o: { result: unknown; envelope: Envelope; eve
     const vs = report.validations.filter((v) => v.claims.includes(c.id));
     const os = report.oracles.filter((x) => x.claims.includes(c.id));
     const deterministic = vs.some((v) => v.result === "FAIL") ? "failed" : vs.some((v) => v.result === "PASS") ? "passed" : "not checked";
-    const real = os.filter((x) => x.counts_as_verification);
-    const independent = real.some((x) => x.verdict === "refutes") ? "refuted" : real.some((x) => x.verdict === "confirms") && !real.some((x) => x.verdict !== "confirms") ? "confirmed"
-      : real.some((x) => x.verdict === "inconclusive" || x.verdict === "failed") ? "inconclusive" : os.some((x) => x.verdict === "confirms") ? "agreement only" : "not available";
+    const real = os.filter((x) => x.counts_as_verification).map((x) => x.verdict);
+    // Two independent verifiers that disagree are not settled by Fabric: a person decides.
+    const independent = real.includes("refutes") ? (real.includes("confirms") ? "contested" : "refuted")
+      : real.length && real.every((v) => v === "confirms") ? "confirmed"
+      : real.length ? "inconclusive" : os.some((x) => x.verdict === "confirms") ? "agreement only" : "not available";
     const label: ClaimLabel = deterministic === "failed" || independent === "refuted" ? "FAILED"
-      : independent === "inconclusive" ? "INCONCLUSIVE"
+      : independent === "inconclusive" || independent === "contested" ? "INCONCLUSIVE"
       : deterministic === "passed" && independent === "confirmed" ? "VERIFIED"
       : deterministic === "passed" || independent === "confirmed" ? "PARTIALLY VERIFIED" : "UNVERIFIED";
     return { id: c.id, text: c.text, deterministic, independent, label } as ClaimStatus;
@@ -129,10 +131,13 @@ export async function verifyResult(o: { result: unknown; envelope: Envelope; eve
   else if (det.every((d) => d === "passed")) path.to("DETERMINISTICALLY_VERIFIED");
   else path.to("PARTIALLY_VERIFIED");
 
-  stages.push({ stage: "independent", ran: report.oracles.length > 0, ok: report.oracles.length ? !report.claims.some((c) => c.independent === "refuted") : null, detail: report.oracles.length ? report.oracles.map((x) => `${x.oracle_id} (${x.type}): ${x.verdict}${x.counts_as_verification ? "" : ", agreement only, not proof"}`) : ["independent verification was not performed: no oracle configured"] });
+  // ok is true only when every claim is confirmed, false when one is refuted, and null (no verdict) otherwise.
+  const ind = report.claims.map((c) => c.independent);
+  const indOk = !report.oracles.length ? null : ind.includes("refuted") ? false : ind.length && ind.every((x) => x === "confirmed") ? true : null;
+  stages.push({ stage: "independent", ran: report.oracles.length > 0, ok: indOk, detail: report.oracles.length ? [...report.oracles.map((x) => `${x.oracle_id} (${x.type}): ${x.verdict}${x.counts_as_verification ? "" : ", agreement only, not proof"}`), ...report.claims.filter((c) => c.independent !== "confirmed").map((c) => `claim ${c.id}: ${c.independent}`)] : ["independent verification was not performed: no oracle configured"] });
   if (path.now !== "VERIFICATION_FAILED") {
-    if (report.claims.some((c) => c.independent === "refuted")) path.to("VERIFICATION_FAILED");
-    else if (report.claims.some((c) => c.independent === "inconclusive")) path.to("INCONCLUSIVE");
+    if (ind.includes("refuted")) path.to("VERIFICATION_FAILED");
+    else if (ind.includes("inconclusive") || ind.includes("contested")) path.to("INCONCLUSIVE");
     else if (report.claims.length && report.claims.every((c) => c.independent === "confirmed")) path.to("INDEPENDENTLY_VERIFIED");
   }
 

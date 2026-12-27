@@ -63,6 +63,12 @@ export async function runLifecycle(o: {
       const prepared = await adapter.prepare(run.envelope, run.inspection);
       raw = await adapter.execute(prepared, o.input, { ...o.hooks, log });
       run.errors.push(...raw.errors);
+      // The log decides, not the runtime's word. A turn the log never closes has an unknown outcome.
+      const logged = lastStatus(log.events);
+      if (logged !== raw.status) {
+        await error("INTEGRITY_MISMATCH", `the runtime reported ${raw.status} but its log ends in ${logged ?? "no state"}`);
+        if (!done.has(logged as CompletionStatus)) await log.append("state", "fabric", { status: "OUTCOME_UNKNOWN" });
+      }
     }
   } catch (err: any) {
     await error((err?.code as ErrorCode) ?? "EXECUTION_ERROR", String(err?.message ?? err));

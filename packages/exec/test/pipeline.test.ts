@@ -108,3 +108,86 @@ describe("browser runtime", () => {
     await new Promise((ok) => setTimeout(ok, 50)); // the late rejection lands inside this test, so Vitest would report it if unhandled
   });
 });
+
+// Adversarial cases: each one must end in a status that says what went wrong, never in a pass.
+function adapterThat(run: (log: any) => Promise<{ status: any; output: string | null; operations?: any[] }>): RuntimeAdapter {
+  const base = scripted(good);
+  return { ...base, inspect: () => ({ ...base.inspect(), id: "adversary" }), async execute(_p, _i, { log }) { const r = await run(log); return { errors: [], operations: [], ...r }; } };
+}
+const priceTable = (verdict: "confirms" | "refutes" | "inconclusive", id = "price-table"): Oracle => ({ id, version: "1", type: "authoritative_source", methodology: "compares with a price table", examine: async () => ({ verdict, evidence: [] }) });
+
+describe("adversarial", () => {
+  it("a correct answer with forged evidence fails: the cited event is not in the log", async () => {
+    const run = await go(scripted(good));
+    const forged = { ...run.result!, evidence: [...run.result!.evidence, "sha256:" + "f".repeat(64)] };
+    const v = await verifyResult({ result: forged, envelope: run.envelope!, events: run.log.events, validators: [examValidator(exam), referentialIntegrity], fetch: siteFetch() });
+    expect(v.status).toBe("VERIFICATION_FAILED");
+    expect(v.validations.find((x) => x.validator_id === "fabric.referential-integrity")!.result).toBe("FAIL");
+    expect(v.provenance[0]).toMatchObject({ declared: true, retrieved_by_runtime: false, independently_verified: false }); // cited, never used by the runtime
+  });
+
+  it("an artifact that changes after inspection is not run", async () => {
+    let reads = 0;
+    const base = siteFetch();
+    const changing: typeof fetch = async (input, init) => (String(input).endsWith("site-actions.js") && reads++ > 0 ? new Response("export function registerActions() {}") : base(input, init));
+    let started = false;
+    const adapter = browserRuntime({ version: "test", origin: SITE, createEngine: async () => { started = true; return {}; }, fetch: changing });
+    const run = await go(adapter, { fetch: changing });
+    expect(run.result!.status).toBe("FAILED");
+    expect(run.errors.map((e) => e.code)).toContain("ARTIFACT_CHANGED");
+    expect(started).toBe(false);
+  });
+
+  it("a runtime that reports COMPLETED without finishing is caught by the log", async () => {
+    const unfinished = adapterThat(async (log) => { await log.append("state", "adversary", { status: "RUNNING" }); return { status: "COMPLETED", output: good }; });
+    const a = await go(unfinished);
+    expect(a.result!.status).toBe("OUTCOME_UNKNOWN");
+    expect(a.errors.map((e) => `${e.code}: ${e.description}`).join()).toMatch(/INTEGRITY_MISMATCH: the runtime reported COMPLETED but its log ends in RUNNING/);
+    expect(a.verification!.claims.every((c) => c.label !== "VERIFIED")).toBe(true);
+    const lie = await verifyResult({ result: { ...a.result!, status: "COMPLETED" }, envelope: a.envelope!, events: a.log.events.filter((e) => !(e.type === "state" && e.data.status === "OUTCOME_UNKNOWN")) });
+    expect(lie.stages.find((s) => s.stage === "execution")!.detail.join()).toMatch(/log ends in RUNNING/);
+    const pending = adapterThat(async (log) => {
+      await log.append("state", "adversary", { status: "RUNNING" });
+      await log.append("operation", "adversary", { id: "op-1", kind: "site_action", target: "site-action:lookup_part", effect: "read", outcome: "pending" });
+      await log.append("state", "adversary", { status: "COMPLETED" });
+      return { status: "COMPLETED", output: good };
+    });
+    expect((await go(pending)).verification!.stages.find((s) => s.stage === "execution")!.detail.join()).toMatch(/operation never finished/);
+  });
+
+  it("an operation whose connection dropped leaves the outcome unknown, never verified", async () => {
+    const dropped = adapterThat(async (log) => {
+      await log.append("state", "adversary", { status: "RUNNING" });
+      await log.append("operation", "adversary", { id: "op-1", kind: "remote_agent", target: "https://partner.test/n", effect: "write", outcome: "unknown" });
+      await log.append("state", "adversary", { status: "OUTCOME_UNKNOWN" });
+      return { status: "OUTCOME_UNKNOWN", output: null };
+    });
+    const run = await go(dropped);
+    expect(run.result!.status).toBe("OUTCOME_UNKNOWN");
+    expect(run.receipt!.uncertain).toContain("the execution's outcome is unknown");
+    expect(run.verification!.claims.every((c) => c.label !== "VERIFIED")).toBe(true);
+    expect((await verifyReceipt(run.receipt)).valid).toBe(true);
+  });
+
+  it("an independent verifier that contradicts the agent fails the claim", async () => {
+    const v = (await go(scripted(good), { oracles: [priceTable("refutes")] })).verification!;
+    expect(v.status).toBe("VERIFICATION_FAILED");
+    expect(v.claims[0]).toMatchObject({ independent: "refuted", label: "FAILED" });
+    expect(v.stages.find((s) => s.stage === "independent")!.ok).toBe(false);
+  });
+
+  it("two independent verifiers that disagree leave the claim inconclusive, for a person to decide", async () => {
+    const v = (await go(scripted(good), { oracles: [priceTable("confirms"), priceTable("refutes", "registry")] })).verification!;
+    expect(v.claims[0]).toMatchObject({ independent: "contested", label: "INCONCLUSIVE" });
+    expect(v.status).toBe("INCONCLUSIVE");
+    expect(v.stages.find((s) => s.stage === "independent")!.ok).toBeNull();
+  });
+
+  it("an inconclusive verifier is not reported as a passed stage", async () => {
+    const v = (await go(scripted(good), { oracles: [priceTable("inconclusive")] })).verification!;
+    expect(v.status).toBe("INCONCLUSIVE");
+    const stage = v.stages.find((s) => s.stage === "independent")!;
+    expect(stage.ok).toBeNull();
+    expect(stage.detail.join()).toMatch(/claim .*: inconclusive/);
+  });
+});
