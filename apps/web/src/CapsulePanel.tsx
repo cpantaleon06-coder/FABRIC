@@ -55,7 +55,7 @@ function RepairForm({ entry, engine, agents, onChange }: { entry: Entry; engine:
     <form className="repair" onSubmit={approve}>
       <h4>Repair</h4>
       <label>Agent <select value={agent} onChange={(e) => setAgent(e.target.value)}>{agents.map((a) => <option key={a}>{a}</option>)}</select></label>
-      <label>Substitute model <input value={model} onChange={(e) => setModel(e.target.value)} required placeholder="a model your provider offers" /></label>
+      <label>Substitute model <input value={model} onChange={(e) => setModel(e.target.value)} required placeholder={engine?.publisherFundedLLM ? "@cf/openai/gpt-oss-120b" : "a model your provider offers"} /></label>
       <p className="note">For this run only, {agent || "the agent"} uses {model.trim() || "the substitute model"} instead of {mine.setup.model}. The other agents, the exam and its grading stay the same.</p>
       <button disabled={running || !model.trim() || !engine}>{running ? "Running the repair…" : "Approve and run the repair"}</button>
       {problem && <p className="warn">{problem}</p>}
@@ -99,7 +99,7 @@ function CapsuleCard({ entry, engine, agents, onChange }: { entry: Entry; engine
       <div className="cells">
         <Cell title="Author says" grade={capsule.result} note={`on ${capsule.setup.model}${capsule.setup.provider ? ` via ${capsule.setup.provider}` : ""}`} />
         <Cell title="Re-graded here" grade={entry.regraded} note="the check's fixed code on the author's own output, no model" />
-        <Cell title="Your run" grade={yours} note={mine ? `on ${mine.setup.model}${mine.setup.provider ? ` via ${mine.setup.provider}` : ""}` : isExam ? "on your model, with your key" : "a command check runs where code can run"} />
+        <Cell title="Your run" grade={yours} note={mine ? `on ${mine.setup.model}${mine.setup.provider ? ` via ${mine.setup.provider}` : ""}` : isExam ? (engine?.publisherFundedLLM ? "on the model this site pays for, or yours with your key" : "on your model, with your key") : "a command check runs where code can run"} />
         {entry.repaired && <Cell title="Repaired run" grade={entry.repaired.result} note={entry.repaired.claim.split(",")[0]} />}
       </div>
 

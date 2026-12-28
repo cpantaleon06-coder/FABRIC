@@ -150,6 +150,12 @@ export async function inspectArtifact(manifestUrl: string, f: typeof fetch = fet
   };
 }
 
+// The model router the site pays for, which takes no key (spec section 4), or null.
+export function sitePaidRouter(inspection: Inspection): string | null {
+  const r = (inspection.documents[inspection.manifest_url] as any)?.llm_router;
+  return r?.publisher_funded === true && r.mock !== true && typeof r.base_url === "string" ? r.base_url.replace(/\/+$/, "") : null;
+}
+
 // What a network needs from a runtime, as structured requirements.
 export function requirementsOf(inspection: Inspection, network: string): Requirement[] | null {
   const n = inspection.networks.find((x) => x.name === network);

@@ -1,11 +1,12 @@
 // The slogan test: 1 network x 5 exams x 2 models x 3 repeats = 30 runs.
 // Usage (from the repo root): node bench/src/run.ts [--repeats 3] [--exams E1-math,E2-lookup] [--models deepseek,gemini:gemini-3.6-flash] [--delay-ms 3000] [--list-models]
+// "--models site" runs on the model a hosted site pays for, with no key (FABRIC_SITE_DIR, docs/deployment.md).
 // Keys come from the repo's .env (see .env.example). They are never written to the results.
 import { existsSync } from "node:fs";
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { EXAMS } from "@fabric/core";
-import { capsuleForRun, runExam, scrub, type ModelSetup, type Prices, type RunRecord } from "./harness.ts";
+import { capsuleForRun, runExam, scrub, siteSetup, type ModelSetup, type Prices, type RunRecord } from "./harness.ts";
 
 const ROOT = new URL("../../", import.meta.url);
 const envFile = new URL(".env", ROOT);
@@ -33,6 +34,10 @@ const problems: string[] = [];
 // Each entry is a provider id, or provider:model to override that provider's model.
 for (const entry of args.models!.split(",")) {
   const [id, modelOverride] = entry.split(/:(.*)/s);
+  if (entry === "site") {
+    setups.push(await siteSetup());
+    continue;
+  }
   const p = PROVIDERS[id];
   if (!p) {
     problems.push(`unknown model id ${id}`);

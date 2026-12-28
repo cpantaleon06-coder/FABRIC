@@ -10,7 +10,7 @@
 // runtime's, so only the site's own module is loaded.
 import { sha256 } from "@fabric/core";
 import { classifyRuntimeError, fabricError, type FabricError } from "./errors.ts";
-import type { Inspection } from "./inspect.ts";
+import { sitePaidRouter, type Inspection } from "./inspect.ts";
 import { closeTurn, withTimeout, type ExecuteHooks, type Prepared, type RawOutcome, type RuntimeAdapter, type RuntimeInfo, type ValidationResult } from "./runtime.ts";
 import type { Envelope } from "./envelope.ts";
 import type { ExecutionStatus } from "./state.ts";
@@ -59,7 +59,7 @@ export function directRuntime(o: { origin: string; fetch?: typeof fetch; modelFe
     restrictions: {
       environment: ["runs wherever JavaScript runs: in a page or in Node", "does not contact other origins or MCP servers"],
       resources: ["steps per agent: the agent's or network's max_steps (12 by default)", `agent depth: ${MAX_DEPTH}`, "cancellation: aborts the model call in flight"],
-      network: ["model calls go only to the provider given with the credentials, or the manifest's router", "credentials are sent only to that provider"],
+      network: ["model calls go only to the provider given with the credentials, or the manifest's router", "without credentials, only to a router the site pays for", "credentials are sent only to that provider, never to a router the site pays for"],
     },
     features: { validation: true, execution: true, cancellation: true, resume: false },
   };
@@ -102,9 +102,12 @@ export function directRuntime(o: { origin: string; fetch?: typeof fetch; modelFe
         await set(to);
         return { status: to, output: null, errors, operations };
       };
-      if (!hooks.credentials?.key) return fail("POLICY_DENIED", "no model key: the person running it must give their own key");
+      const key = hooks.credentials?.key;
+      const paid = sitePaidRouter(inspection);
+      if (!key && !paid) return fail("POLICY_DENIED", "no model key: the person running it must give their own key");
       const manifest: any = inspection.documents[inspection.manifest_url];
-      const router = (hooks.credentials.router || manifest?.llm_router?.byok_router || manifest?.llm_router?.base_url || "").replace(/\/+$/, "");
+      const own = [hooks.credentials?.router, manifest?.llm_router?.byok_router, manifest?.llm_router?.base_url].map((r) => String(r ?? "").replace(/\/+$/, ""));
+      const router = key ? own.find((r) => r && r !== paid) ?? "" : paid!;
       if (!/^https?:\/\//.test(router)) return fail("POLICY_DENIED", "no model provider: give a router with the credentials");
       const net: any = inspection.documents[env.network.url]; // the network as inspected, never fetched again
       let actions: Map<string, Action>;
@@ -116,7 +119,7 @@ export function directRuntime(o: { origin: string; fetch?: typeof fetch; modelFe
       await set("RUNNING");
       const provider = new URL(router).origin;
       const specs = new Map<string, any>((net.tools ?? []).map((t: any) => [t.name, t]));
-      const modelOf = (spec: any) => hooks.credentials!.model || spec?.llm_config?.model_name || net.llm_config?.model_name;
+      const modelOf = (spec: any) => (key && hooks.credentials?.model) || spec?.llm_config?.model_name || net.llm_config?.model_name;
       let n = 0;
       const op = (kind: string, target: string, effect: string, outcome: string) => operations.push({ id: `op-${++n}`, kind, target, effect, outcome });
 
@@ -130,10 +133,15 @@ export function directRuntime(o: { origin: string; fetch?: typeof fetch; modelFe
       const callModel = async (model: string, messages: Msg[], tools: any[]) => {
         const res = await mf(`${router}/chat/completions`, {
           method: "POST", signal: abort.signal,
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${hooks.credentials!.key}` },
+          headers: { "Content-Type": "application/json", ...(key ? { Authorization: `Bearer ${key}` } : {}) },
           body: JSON.stringify({ model, messages, ...(tools.length ? { tools } : {}) }),
         }).catch((err) => { op("model_call", provider, "read", "failed"); throw err; });
-        if (!res.ok) { op("model_call", provider, "read", "failed"); throw new Error(`model provider: HTTP ${res.status}`); }
+        if (!res.ok) {
+          op("model_call", provider, "read", "failed");
+          // A site that pays says in plain text why it stopped, for the visitor to read.
+          const why = !key && res.headers.get("Content-Type")?.startsWith("text/plain") ? `: ${(await res.text()).slice(0, 300)}` : "";
+          throw new Error(`model provider: HTTP ${res.status}${why}`);
+        }
         op("model_call", provider, "read", "confirmed");
         const body = await res.json();
         return body?.choices?.[0]?.message ?? { content: "" };
@@ -188,7 +196,7 @@ export function directRuntime(o: { origin: string; fetch?: typeof fetch; modelFe
       }
       to = await closeTurn({ log, source: info.id, id, operations, errors, output, status: to });
       status.set(id, to);
-      return { status: to, output, errors, operations, model: hooks.credentials.model || net.llm_config?.model_name || null };
+      return { status: to, output, errors, operations, model: (key && hooks.credentials?.model) || net.llm_config?.model_name || null };
     },
     cancel(executionId: string) {
       const a = aborts.get(executionId);

@@ -56,7 +56,9 @@ function App() {
           you agree on a consent card.
         </p>
         <p className="assistant-note">
-          Your messages and this page's data go to the AI provider you choose in the settings below, with your own key.
+          {engine?.publisherFundedLLM
+            ? "No key needed: this site pays for the model. Your messages and this page's data go through this site's own service to Cloudflare Workers AI. With your own key, they go to the AI provider you choose in the settings below."
+            : "Your messages and this page's data go to the AI provider you choose in the settings below, with your own key."}
         </p>
         <p id="assistant-status" role="status">{status}</p>
         <div id="agent-app">
