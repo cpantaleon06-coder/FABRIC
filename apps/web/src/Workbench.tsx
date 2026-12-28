@@ -132,7 +132,7 @@ export function Workbench({ engine, target }: { engine: any; target?: { url: str
 
   const net = inspection?.networks.find((n) => n.name === networkName) ?? inspection?.networks[0];
   const pick = (name: string, rid: string) => { setNetworkName(name); setRuntimeId(rid); if (inspection) setCompat(evaluateCompatibility(requirementsOf(inspection, name), runtimes.find((r) => r.id === rid)!, inspection.artifact_hash, peersOf(inspection))); };
-  const types = new Set<string>(run?.log.events.map((e) => e.type) ?? []);
+  const types = new Set<string>(run?.log.events.filter((e) => e.data.ran !== false).map((e) => e.type) ?? []); // a stage that did not run is also logged
   const state = run && lastStatus(run.log.events);
   const v = run?.verification;
   const canRun = engine?.publisherFundedLLM || (!!engine?.byokKey && engine.byokKey !== "demo");

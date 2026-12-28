@@ -35,6 +35,7 @@ try {
   check("fixed code verifies the answer, and the page does not call it independently verified", status === "DETERMINISTICALLY_VERIFIED", status);
   const monitor = await page.locator("#monitor").innerText();
   check("the monitor shows the execution id and a completed state", /Status: COMPLETED/.test(monitor) && /[0-9a-f-]{36}/.test(monitor));
+  check("the monitor does not list a stage that did not run as done", /Not done: independent check, your review\./.test(monitor), monitor.split("\n").find((l) => l.startsWith("Done")));
   const claim = await page.locator("#claims tbody tr").first().innerText();
   check("the claim is labelled PARTIALLY VERIFIED, with no independent check", /PARTIALLY VERIFIED/.test(claim) && /not available/.test(claim), claim.replace(/\s+/g, " "));
   const stages = await page.locator("#stages").innerText();
