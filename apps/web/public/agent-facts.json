@@ -1,11 +1,11 @@
 {
   "id": "http://127.0.0.1:4173/fabric_bench",
   "agent_name": "fabric_bench",
-  "label": "Fabric Bench",
-  "description": "Fabric's bench network: answers questions about a small made-up parts shop from its own data. Fabric re-runs it on your model and grades the answers with fixed code.",
+  "label": "Kestrel Parts (Fabric demo)",
+  "description": "The Kestrel Parts assistant: answers from the shop's own synthetic data, and asks the independent partner site Ostrava Belts (another origin) for lead times after you agree. Fabric runs its exams on this network.",
   "version": "sha256:a74c77371ca6",
   "provider": {
-    "name": "Fabric Bench",
+    "name": "Kestrel Parts (Fabric demo)",
     "url": "http://127.0.0.1:4173/"
   },
   "endpoints": {

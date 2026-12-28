@@ -35,16 +35,25 @@ function App() {
   return (
     <main className="fabric">
       <h1>Fabric</h1>
-      <p className="lead">Agent work that arrives with its own check, so you can run it again on your own model.</p>
+      <p className="lead">
+        An open execution-assurance layer for the Agentic Web: inspect published agent networks, check which runtime can run
+        them, run them under control and verify the record of what happened.
+      </p>
+      <p>
+        The agent site on this page is <strong>Kestrel Parts</strong>, a demonstration shop with synthetic data. Its network
+        <code>fabric_bench</code> calls an independent partner site, <strong>Ostrava Belts</strong>, on another origin;
+        <code>fabric_desk</code> is the same assistant without that call, so the two show different execution requirements.
+      </p>
       <Discovery onInspect={(url) => setTarget({ url, at: Date.now() })} />
       <Passport />
       <CapsulePanel engine={engine} />
       <Workbench engine={engine} target={target} />
       <section id="assistant" className="assistant" aria-labelledby="assistant-heading">
-        <h2 id="assistant-heading">Ask the Kestrel Parts bench network</h2>
+        <h2 id="assistant-heading">Ask the Kestrel Parts assistant</h2>
         <p>
-          This is the network Fabric uses for its exams. It answers from the shop's own data, which is made up, so a
-          right answer shows the model used the tools.
+          This is the <code>fabric_bench</code> network, the one Fabric runs its exams on. It answers from the shop's own
+          synthetic data, so a right answer shows the model used the tools. Ask about LM-330 and it asks Ostrava Belts, after
+          you agree on a consent card.
         </p>
         <p className="assistant-note">
           Your messages and this page's data go to the AI provider you choose in the settings below, with your own key.

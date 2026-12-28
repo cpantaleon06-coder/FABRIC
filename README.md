@@ -64,14 +64,25 @@ Open http://127.0.0.1:4173/, then add your own AI provider key in *AI model sett
 To try the import, use the capsules the bench writes to `bench/results/<time>/capsules/`,
 or write one with `pnpm capsule command` (see `docs/capsules.md`).
 
-## The sites
+## The demonstration
 
-- `apps/web`: the main site (Kestrel Parts, a made-up parts shop). It publishes the
-  `fabric_bench` network (with a partner call), `fabric_desk` (the same assistant without
-  it), the official runtime, the capsule panel and the passport.
-- `apps/partner`: a second site on its own origin (Ostrava Belts). The main site calls it
-  only after the visitor agrees on a consent card. The partner never sees the chat or the
-  main site's instructions.
+FABRIC is the infrastructure; the two sites are where it is shown. All their commercial data
+is synthetic: Kestrel Parts and Ostrava Belts are not real businesses.
+
+- `apps/web`: the FABRIC application, and also the demonstration shop **Kestrel Parts**. It
+  publishes two networks over the same synthetic data, with different execution
+  requirements:
+  - `fabric_bench`: the main network. It calls the partner, so it needs `http.origin`: the
+    official runtime runs it after the visitor agrees on a consent card, and Fabric's own
+    engine reports that it cannot. The exams run on this network.
+  - `fabric_desk`: the same assistant without the partner call, which both runtimes run.
+- `apps/partner`: **Ostrava Belts**, an independent agent site on its own origin (network
+  `ostrava_belts`). It supplies lead times through its own action. It never sees the chat,
+  the main site's instructions or the key. It is not part of FABRIC.
+
+`bench/` is the experiment and benchmark tooling; it only shares a word with the
+`fabric_bench` network. `docs/architecture.md` has the full map of who does what, the
+demonstration in order, and which data is synthetic, benchmark reference or measured.
 
 Both pass the official checker (`conformance/check_site.mjs`, Stage 1).
 
@@ -96,7 +107,7 @@ results, capsules or the repository.
 
 ## Results so far
 
-All on made-up shop data, graded by fixed code. Single runs are noisy; read them as a
+All on the synthetic Kestrel Parts data, graded by fixed code. Single runs are noisy; read them as a
 first measurement.
 
 - **Model comparison** (1 network, 5 exams, 3 repeats): `gemini-3.5-flash-lite` passed
@@ -131,11 +142,11 @@ first measurement.
 ## Layout
 
 ```
-apps/web        main site (React, Vite) and its public files (manifest, network, runtime)
-apps/partner    partner site (static)
+apps/web        the FABRIC application (React, Vite) and the Kestrel Parts demo site's public files (manifest, networks, runtime)
+apps/partner    Ostrava Belts, the independent partner site (static)
 packages/core   capsule, seal, exams, run loop, credit, teams, passport, CLI
 packages/exec   discovery, runtime contract, two runtimes, artifact inspection, envelope, states, retries, verification, signed receipts
-bench           runs exams on real models (Node, same runtime and actions as the site)
+bench           experiments and benchmarks on real models (Node, same runtime and actions as the site); not the fabric_bench network
 e2e             browser checks with Playwright
 scripts         checker runner, static server, simulated machines (Docker)
 docs            architecture.md, exec.md, capsules.md, discovery.md

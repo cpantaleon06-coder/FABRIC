@@ -53,6 +53,48 @@ actually performed. FABRIC answers each of these with a separate, recorded resul
 - Keys. The visitor's model key stays in the browser; the signing key lives in the app's
   IndexedDB and is not exportable.
 
+## Applications
+
+| Part | Responsibility | What it is not |
+| --- | --- | --- |
+| `apps/web` | The primary FABRIC application, for the hackathon submission. It shows discovery, inspection, compatibility, execution, verification, capsules and receipts. It is also an agent site, **Kestrel Parts**, so there is a network to run on the same page. | A product of its own: the shop is a demonstration environment. |
+| `apps/partner` | **Ostrava Belts**, an independent agent site on its own origin. It shows interaction between separately published agent sites, with consent and origin isolation. | A second FABRIC product, or part of FABRIC. |
+| `packages/exec` | The reusable execution-assurance component. It imports no application code. In the repo it reads the official runtime's parser and validator from `apps/web/public/runtime/` (third-party files, unchanged); the packed build carries its own copy. | Tied to the demo: it inspects any site that publishes an Open Agentic Web manifest. |
+| `packages/core` | Work capsules, exams graded by fixed code, passports, teams, credit and the ledger. | The execution record: that is the receipt, in `@fabric/exec`. |
+| `bench` | Experiment and benchmark scripts (Node): model comparison, credit, child teams, two engines, discovery of the public list. | An application, or the `fabric_bench` network. The network only shares the word. |
+| `e2e`, `scripts` | Browser checks, the official checker runner, the static server and the two simulated machines. | Part of what is shipped. |
+
+## The demonstration
+
+Three networks, one story. They keep their names and logic; each shows a different part of
+the same execution-assurance layer.
+
+| Network | Site | What it shows |
+| --- | --- | --- |
+| `fabric_bench` | Kestrel Parts (`apps/web`) | The main network. Inspection finds its site actions and its partner, so it needs `http.origin` on top of `network.execute` and `site.actions`. On the official runtime it runs with restrictions: the partner must be in `allowed_peers`, and the visitor agrees on a consent card (once, or always for that partner) before it is contacted. Fabric's own engine reports it as `INCOMPATIBLE` instead of running it. The exams run on this network. |
+| `fabric_desk` | Kestrel Parts (`apps/web`) | The same assistant without the partner call: a second capability profile. Both runtimes can run it, so the compatibility matrix shows the difference between the two networks and between the two runtimes. |
+| `ostrava_belts` | Ostrava Belts (`apps/partner`) | The independent partner. It supplies the lead-time capability through its own action, which runs in its own bridge frame on its own origin. It never sees the visitor's chat, the main site's instructions or the key. Seen from Kestrel Parts, its network is another origin's, so both runtimes refuse to run it there (`ORIGIN_BLOCKED`): it is reached as a partner. |
+
+The story, in the order the page shows it:
+
+1. **Discover** a site and read what it publishes, each other origin only after you allow it.
+2. **Inspect** a network in *Run and verify*: hashes, agents, site tools, partners.
+3. **Check compatibility**: `fabric_bench` needs the partner, so one runtime runs it under
+   restrictions and the other reports that it cannot; `fabric_desk` runs on both.
+4. **Run** supported work on your own model. A partner call waits for your consent on a card.
+5. **Verify** the result in six stages, each claim with its own label, and keep a signed
+   receipt that someone else can check.
+6. **Exchange work** as capsules: re-grade, re-run, repair, ledger and passport.
+
+## Data, kept apart
+
+| Kind | Where | What it is |
+| --- | --- | --- |
+| Synthetic demonstration data | `apps/web/public/site-actions.js` (parts, documents, customers, including a fake token that tests the sensitive-field rule), `apps/partner/shop-data.js` (lead times) | Made up. Kestrel Parts and Ostrava Belts are not real businesses. The data exists so that exams can be graded by code. |
+| Demonstration networks | `fabric_bench.network.json`, `fabric_desk.network.json`, `ostrava_belts.network.json` | Ordinary Open Agentic Web networks over that data. Their addresses are local until hosting. |
+| Benchmarking reference data | `bench/prices.json` | Provider prices as read on the date in each note, used to estimate cost. Not product data; check the provider before relying on them. |
+| Experimental results | `bench/results/` (not in the repository), the README's *Results so far*, `agent-facts.json` | Measurements on the synthetic data, with few runs. |
+
 ## Guarantees, kept apart
 
 These are different guarantees. FABRIC reports each one on its own and never lets one stand

@@ -4,7 +4,7 @@
       "name": "ostrava_belts",
       "front_man": "ostrava_belts_desk",
       "hocon": "./ostrava_belts.network.json",
-      "description": "Ostrava Belts, a belt supplier: answers lead times and minimum orders from its own catalog.",
+      "description": "Ostrava Belts, an independent partner site on its own origin: answers lead times and minimum orders from its own synthetic catalog.",
       "sample_queries": ["What is the lead time for LM-330?"]
     }
   ],

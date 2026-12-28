@@ -140,7 +140,7 @@ export function Workbench({ engine, target }: { engine: any; target?: { url: str
   return (
     <section id="workbench" className="capsules" aria-labelledby="workbench-heading">
       <h2 id="workbench-heading">Run and verify</h2>
-      <p>Inspect a published agent network, check that a runtime can run it, run one exam on your model, and see exactly what the result proves and what it does not.</p>
+      <p>Inspect a published agent network, check that a runtime can run it, run one exam on your model, and see exactly what the result shows and what it does not.</p>
 
       <h3>Runtimes</h3>
       <table className="scores">

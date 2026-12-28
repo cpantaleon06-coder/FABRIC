@@ -1,17 +1,17 @@
 {
-  "brand": "Fabric Bench",
+  "brand": "Kestrel Parts (Fabric demo)",
   "networks": [
     {
       "name": "fabric_bench",
       "front_man": "fabric_lead",
       "hocon": "./fabric_bench.network.json",
-      "description": "Fabric's bench network: answers questions about a small made-up parts shop from its own data. Fabric re-runs it on your model and grades the answers with fixed code."
+      "description": "The Kestrel Parts assistant: answers from the shop's own synthetic data, and asks the independent partner site Ostrava Belts (another origin) for lead times after you agree. Fabric runs its exams on this network."
     },
     {
       "name": "fabric_desk",
       "front_man": "fabric_lead",
       "hocon": "./fabric_desk.network.json",
-      "description": "The same Kestrel Parts assistant without the partner supplier call, for runtimes that do not contact other origins, such as Fabric's own engine."
+      "description": "The same Kestrel Parts assistant without the partner call: a second capability profile, which runtimes that do not contact other origins, such as Fabric's own engine, can run."
     }
   ],
   "llm_router": {

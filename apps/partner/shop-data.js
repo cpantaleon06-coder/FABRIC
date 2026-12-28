@@ -1,4 +1,5 @@
-// Ostrava Belts' public catalog: lead times for the belts it supplies. Made up for the demo.
+// Ostrava Belts' public catalog: lead times for the belts it supplies. Synthetic data, made up for
+// the demonstration; Ostrava Belts is not a real supplier.
 export const LEAD_TIMES = {
   "LM-330": { name: "Drive belt", lead_time_days: 9, min_order: 5 },
   "LM-410": { name: "Timing belt", lead_time_days: 14, min_order: 2 },
