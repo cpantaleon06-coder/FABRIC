@@ -34,16 +34,23 @@ function App() {
 
   return (
     <main className="fabric">
+      <header className="masthead">
       <h1>Fabric</h1>
       <p className="lead">
         An open execution-assurance layer for the Agentic Web: inspect published agent networks, check which runtime can run
         them, run them under control and verify the record of what happened.
       </p>
       <p>
-        The agent site on this page is <strong>Kestrel Parts</strong>, a demonstration shop with synthetic data. Its network
-        <code>fabric_bench</code> calls an independent partner site, <strong>Ostrava Belts</strong>, on another origin;
+        The agent site on this page is <strong>Kestrel Parts</strong>, a demonstration shop with synthetic data. Its network{" "}
+        <code>fabric_bench</code> calls an independent partner site, <strong>Ostrava Belts</strong>, on another origin;{" "}
         <code>fabric_desk</code> is the same assistant without that call, so the two show different execution requirements.
       </p>
+      <p className="go"><a href="#workbench">Run and verify an agent</a><a href="#assistant">Ask the assistant</a></p>
+      </header>
+      <nav className="sections" aria-label="Sections">
+        <a href="#discovery">Discover</a><a href="#passport">Agent passport</a><a href="#capsules">Check a capsule</a>
+        <a href="#ledger">Ledger</a><a href="#workbench">Run and verify</a><a href="#assistant">Assistant</a>
+      </nav>
       <Discovery onInspect={(url) => setTarget({ url, at: Date.now() })} />
       <Passport />
       <CapsulePanel engine={engine} />

@@ -1,6 +1,4 @@
 /* Assistant layout. Append to the site's stylesheet and set the colors to the site's palette. */
-.assistant { margin-top: 48px; }
-
 /* The runtime reads these variables for its chat, settings and agent panels.
    The chat background below also uses --ns-bg. White text sits on --ns-primary (the
    visitor's messages, Send, and the chat form and settings buttons) and on --ns-accent
@@ -9,13 +7,13 @@
 #agent-app {
   --ns-font: system-ui, sans-serif;
   --ns-bg: #ffffff;
-  --ns-fg: #1f2328;
-  --ns-primary: #2563eb;
-  --ns-accent: #2563eb;
-  --ns-border: #d0d7de;
+  --ns-fg: #17213a;
+  --ns-primary: #2445a6;
+  --ns-accent: #2445a6;
+  --ns-border: #d2d9e7;
   --ns-panelbg: #ffffff;
-  --ns-msgbg: #f6f8fa;
-  --ns-muted: #59636e;
+  --ns-msgbg: #f2f5fb;
+  --ns-muted: #545f78;
 }
 
 .assistant-panels {

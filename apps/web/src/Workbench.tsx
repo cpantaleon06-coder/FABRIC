@@ -132,7 +132,7 @@ export function Workbench({ engine, target }: { engine: any; target?: { url: str
 
   const net = inspection?.networks.find((n) => n.name === networkName) ?? inspection?.networks[0];
   const pick = (name: string, rid: string) => { setNetworkName(name); setRuntimeId(rid); if (inspection) setCompat(evaluateCompatibility(requirementsOf(inspection, name), runtimes.find((r) => r.id === rid)!, inspection.artifact_hash, peersOf(inspection))); };
-  const types = new Set<string>(run?.log.events.map((e) => e.type) ?? []);
+  const types = new Set<string>(run?.log.events.filter((e) => e.data.ran !== false).map((e) => e.type) ?? []); // a stage that did not run is also logged
   const state = run && lastStatus(run.log.events);
   const v = run?.verification;
   const canRun = engine?.publisherFundedLLM || (!!engine?.byokKey && engine.byokKey !== "demo");
@@ -143,20 +143,20 @@ export function Workbench({ engine, target }: { engine: any; target?: { url: str
       <p>Inspect a published agent network, check that a runtime can run it, run one exam on your model, and see exactly what the result shows and what it does not.</p>
 
       <h3>Runtimes</h3>
-      <table className="scores">
+      <div className="table-scroll"><table className="scores">
         <caption>Runtimes registered in this page. A runtime is listed only with capabilities a test shows it has.</caption>
         <thead><tr><th scope="col">Runtime</th><th scope="col">Version</th><th scope="col">Capabilities</th><th scope="col">Features</th><th scope="col">Health</th></tr></thead>
         <tbody>
           {runtimes.map((r) => (
             <tr key={r.id}>
-              <td>{r.id}</td><td><code>{r.version}</code></td>
+              <td className="nowrap">{r.id}</td><td><code>{r.version}</code></td>
               <td>{r.capabilities.map((c) => <div key={c.capability}>{c.capability}{c.restriction ? `: ${c.restriction}` : ""}</div>)}</td>
-              <td>{Object.entries(r.features).map(([k, on]) => <div key={k}>{k}: {on ? "yes" : "no"}</div>)}</td>
+              <td className="nowrap">{Object.entries(r.features).map(([k, on]) => <div key={k}>{k}: {on ? "yes" : "no"}</div>)}</td>
               <td>{health[r.id] ?? "Checking…"}</td>
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
       {runtimes.map((r) => (
         <details key={r.id}><summary>Restrictions of {r.id}</summary>
           <ul>{[...r.restrictions.environment, ...r.restrictions.resources, ...r.restrictions.network].map((x) => <li key={x}>{x}</li>)}</ul>
@@ -167,7 +167,7 @@ export function Workbench({ engine, target }: { engine: any; target?: { url: str
       <form className="actions" onSubmit={inspect}>
         <label htmlFor="manifest-url">Manifest URL</label>
         <input id="manifest-url" type="url" required value={manifestUrl} onChange={(e) => setManifestUrl(e.target.value)} size={48} />
-        <button>Inspect</button>
+        <button className="ghost">Inspect</button>
       </form>
       {problem && <p className="warn" role="alert">{problem}</p>}
       {inspection && net && (
@@ -186,13 +186,13 @@ export function Workbench({ engine, target }: { engine: any; target?: { url: str
             <label htmlFor="runtime-pick">Runtime</label>
             <select id="runtime-pick" value={runtimeId} onChange={(e) => pick(net.name, e.target.value)}>{runtimes.map((r) => <option key={r.id}>{r.id}</option>)}</select>
           </div>
-          <table className="scores" id="compat-matrix">
+          <div className="table-scroll"><table className="scores" id="compat-matrix">
             <caption>Which runtime can run each network, from the network's requirements and each runtime's declared capabilities.</caption>
             <thead><tr><th scope="col">Network</th>{runtimes.map((r) => <th scope="col" key={r.id}>{r.id}</th>)}</tr></thead>
             <tbody>{inspection.networks.map((n) => (
               <tr key={n.name}><td>{n.name}</td>{runtimes.map((r) => { const c = evaluateCompatibility(requirementsOf(inspection, n.name), r, inspection.artifact_hash, peersOf(inspection)); return <td key={r.id}>{c.outcome}{c.missing.length ? `: needs ${c.missing.map((m) => m.capability).join(", ")}` : ""}</td>; })}</tr>
             ))}</tbody>
-          </table>
+          </table></div>
         </>
       )}
       {compat && <pre className="report" id="compat-report">{compatibilityReport(compat, net && { name: net.name, version: net.version, hash: net.hash })}</pre>}
@@ -226,11 +226,11 @@ export function Workbench({ engine, target }: { engine: any; target?: { url: str
               </div>
             ))}
           </div>
-          <table className="scores" id="claims">
+          <div className="table-scroll"><table className="scores" id="claims">
             <caption>Claims. VERIFIED needs both fixed code and an independent check; one of them gives PARTIALLY VERIFIED.</caption>
             <thead><tr><th scope="col">Claim</th><th scope="col">Fixed code</th><th scope="col">Independent</th><th scope="col">Label</th></tr></thead>
             <tbody>{v.claims.map((c) => <tr key={c.id}><td>{c.text.slice(0, 160)}</td><td>{c.deterministic}</td><td>{c.independent}</td><td><span className={`verdict ${LABEL_CLASS[c.label]}`}>{c.label}</span></td></tr>)}</tbody>
-          </table>
+          </table></div>
           <form className="repair" onSubmit={recordReview}>
             <h4>Your review</h4>
             <label>Decision <select value={review} onChange={(e) => setReview(e.target.value as HumanReview["decision"])}>{["APPROVED", "REJECTED", "NEEDS_REVISION"].map((d) => <option key={d}>{d}</option>)}</select></label>
@@ -245,7 +245,7 @@ export function Workbench({ engine, target }: { engine: any; target?: { url: str
       {run?.receipt && (
         <div className="actions">
           <span>Receipt <code>{run.receipt.receipt_hash.slice(0, 19)}</code>, {run.receipt.events.length} events, {run.receipt.signature ? <>signed by this browser's key <code>{run.receipt.signature.key_id.slice(0, 19)}</code></> : "unsigned"}.</span>
-          <button onClick={() => download(`receipt-${run.execution_id}.json`, run.receipt)}>Download receipt</button>
+          <button className="ghost" onClick={() => download(`receipt-${run.execution_id}.json`, run.receipt)}>Download receipt</button>
         </div>
       )}
       {run?.receipt && run.receipt.uncertain.length > 0 && <ul className="note">{run.receipt.uncertain.map((u) => <li key={u}>Uncertain: {u}</li>)}</ul>}

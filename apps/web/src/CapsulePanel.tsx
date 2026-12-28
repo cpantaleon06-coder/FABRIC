@@ -119,7 +119,7 @@ function CapsuleCard({ entry, engine, agents, onChange }: { entry: Entry; engine
         ) : (
           <code className="cmd">pnpm capsule rerun {capsule.id}.capsule.json --yes</code>
         )}
-        {mine && <button onClick={() => download(mine)}>Download my capsule</button>}
+        {mine && <button className="ghost" onClick={() => download(mine)}>Download my capsule</button>}
         <button className="ghost" onClick={async () => { await deleteEntry(entry.digest); onChange(); }}>Remove</button>
       </div>
       {mine && mine.result.verdict !== "PASS" && agents.length > 0 && <RepairForm entry={entry} engine={engine} agents={agents} onChange={onChange} />}
