@@ -87,7 +87,14 @@ const browser = await chromium.launch({
 });
 const context = await browser.newContext();
 const requests = [];
+const pageProblems = []; // printed only when the run fails
 let consentAt = -1;
+context.on("page", (p) => {
+  p.on("pageerror", (e) => pageProblems.push(`pageerror: ${e.message}`));
+  p.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") pageProblems.push(`${m.type()}: ${m.text()}`); });
+  p.on("requestfailed", (r) => pageProblems.push(`request failed: ${r.url()} ${r.failure()?.errorText ?? ""}`));
+  p.on("response", (r) => { if (r.status() >= 400) pageProblems.push(`HTTP ${r.status()}: ${r.url()}`); });
+});
 context.on("request", (r) => requests.push({ url: r.url(), headers: r.headers(), body: r.postData() ?? "", at: requests.length }));
 await context.route(`${PROVIDER}**`, async (route) => {
   const req = route.request();
@@ -166,6 +173,8 @@ try {
   console.log("ERROR", error.message.split("\n")[0]);
   console.log("bot messages:", JSON.stringify(await page?.locator(".ns-msg").allInnerTexts().catch(() => [])).slice(0, 1500));
   console.log("model calls:", JSON.stringify(modelCalls.map((c) => ({ agent: c.agent, names: c.names }))));
+  console.log("page problems:\n  " + (pageProblems.slice(0, 30).join("\n  ") || "none"));
+  console.log("page:", page ? `${page.url()} | ${(await page.locator("#root").innerText().catch(() => "")).replace(/\s+/g, " ").slice(0, 600)}` : "none");
   results.push(false);
 } finally {
   await browser.close();
