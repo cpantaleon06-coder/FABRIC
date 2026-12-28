@@ -63,6 +63,7 @@ Both pass the official checker (`conformance/check_site.mjs`, Stage 1).
 | `pnpm test` | Unit tests (core, exec, bench). |
 | `pnpm typecheck` | Type check of the site and `@fabric/exec`. |
 | `pnpm check` | Builds and serves both sites and runs the official checker on each. |
+| `pnpm pack-check` | Packs `@fabric/core` and `@fabric/exec`, installs both in an empty project with npm, uses them from plain Node and type-checks a TypeScript caller there. |
 | `scripts/vm.sh up` then `pnpm --filter @fabric/e2e e2e` | Runs each site in its own hardened Docker container and checks, in a real browser: the consent card, where the key goes, what the partner sees, tenant isolation, capsule import, re-run, repair and the ledger, discovery, and *Run and verify* on both runtimes with a signed receipt. `scripts/vm.sh down` stops them. |
 | `pnpm capsule command\|verify\|rerun\|passport` | The capsule CLI. See `docs/capsules.md`. |
 | `pnpm bench` | Runs the exams on one or more models and writes one capsule per run. |
@@ -120,6 +121,13 @@ e2e             browser checks with Playwright
 scripts         checker runner, static server, simulated machines (Docker)
 docs            capsules.md, exec.md, discovery.md
 ```
+
+`@fabric/core` and `@fabric/exec` work outside this repo. `pnpm pack` in either package
+builds it to `dist/` (JavaScript and type declarations, `scripts/build-packages.mjs`) and
+packs that. `@fabric/exec` carries the official runtime files it reuses (the network parser
+and validator), unchanged, with their license and `SOURCE.md`. Both are `private`, so
+neither is published to a registry: install the tarballs. Inside the repo the apps, bench
+and tests use the TypeScript sources.
 
 ## Sources and credits
 

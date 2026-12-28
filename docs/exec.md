@@ -5,6 +5,11 @@ their results can legitimately claim. It uses the official runtime and the offic
 and network formats; it adds no agent format or protocol of its own. The site's *Run and
 verify* section only renders what these functions return.
 
+Outside this repo, install the tarball that `pnpm pack` makes in `packages/core` and in
+`packages/exec` (see the README). The packed `@fabric/exec` bundles the runtime's
+`hocon.js`, `kernel.js`, `remote.js` and the files they import, unchanged; `pnpm pack-check`
+proves the pair installs and works in an empty project.
+
 ## Lifecycle
 
 `runLifecycle()` does all of this under one execution id. Every step writes to a

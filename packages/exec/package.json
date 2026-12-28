@@ -1,11 +1,33 @@
 {
   "name": "@fabric/exec",
   "version": "0.1.0",
+  "license": "Apache-2.0",
   "private": true,
   "type": "module",
   "description": "Portable agent execution and result verification on the Open Agentic Web runtime.",
-  "exports": { ".": "./src/index.ts" },
-  "scripts": { "test": "vitest run" },
-  "dependencies": { "@fabric/core": "workspace:*", "ajv": "^8.17.1" },
-  "devDependencies": { "vitest": "^3.2.4" }
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "prepack": "node ../../scripts/build-packages.mjs"
+  },
+  "dependencies": {
+    "@fabric/core": "workspace:*",
+    "ajv": "^8.17.1"
+  },
+  "devDependencies": {
+    "vitest": "^3.2.4"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  }
 }

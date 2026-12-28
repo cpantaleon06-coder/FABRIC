@@ -11,6 +11,7 @@
     "build": "pnpm --dir apps/web exec vite build",
     "typecheck": "pnpm --dir apps/web exec tsc -p . && pnpm --dir apps/web exec tsc -p ../../packages/exec",
     "check": "node scripts/check-sites.mjs",
+    "pack-check": "node scripts/pack-check.mjs",
     "bench": "pnpm --filter @fabric/bench run bench",
     "capsule": "node packages/core/src/cli.ts",
     "credit": "node bench/src/credit.ts",

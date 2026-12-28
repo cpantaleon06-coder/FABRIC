@@ -1,9 +1,32 @@
 {
   "name": "@fabric/core",
+  "version": "0.1.0",
+  "description": "Work capsules, exams graded by fixed code, passports, teams and the ledger for Open Agentic Web agents.",
+  "license": "Apache-2.0",
   "private": true,
   "type": "module",
-  "exports": { ".": "./src/index.ts" },
-  "scripts": { "test": "vitest run" },
-  "dependencies": { "ajv": "^8.17.1" },
-  "devDependencies": { "vitest": "^3.2.4" }
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "prepack": "node ../../scripts/build-packages.mjs"
+  },
+  "dependencies": {
+    "ajv": "^8.17.1"
+  },
+  "devDependencies": {
+    "vitest": "^3.2.4"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    }
+  }
 }

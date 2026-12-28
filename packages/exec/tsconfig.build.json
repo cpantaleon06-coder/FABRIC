@@ -1,0 +1,9 @@
+{
+  "compilerOptions": {
+    "target": "ES2022", "module": "ESNext", "moduleResolution": "bundler", "strict": true, "skipLibCheck": true,
+    "lib": ["ES2022", "DOM"], "resolveJsonModule": true, "rewriteRelativeImportExtensions": true,
+    "declaration": true, "rootDir": "src", "outDir": "dist",
+    "paths": { "@fabric/core": ["../core/dist/index.d.ts"] }
+  },
+  "include": ["src"]
+}
