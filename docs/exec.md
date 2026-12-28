@@ -20,7 +20,9 @@ hash-chained event log, and a failure at any step still produces a result and a 
    is not an object, or a network the runtime's validator cannot read, is reported as that
    document's validation error; the other networks are still inspected.
 3. `requirementsOf()` turns the network into structured capability requirements:
-   `network.execute` always, `site.actions` when it calls the site's own actions,
+   `network.execute` always, for the network's own origin (each runtime runs only the
+   networks of its own site, so another origin's network is `INCOMPATIBLE` and its run
+   stops with `ORIGIN_BLOCKED`), `site.actions` when it calls the site's own actions,
    `http.origin` for partners and `mcp.tool` for MCP servers.
 4. `evaluateCompatibility()` compares those requirements with a runtime's offers. The
    outcome is `COMPATIBLE`, `COMPATIBLE_WITH_RESTRICTIONS`, `INCOMPATIBLE` or `UNKNOWN`,

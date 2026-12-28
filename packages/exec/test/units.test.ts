@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { canResume, canTransition, fabricError, RuntimeRegistry, runLifecycle, compatibilityReport, createEnvelope, evaluateCompatibility, inspectArtifact, MemoryStore, OperationError, recheckArtifact, requirementsOf, runOperation, validateCheckpoint, validateEnvelope, browserRuntime, type Checkpoint } from "../src/index.ts";
+import { canResume, canTransition, fabricError, RuntimeRegistry, runLifecycle, compatibilityReport, createEnvelope, evaluateCompatibility, inspectArtifact, MemoryStore, OperationError, recheckArtifact, requirementsOf, runOperation, validateCheckpoint, validateEnvelope, browserRuntime, directRuntime, peersOf, type Checkpoint } from "../src/index.ts";
 import { readPublic, SITE, siteFetch } from "./helpers.ts";
 
 const rt = browserRuntime({ version: "test", origin: SITE, createEngine: async () => ({}) }).inspect();
@@ -16,6 +16,15 @@ describe("compatibility", () => {
     expect(evaluateCompatibility(null, rt).outcome).toBe("UNKNOWN");
     expect(evaluateCompatibility([{ capability: "teleport", required: true, reason: "" }], rt).unknown[0].capability).toBe("teleport");
     expect(compatibilityReport(files)).toContain("Missing: fs.local: reads files");
+  });
+  it("never calls another origin's network feasible, on either runtime, and still runs the site's own", async () => {
+    const i = await inspectArtifact(SITE + "agent-manifest.json", siteFetch());
+    const name = i.networks.find((n) => !n.dependencies.remote.length)!.name;
+    for (const make of [(origin: string) => browserRuntime({ version: "t", origin, createEngine: async () => ({}) }), (origin: string) => directRuntime({ origin })]) {
+      const away = evaluateCompatibility(requirementsOf(i, name), make("https://fabric.test/").inspect(), i.artifact_hash, peersOf(i));
+      expect([away.outcome, away.feasible, away.missing[0].reason]).toEqual(["INCOMPATIBLE", false, "https://site.test is another origin: this runtime runs only the networks of https://fabric.test"]);
+      expect(evaluateCompatibility(requirementsOf(i, name), make(SITE).inspect(), i.artifact_hash, peersOf(i)).feasible).toBe(true);
+    }
   });
   it("never calls a network feasible when it calls an origin the runtime will refuse", () => {
     const reqs = [{ capability: "http.origin", required: true, origins: ["https://stranger.test"], reason: "partner" }];

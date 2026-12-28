@@ -153,6 +153,9 @@ describe("origins", () => {
     expect(run.result!.status).toBe("FAILED");
     expect(run.errors.map((e) => e.description).join()).toMatch(/is another origin/);
     expect(created).toEqual([]); // no engine, so no foreign actions module in this page
+    // The compatibility check says so before the run, with the same code as fabric-direct.
+    expect([run.compatibility!.outcome, run.compatibility!.feasible, run.compatibility!.missing[0].capability]).toEqual(["INCOMPATIBLE", false, "network.execute"]);
+    expect(run.errors[0].code).toBe("ORIGIN_BLOCKED");
   });
 });
 

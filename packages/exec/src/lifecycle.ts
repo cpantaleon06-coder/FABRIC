@@ -58,7 +58,9 @@ export async function runLifecycle(o: {
     tick();
     // 7: capabilities.
     if (!run.compatibility.feasible) {
-      await error(run.compatibility.outcome === "UNKNOWN" ? "VERIFICATION_UNAVAILABLE" : "RUNTIME_INCOMPATIBLE", run.report_text);
+      // Another origin's network is a policy refusal, whichever runtime was picked.
+      const foreign = run.compatibility.missing.some((m) => m.capability === "network.execute") && rt.capabilities.some((c) => c.capability === "network.execute");
+      await error(run.compatibility.outcome === "UNKNOWN" ? "VERIFICATION_UNAVAILABLE" : foreign ? "ORIGIN_BLOCKED" : "RUNTIME_INCOMPATIBLE", run.report_text);
       await log.append("state", "fabric", { status: "FAILED" });
     } else {
       // 8-9: execute and capture events.

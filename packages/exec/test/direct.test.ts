@@ -161,6 +161,7 @@ describe("fabric-direct", () => {
     expect(run.inspection!.networks[0].validation.ok).toBe(true); // a valid network, refused for where it comes from
     expect(run.result!.status).toBe("FAILED");
     expect(run.errors.map((e) => e.description).join()).toMatch(/evil\.test is another origin/);
+    expect([run.compatibility!.feasible, run.errors[0].code]).toEqual([false, "ORIGIN_BLOCKED"]);
     expect(contacted).not.toContain("https://evil-router.test");
   });
 

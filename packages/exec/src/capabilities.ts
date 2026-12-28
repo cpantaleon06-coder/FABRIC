@@ -4,7 +4,8 @@
 export type CapabilityId = "network.execute" | "site.actions" | "browser.execute" | "http.origin" | "mcp.tool" | "input.structured" | "output.structured" | "fs.local" | "state.persistent";
 export const KNOWN_CAPABILITIES: CapabilityId[] = ["network.execute", "site.actions", "browser.execute", "http.origin", "mcp.tool", "input.structured", "output.structured", "fs.local", "state.persistent"];
 
-// origins: for http.origin, the exact origins the network needs. reason: why it is needed.
+// origins: for network.execute, the network's own origin; for http.origin and mcp.tool, the exact
+// origins the network calls. reason: why it is needed.
 export type Requirement = { capability: string; required: boolean; origins?: string[]; reason: string };
 // restriction: a condition the runtime imposes (for example, consent before each origin).
 export type Offer = { capability: CapabilityId; restriction?: string; origins?: "allowed_peers" | string[] };
@@ -44,7 +45,8 @@ export function evaluateCompatibility(requirements: Requirement[] | null, runtim
       const allowed = offer.origins === "allowed_peers" ? peers : offer.origins;
       if (!allowed) { r.unknown.push({ capability: req.capability, reason: "the runtime allows only the site's peers, and they were not given" }); continue; }
       const outside = req.origins.filter((x) => !allowed.includes(x));
-      if (outside.length) { if (req.required) r.missing.push({ capability: req.capability, reason: `${outside.join(", ")} not allowed by the runtime (${offer.origins === "allowed_peers" ? "not in the site's allowed_peers" : "not in its origins"})` }); continue; }
+      const why = req.capability === "network.execute" ? `${outside.join(", ")} is another origin: this runtime runs only the networks of ${allowed.join(", ")}` : `${outside.join(", ")} not allowed by the runtime (${offer.origins === "allowed_peers" ? "not in the site's allowed_peers" : "not in its origins"})`;
+      if (outside.length) { if (req.required) r.missing.push({ capability: req.capability, reason: why }); continue; }
     }
     const sec = SECURITY[req.capability as CapabilityId];
     if (sec && !r.security.includes(sec)) r.security.push(sec);

@@ -53,7 +53,7 @@ export function directRuntime(o: { origin: string; fetch?: typeof fetch; modelFe
     formats: ["open-agentic-web/network+json"],
     protocols: ["open-agentic-web/agent-manifest", "openai/chat-completions"],
     capabilities: [
-      { capability: "network.execute", restriction: "Fabric's own engine: agents as tools and site actions in a plain tool loop; its prompts differ from the official runtime's" },
+      { capability: "network.execute", origins: [home], restriction: "Fabric's own engine: agents as tools and site actions in a plain tool loop; its prompts differ from the official runtime's" },
       { capability: "site.actions", restriction: "only the site's own module, imported from the exact bytes whose hash was inspected" },
     ],
     restrictions: {
@@ -82,7 +82,7 @@ export function directRuntime(o: { origin: string; fetch?: typeof fetch; modelFe
     },
     async prepare(envelope: Envelope, inspection: Inspection): Promise<Prepared> {
       const v = this.validate(inspection, envelope.network.name);
-      if (!v.ok) throw Object.assign(new Error(v.errors.join("; ")), { code: "RUNTIME_INCOMPATIBLE" });
+      if (!v.ok) throw Object.assign(new Error(v.errors.join("; ")), { code: inspection.origin !== home ? "ORIGIN_BLOCKED" : "RUNTIME_INCOMPATIBLE" });
       if (envelope.artifact_hash !== inspection.artifact_hash) throw Object.assign(new Error("the envelope was made for another inspection"), { code: "INTEGRITY_MISMATCH" });
       status.set(envelope.execution_id, "NOT_STARTED");
       return { envelope, inspection, network: envelope.network.name };

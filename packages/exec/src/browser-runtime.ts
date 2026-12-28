@@ -20,7 +20,7 @@ export function browserRuntime(o: { version: string; origin: string; createEngin
     formats: ["open-agentic-web/network+json"],
     protocols: ["open-agentic-web/agent-manifest", "open-agentic-web/remote-agent"],
     capabilities: [
-      { capability: "network.execute" },
+      { capability: "network.execute", origins: [new URL(o.origin).origin] },
       { capability: "browser.execute" },
       { capability: "site.actions", restriction: "loaded by the official runtime from the site; Fabric checks the module hash before and after the run, so a change and change back in between cannot be seen" },
       { capability: "http.origin", origins: "allowed_peers", restriction: "only origins in this site's allowed_peers, and only after the visitor allows each call on a consent card" },
