@@ -11,6 +11,7 @@
     "build": "pnpm --dir apps/web run build",
     "typecheck": "pnpm --dir apps/web exec tsc -p . && pnpm --dir apps/web exec tsc -p ../../packages/exec",
     "check": "node scripts/check-sites.mjs",
+    "judge:check": "node scripts/judge-check.mjs",
     "pack-check": "node scripts/pack-check.mjs",
     "bench": "pnpm --filter @fabric/bench run bench",
     "capsule": "node packages/core/src/cli.ts",

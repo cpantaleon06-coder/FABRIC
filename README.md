@@ -67,6 +67,39 @@ Open http://127.0.0.1:4173/, then add your own AI provider key in *AI model sett
 To try the import, use the capsules the bench writes to `bench/results/<time>/capsules/`,
 or write one with `pnpm capsule command` (see `docs/capsules.md`).
 
+## Check everything with one command
+
+```bash
+pnpm install --frozen-lockfile
+```
+
+```bash
+pnpm judge:check
+```
+
+It runs what the repository already has, in this order: a preflight, the unit tests, type
+check and production build, the official checker on both sites, both sites on their own
+simulated machines, what those machines serve over HTTP (manifests, every network they
+name, the runtime files byte by byte, CORS headers), the browser checks, and the cleanup.
+It took under a minute on the computer it was written on; the first run also downloads the
+official checker (GitHub) and the `debian:12-slim` Docker image.
+
+- **Needs:** Linux (or WSL2), Node 22.18 or newer, pnpm, git, curl, Docker, and Chrome 120 or
+  newer or Playwright's Chromium (`pnpm dlx playwright install --with-deps chromium`). Set
+  `CHROME=<path>` to pick one. Ports 4173 and 4174 must be free. The preflight says what is
+  missing.
+- **No API key, and no live model.** A scripted model answers in the AI provider's place.
+  The pages, the browser runtime, the site actions, the partner call, the verification and
+  the signed receipts are the real ones; the model's words are not.
+- **Report:** each line is PASS, FAIL or NOT TESTED. The exit code is 0 only when every line
+  is PASS, so a skipped step is never a success. Each step's full output is in
+  `.cache/judge/`.
+- **Cleanup** always runs, also after a failure or Ctrl+C, and is checked. The command never
+  stops machines it did not start. If the process is killed outright (`kill -9`), run
+  `scripts/vm.sh down`.
+- **Not covered:** a live model's answers, a hosted site (`docs/deployment.md`), and
+  `pnpm pack-check`, which CI runs.
+
 ## The demonstration
 
 FABRIC is the infrastructure; the two sites are where it is shown. All their commercial data
@@ -105,6 +138,7 @@ hosting.
 
 | Command | What it does |
 | --- | --- |
+| `pnpm judge:check` | Unit tests, type check, build, official checker, simulated machines and browser checks, in one run with a report. See above. |
 | `pnpm test` | Unit tests (core, exec, bench). |
 | `pnpm typecheck` | Type check of the site and `@fabric/exec`. |
 | `pnpm check` | Checks the vendored runtime against agentic-web at its commit, builds and serves both sites (each with its own copy of it) and runs the official checker on each. |
@@ -163,7 +197,7 @@ packages/core   capsule, seal, exams, run loop, credit, teams, passport, CLI
 packages/exec   discovery, runtime contract, two runtimes, artifact inspection, envelope, states, retries, verification, signed receipts
 bench           experiments and benchmarks on real models (Node, same runtime and actions as the site); not the fabric_bench network
 e2e             browser checks with Playwright
-scripts         checker runner, static server, simulated machines (Docker), runtime copy and check
+scripts         checker runner, static server, simulated machines (Docker), runtime copy and check, judge check
 vendor          the official browser runtime, the one tracked copy (agentic-web, unchanged)
 docs            architecture.md, deployment.md, exec.md, capsules.md, discovery.md
 ```
