@@ -18,7 +18,7 @@ export function Passport() {
         There is no overall score: each one below is for one model and one task type.
       </p>
       {scores.length ? (
-        <table className="scores">
+        <div className="table-scroll"><table className="scores">
           <caption>Scores from sealed capsules whose own output re-grades to the claimed verdict. Each exam is published with its digest, so another site can tell whether its fixed code grades the same exam.</caption>
           <thead><tr><th scope="col">Task</th><th scope="col">Model</th><th scope="col">Pass</th><th scope="col">Fail</th><th scope="col">Cannot check</th><th scope="col">Fingerprint</th></tr></thead>
           <tbody>
@@ -28,7 +28,7 @@ export function Passport() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table></div>
       ) : <p>No scores yet.</p>}
       {p.fabric?.excluded?.length > 0 && <p className="note">{p.fabric.excluded.length} capsules were left out (changed, or their output does not support their claim).</p>}
     </section>

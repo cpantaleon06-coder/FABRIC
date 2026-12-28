@@ -1,52 +1,125 @@
-.fabric { max-width: 1100px; margin: 0 auto; padding: 24px 16px; font: 16px/1.5 system-ui, sans-serif; color: #1b1f24; }
-.fabric .lead { font-size: 1.15rem; color: #3d4450; }
-.capsules { margin: 32px 0; }
-.drop { border: 2px dashed #9aa3ad; border-radius: 12px; padding: 20px; display: grid; gap: 6px; justify-items: start; }
-.drop.over { border-color: #2563eb; background: #eff4ff; }
+/* Work-cloth blue for the masthead and actions; green, red and amber are kept for verdicts. */
+:root {
+  --ink: #17213a;
+  --muted: #545f78;
+  --blue: #2445a6;
+  --blue-deep: #1a2f73;
+  --line: #d2d9e7;
+  --wash: #f2f5fb;
+  --pass: #1a7f37;
+  --fail: #b42318;
+  --cannot: #8a5a00;
+  --edge: max(16px, (100% - 1120px) / 2);
+}
+html { scroll-behavior: smooth; }
+body { margin: 0; }
+::selection { background: #cbd8fb; color: var(--ink); }
+.fabric { font: 16px/1.55 system-ui, sans-serif; color: var(--ink); padding-bottom: 64px; accent-color: var(--blue); }
+.fabric > * { margin-inline: var(--edge); }
+.fabric > section { margin-block: 0; padding-block: 56px 40px; scroll-margin-top: 52px; }
+.fabric > section + section { border-top: 1px solid var(--line); }
+.fabric h2 { font-size: 1.85rem; line-height: 1.2; letter-spacing: -0.015em; margin: 0 0 12px; text-wrap: balance; }
+.fabric h3 { font-size: 1.2rem; line-height: 1.3; margin: 40px 0 12px; }
+.fabric p { max-width: 72ch; }
+.fabric code { font-size: 0.92em; overflow-wrap: anywhere; }
+.fabric section a { color: var(--blue); text-underline-offset: 3px; }
+.fabric section a:visited { color: #5b3a8c; }
+.fabric :focus-visible { outline: 3px solid #6f93f2; outline-offset: 2px; }
+
+.fabric > .masthead { margin: 0; padding: 56px var(--edge) 48px; background: var(--blue-deep); color: #fff; }
+.masthead h1 { font-size: clamp(3rem, 8vw, 5rem); line-height: 1; letter-spacing: -0.03em; margin: 0 0 20px; }
+.masthead p { color: #d5def8; margin: 0 0 16px; }
+.masthead .lead { font-size: clamp(1.2rem, 2.2vw, 1.5rem); line-height: 1.4; color: #fff; max-width: 40em; text-wrap: pretty; }
+.masthead strong { color: #fff; }
+.go { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+.go a { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 6px; border: 1px solid #fff; color: #fff; font-weight: 600; text-decoration: none; }
+.go a:first-child { background: #fff; color: var(--blue-deep); }
+.go a:hover { background: #d5def8; color: var(--blue-deep); }
+
+.fabric > .sections { position: sticky; top: 0; z-index: 5; margin: 0; padding-inline: var(--edge); background: #fff; border-bottom: 1px solid var(--line); display: flex; gap: 24px; overflow-x: auto; white-space: nowrap; }
+.sections a { display: inline-flex; align-items: center; min-height: 48px; color: var(--ink); text-decoration: none; font-weight: 500; }
+.sections a:hover { color: var(--blue); text-decoration: underline; text-underline-offset: 6px; }
+
+.note { color: var(--muted); font-size: 0.9rem; margin: 0; }
+.messages { margin: 12px 0; padding-left: 20px; overflow-wrap: anywhere; }
+.warn { color: var(--fail); }
+
+/* Controls. The runtime styles its own inside #assistant. */
+.fabric section:not(#assistant) :is(button, select, input) { font: inherit; max-width: 100%; box-sizing: border-box; }
+.fabric section:not(#assistant) :is(select, input:not([type="file"])) { min-height: 44px; padding: 0 12px; border: 1px solid #8a95ad; border-radius: 6px; background: #fff; color: inherit; }
+.fabric section:not(#assistant) button { font: inherit; font-weight: 600; min-height: 44px; padding: 0 18px; border-radius: 6px; border: 1px solid var(--blue); background: var(--blue); color: #fff; cursor: pointer; }
+.fabric section:not(#assistant) button:hover:enabled { background: var(--blue-deep); }
+.fabric section:not(#assistant) button.ghost { background: #fff; color: var(--blue); }
+.fabric section:not(#assistant) button.ghost:hover:enabled { background: var(--wash); }
+.fabric section:not(#assistant) button:disabled { opacity: 0.55; cursor: not-allowed; }
+.fabric ::file-selector-button { font: inherit; font-weight: 600; min-height: 44px; padding: 0 18px; margin-right: 12px; border-radius: 6px; border: 1px solid var(--blue); background: #fff; color: var(--blue); cursor: pointer; }
+.fabric section:not(#assistant) summary { cursor: pointer; padding-block: 10px; font-weight: 500; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 8px; align-items: center; }
+
+.drop { border: 2px dashed #8a95ad; border-radius: 8px; padding: 20px; display: grid; gap: 10px; justify-items: start; }
+.drop.over { border-color: var(--blue); background: var(--wash); }
 .drop label { font-weight: 600; }
-.note { color: #59626e; font-size: 0.9rem; margin: 0; }
-.messages { margin: 12px 0; padding-left: 20px; }
-.capsule { border: 1px solid #d5dae0; border-radius: 12px; padding: 16px 20px; margin: 16px 0; }
-.capsule h3 { margin: 0 0 4px; font-size: 1.05rem; }
-.meta { margin: 0 0 12px; color: #59626e; font-size: 0.9rem; }
+
+.capsule { border: 1px solid var(--line); border-radius: 8px; padding: 24px; margin: 24px 0; }
+.capsule h3 { margin: 0 0 6px; max-width: 60ch; overflow-wrap: anywhere; }
+.meta { margin: 0 0 20px; color: var(--muted); font-size: 0.9rem; }
 .seal { font-weight: 600; }
-.seal.ok { color: #1a7f37; }
-.seal.bad { color: #b42318; }
-.cells { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
-.cell { background: #f6f8fa; border-radius: 10px; padding: 12px; }
-.cell h4 { margin: 0 0 8px; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.04em; color: #59626e; }
-.reason { margin: 8px 0 4px; }
-.verdict { display: inline-block; font-weight: 700; font-size: 0.85rem; padding: 2px 10px; border-radius: 999px; border: 1px solid; }
-.verdict.pass { color: #1a7f37; border-color: #1a7f37; background: #e9f7ee; }
-.verdict.fail { color: #b42318; border-color: #b42318; background: #fdeceb; }
-.verdict.cannot { color: #8a5a00; border-color: #8a5a00; background: #fff6e0; }
-.verdict.none { color: #59626e; border-color: #9aa3ad; }
-.compare { margin: 12px 0 0; font-weight: 600; }
-.warn { color: #b42318; }
-.actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; align-items: center; }
-.actions button { font: inherit; padding: 6px 14px; border-radius: 8px; border: 1px solid #2563eb; background: #2563eb; color: #fff; cursor: pointer; }
-.actions button.ghost { background: transparent; color: #2563eb; }
-.actions button:disabled { opacity: 0.6; cursor: default; }
-.actions button:focus-visible { outline: 3px solid #93b4f5; outline-offset: 2px; }
-.cmd { background: #f6f8fa; padding: 4px 8px; border-radius: 6px; font-size: 0.85rem; }
-.capsule pre { white-space: pre-wrap; background: #f6f8fa; padding: 8px; border-radius: 8px; max-height: 240px; overflow: auto; }
-.repair { display: grid; gap: 8px; margin: 12px 0; padding: 12px; border: 1px solid #d5dae0; border-radius: 10px; justify-items: start; }
-.repair h4 { margin: 0; }
-.repair label { display: grid; gap: 2px; }
-.repair input, .repair select { font: inherit; padding: 4px 8px; }
-.repair button { font: inherit; padding: 6px 14px; border-radius: 8px; border: 1px solid #2563eb; background: #2563eb; color: #fff; }
-.scores { border-collapse: collapse; margin: 8px 0; }
-.scores caption { text-align: left; font-size: 0.9em; color: #4b5563; padding-bottom: 4px; }
-.scores th, .scores td { border-bottom: 1px solid #e5e7eb; padding: 4px 12px 4px 0; text-align: left; }
-.report { background: #f6f8fa; border-radius: 10px; padding: 12px; white-space: pre-wrap; font-size: 0.85rem; overflow-x: auto; }
-#workbench input[type="text"], #workbench input:not([type]) { font: inherit; padding: 4px 8px; max-width: 100%; }
-#workbench input[type="url"], #discovery input { font: inherit; padding: 4px 8px; max-width: 100%; }
-#discovery td button { font: inherit; padding: 4px 12px; border-radius: 8px; border: 1px solid #2563eb; background: transparent; color: #2563eb; cursor: pointer; white-space: nowrap; }
-#discovery td button:disabled { opacity: 0.6; cursor: default; }
-#discovery td { vertical-align: top; }
-#discovery .table-scroll { overflow-x: auto; }
+.seal.ok { color: var(--pass); }
+.seal.bad { color: var(--fail); }
+
+.verdict { display: inline-block; font-weight: 700; font-size: 0.85rem; padding: 2px 10px; border-radius: 4px; border: 1px solid; }
+.verdict.pass { color: var(--pass); background: #e9f7ee; }
+.verdict.fail { color: var(--fail); background: #fdeceb; }
+.verdict.cannot { color: var(--cannot); background: #fff6e0; }
+.verdict.none { color: var(--muted); background: #fff; }
+
+.cell { background: var(--wash); border-radius: 8px; padding: 16px 20px; overflow-wrap: anywhere; }
+.cell p { max-width: none; }
+.cell > :first-child { margin-top: 0; }
+.cell > :last-child { margin-bottom: 0; }
+.cell ul { padding-left: 18px; margin: 10px 0 0; }
+.cells { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+.cell h4 { margin: 0 0 8px; font-size: 0.95rem; }
+#stages .cell h4::first-letter { text-transform: uppercase; }
+/* A capsule is one comparison: what the author says, next to what you get. The verdict is the headline. */
+.capsule .cells { gap: 0; border-block: 1px solid var(--line); }
+.capsule .cell { background: none; border-radius: 0; padding: 16px 20px 20px; }
+.capsule .cell:nth-child(n + 3) { background: var(--wash); }
+.capsule .cell h4 { color: var(--muted); font-weight: 600; }
+.capsule .cell .verdict { font-size: 1.75rem; line-height: 1.2; letter-spacing: -0.01em; padding: 0; border: 0; background: none; }
+.reason { margin: 6px 0 4px; }
+.compare { margin: 16px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+
+.cmd { background: var(--wash); padding: 10px 12px; border-radius: 6px; }
+.capsule pre, .report { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--wash); padding: 16px; border-radius: 8px; font-size: 0.875rem; line-height: 1.55; }
+.capsule pre { max-height: 240px; overflow: auto; }
+
+.repair { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 16px; margin: 20px 0; padding: 20px; background: var(--wash); border-radius: 8px; }
+.repair :is(h4, .note, .warn) { flex-basis: 100%; max-width: none; margin: 0; }
+.repair label { display: grid; gap: 4px; font-weight: 500; }
+
+.table-scroll { overflow-x: auto; margin: 16px 0; }
+.scores { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+.scores caption { text-align: left; font-size: 0.9rem; color: var(--muted); padding-bottom: 10px; }
+.scores :is(th, td) { border-bottom: 1px solid var(--line); padding: 10px 20px 10px 0; text-align: left; vertical-align: top; }
+.scores th { font-size: 0.9rem; color: var(--muted); font-weight: 600; white-space: nowrap; }
+.scores code { overflow-wrap: normal; }
+.scores .nowrap { white-space: nowrap; }
 
 #ledger .ledger-tree, #ledger .ledger-tree ul { list-style: none; padding-left: 0; }
-#ledger .ledger-tree ul { margin-left: 0.75rem; padding-left: 1rem; border-left: 2px solid #d0d7de; }
-#ledger .ledger-node { padding: 0.4rem 0; }
-#ledger .ledger-node .note { margin: 0.15rem 0 0; }
+#ledger .ledger-tree ul { margin-left: 12px; padding-left: 20px; border-left: 2px solid var(--line); }
+#ledger .ledger-node { padding: 8px 0; overflow-wrap: anywhere; }
+#ledger .ledger-node .note { margin: 4px 0 0; }
+
+@media (max-width: 760px) {
+  .fabric > .masthead { padding-block: 40px 32px; }
+  .fabric > section { padding-block: 40px 28px; }
+  .fabric > .sections { gap: 14px; font-size: 0.95rem; }
+  .scores { min-width: 720px; }
+  .scores caption { position: sticky; left: 0; max-width: calc(100vw - 32px); }
+  .capsule { padding: 16px; }
+  .capsule .cell { padding-inline: 12px; }
+  .capsule .cell + .cell { border-top: 1px solid var(--line); }
+  .actions > :is(input, select, button) { flex: 1 1 100%; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
