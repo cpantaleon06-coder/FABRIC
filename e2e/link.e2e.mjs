@@ -13,39 +13,20 @@
 //   4. the key saved on the main site is not readable on the partner's origin. On loopback
 //      hosts only, the runtime also mirrors it to a host cookie, which a site on the same host
 //      name (another port) can read: so in production each site needs its own host name.
-import { readFileSync, existsSync, readdirSync } from "node:fs";
-import os from "node:os";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
+import { checker, launch, PROVIDER, routeModel, saveKey, toolCall, WEB } from "./lib.mjs";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
-// The main site opens under a host name that is not loopback, as in production: the runtime
-// then keeps the key in this origin's localStorage only. Chrome maps the name to its machine.
-const WEB = "http://web.fabric.test:4173/";
 const LOOPBACK_WEB = "http://127.0.0.1:4173/";
 const PARTNER = "http://localhost:4174/";
 const SAME_HOST_PARTNER = "http://127.0.0.1:4174/";
-const PROVIDER = "https://generativelanguage.googleapis.com/";
 const KEY = "fabric-e2e-fake-key-7Q2W";
 const MARKER = "ZX-MARKER-77"; // in the visitor's message only: it must never reach the partner
 const LOGS = path.join(ROOT, ".cache/vm-logs");
 
-function findChrome() {
-  if (process.env.CHROME) return process.env.CHROME;
-  const base = path.join(os.homedir(), ".cache", "ms-playwright");
-  for (const d of (existsSync(base) ? readdirSync(base) : []).filter((d) => d.startsWith("chromium-")).sort().reverse()) {
-    const chrome = path.join(base, d, "chrome-linux64", "chrome");
-    if (existsSync(chrome)) return chrome;
-  }
-  throw new Error("No Chrome found. Set CHROME.");
-}
-
-const results = [];
-const check = (name, ok, detail = "") => {
-  results.push(ok);
-  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? `\n      ${detail}` : ""}`);
-};
+const { check, finish, fail } = checker();
 
 // The scripted model. It tells the two agents apart by their published instructions.
 const modelCalls = [];
@@ -55,7 +36,7 @@ function scriptedModel(body) {
   const names = (body.tools ?? []).map((t) => t.function.name);
   const agent = system.includes("order desk of Ostrava Belts") ? "partner" : system.includes("Kestrel Parts") ? "main" : "other";
   modelCalls.push({ agent, names, messages: body.messages });
-  const call = (name, args) => ({ tool_calls: [{ index: 0, id: `c${modelCalls.length}`, type: "function", function: { name, arguments: JSON.stringify(args) } }] });
+  const call = (name, args) => toolCall(name, args, modelCalls.length);
   if (agent === "partner") {
     return toolMsg ? { content: `From Ostrava Belts: ${toolMsg.content}` } : call("website_get_lead_time", { sku: "LM-330" });
   }
@@ -70,21 +51,7 @@ function scriptedModel(body) {
   return { content: "unexpected agent" };
 }
 
-const sse = (delta) => {
-  const finish = delta.tool_calls ? "tool_calls" : "stop";
-  const chunks = [
-    { model: "scripted", choices: [{ index: 0, delta, finish_reason: null }] },
-    { model: "scripted", choices: [{ index: 0, delta: {}, finish_reason: finish }], usage: { prompt_tokens: 10, completion_tokens: 5 } },
-  ];
-  return chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join("") + "data: [DONE]\n\n";
-};
-
-const browser = await chromium.launch({
-  executablePath: findChrome(),
-  // Test-only flags: resolve web.fabric.test to the web machine, and give that http origin
-  // the secure context (WebCrypto) that https gives in production.
-  args: ["--host-resolver-rules=MAP web.fabric.test 127.0.0.1", "--unsafely-treat-insecure-origin-as-secure=http://web.fabric.test:4173"],
-});
+const browser = await launch();
 const context = await browser.newContext();
 const requests = [];
 const pageProblems = []; // printed only when the run fails
@@ -96,18 +63,11 @@ context.on("page", (p) => {
   p.on("response", (r) => { if (r.status() >= 400) pageProblems.push(`HTTP ${r.status()}: ${r.url()}`); });
 });
 context.on("request", (r) => requests.push({ url: r.url(), headers: r.headers(), body: r.postData() ?? "", at: requests.length }));
-await context.route(`${PROVIDER}**`, async (route) => {
-  const req = route.request();
-  if (req.url().endsWith("/models")) return route.fulfill({ json: { data: [{ id: "scripted" }] } });
-  const reply = scriptedModel(JSON.parse(req.postData()));
-  return route.fulfill({ status: 200, headers: { "Content-Type": "text/event-stream", "Access-Control-Allow-Origin": "*" }, body: sse(reply) });
-});
+await routeModel(context, scriptedModel);
 
 try {
   const page = await context.newPage();
-  await page.goto(WEB);
-  await page.locator("#ns-key").fill(KEY);
-  await page.locator("#ns-apply").click();
+  await saveKey(page, WEB, KEY);
   await page.locator("#ns-input").fill(`My order ref is ${MARKER}. What is the lead time for LM-330?`);
   await page.locator("#ns-send").click();
 
@@ -175,11 +135,9 @@ try {
   console.log("model calls:", JSON.stringify(modelCalls.map((c) => ({ agent: c.agent, names: c.names }))));
   console.log("page problems:\n  " + (pageProblems.slice(0, 30).join("\n  ") || "none"));
   console.log("page:", page ? `${page.url()} | ${(await page.locator("#root").innerText().catch(() => "")).replace(/\s+/g, " ").slice(0, 600)}` : "none");
-  results.push(false);
+  fail();
 } finally {
   await browser.close();
 }
 
-const failed = results.filter((ok) => !ok).length;
-console.log(failed ? `\n${failed} check(s) failed.` : `\nAll ${results.length} checks pass.`);
-process.exit(failed ? 1 : 0);
+process.exit(finish());
