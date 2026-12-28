@@ -2,20 +2,15 @@
 // passes every exam. Each parent runs the exams too, so the report shows what combining adds.
 // Usage: node bench/src/team.ts --model gemini:gemini-3.5-flash-lite [--delay-ms 3000]
 // shortcut: both parents are cut from this site's network (parts / accounts); teams from two sites need the partner's actions served locally.
-import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { childGate, combineTeams, EXAMS, renameAgent, withNetwork, withoutTools } from "@fabric/core";
-import { capsuleForRun, installBrowserShim, ORIGIN, runExam, scrub, type RunRecord } from "./harness.ts";
+import { capsuleForRun, installBrowserShim, modelSetup, ORIGIN, runExam, scrub, type RunRecord } from "./harness.ts";
 
 installBrowserShim(); // before withNetwork, which wraps the shim's fetch
 const ROOT = new URL("../../", import.meta.url);
-if (existsSync(new URL(".env", ROOT))) process.loadEnvFile(new URL(".env", ROOT));
 const { values: a } = parseArgs({ options: { model: { type: "string", default: "gemini" }, "delay-ms": { type: "string", default: "3000" } } });
-const [provider, modelOverride] = a.model!.split(/:(.*)/s);
-const P = provider.toUpperCase();
-const setup = { id: a.model!, key: process.env[`${P}_API_KEY`] ?? "", baseUrl: (process.env[`${P}_BASE_URL`] ?? "").replace(/\/$/, ""), model: modelOverride || process.env[`${P}_MODEL`] || "" };
-if (!setup.key || !setup.baseUrl || !setup.model) throw new Error(`Set ${P}_API_KEY, ${P}_BASE_URL and a model in .env`);
+const setup = modelSetup(a.model!);
 
 const site = new URL("apps/web/public/", ROOT);
 const manifest = JSON.parse(await readFile(new URL("agent-manifest.json", site), "utf8"));
