@@ -48,3 +48,29 @@ it("inspects, pins, runs, verifies and writes a receipt on the official runtime"
   expect(JSON.stringify(run.receipt)).not.toContain(KEY); // and nowhere in the record
   expect(adapter.cancel(run.execution_id).supported).toBe(false);
 });
+
+it("without a key, runs only where the site pays, and the receipt names that router and model", async () => {
+  installBrowserShim();
+  const real = globalThis.fetch;
+  const seen: string[] = [];
+  setUpstreamFetch(async (_u: any, init?: any) => { seen.push(`${String(_u?.url ?? _u)} ${init?.headers?.Authorization}`); return sse({ content: "hi" }); });
+  const go = () => {
+    const registry = new RuntimeRegistry();
+    registry.register(browserRuntime({ version: "t", origin: ORIGIN + "/", createEngine: async (c) => new Engine({ originUrl: c.originUrl, byokKey: c.key, routerOverride: c.router, modelOverride: c.model }) }));
+    return runLifecycle({ manifestUrl: `${ORIGIN}/agent-manifest.json`, input: "hello", registry, runtimeId: "oaw-browser", initiatingOrigin: ORIGIN, hooks: {} });
+  };
+  expect((await go()).errors[0].code).toBe("POLICY_DENIED");
+  expect(seen).toEqual([]);
+  globalThis.fetch = (async (input: any, init?: any) => {
+    const res = await real(input, init);
+    if (!String(input?.url ?? input).endsWith("/agent-manifest.json")) return res;
+    const m = await res.json();
+    return Response.json({ ...m, llm_router: { ...m.llm_router, base_url: "https://paid.test/v1", publisher_funded: true } });
+  }) as typeof fetch;
+  try {
+    const run = await go();
+    expect(run.errors).toEqual([]);
+    expect(seen).toEqual(["https://paid.test/v1/chat/completions undefined"]);
+    expect(run.result!.provenance).toMatchObject({ model: "gemini-3.5-flash-lite", operations: [expect.objectContaining({ target: "https://paid.test" })] });
+  } finally { globalThis.fetch = real; }
+});

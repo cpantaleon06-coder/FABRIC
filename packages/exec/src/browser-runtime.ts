@@ -4,7 +4,7 @@
 // runtime's own trace as operations, and keeps keys and consent with the page that started it.
 import { withNetwork } from "@fabric/core";
 import { classifyRuntimeError, fabricError, type FabricError } from "./errors.ts";
-import { recheckArtifact, type Inspection } from "./inspect.ts";
+import { recheckArtifact, sitePaidRouter, type Inspection } from "./inspect.ts";
 import { closeTurn, withTimeout, type ExecuteHooks, type Prepared, type RawOutcome, type RuntimeAdapter, type RuntimeInfo, type ValidationResult } from "./runtime.ts";
 import type { Envelope } from "./envelope.ts";
 import type { ExecutionStatus } from "./state.ts";
@@ -28,7 +28,7 @@ export function browserRuntime(o: { version: string; origin: string; createEngin
     restrictions: {
       environment: ["runs in the page of the site that publishes the network", "site actions load only from that site's manifest module; Fabric never imports another origin's code"],
       resources: ["steps per agent: the network's max_steps (12 by default)", "composition depth: 5", "no cancellation: a started turn runs to its end"],
-      network: ["model calls go only to the provider the visitor configured", "credentials are never forwarded to partners", "partners receive only the request text, not the chat or other context"],
+      network: ["model calls go only to the provider the visitor configured, or without a key to a router the site pays for", "credentials are never forwarded to partners", "partners receive only the request text, not the chat or other context"],
     },
     features: { validation: true, execution: true, cancellation: false, resume: false },
   };
@@ -70,14 +70,14 @@ export function browserRuntime(o: { version: string; origin: string; createEngin
         await log.append("state", info.id, { status: to });
         return { status: to, output: null, errors, operations: [] };
       };
-      if (!hooks.credentials?.key) return fail("POLICY_DENIED", "no model key: the visitor must add their own key", "FAILED");
+      if (!hooks.credentials?.key && !sitePaidRouter(inspection)) return fail("POLICY_DENIED", "no model key: the visitor must add their own key", "FAILED");
       const recheck = () => recheckArtifact(inspection, f).catch((err) => ({ changed: true, changes: [`cannot fetch it again: ${err.message}`] }));
       // Detect a change between inspection and execution.
       const re = await recheck();
       if (re.changed) return fail("ARTIFACT_CHANGED", `changed since inspection: ${re.changes.join(", ")}`, "FAILED");
       status.set(id, "RUNNING");
       await log.append("state", info.id, { status: "RUNNING" });
-      const engine = await o.createEngine({ originUrl: new URL("./", inspection.manifest_url).href, key: hooks.credentials.key, router: hooks.credentials.router, model: hooks.credentials.model });
+      const engine = await o.createEngine({ originUrl: new URL("./", inspection.manifest_url).href, key: hooks.credentials?.key ?? "", router: hooks.credentials?.router, model: hooks.credentials?.model });
       engine.onConsent = async (req: any) => {
         const origin = String(req?.peerOrigin ?? req?.origin ?? "unknown");
         const decision = hooks.onConsent ? await hooks.onConsent({ origin, text: String(req?.requestText ?? req?.text ?? "") }) : "decline";
@@ -111,10 +111,11 @@ export function browserRuntime(o: { version: string; origin: string; createEngin
         errors.push(fabricError("ARTIFACT_CHANGED", `changed during the run: ${after.changes.join(", ")}, so the answer may come from other code than was inspected`, { origin: info.id, execution_id: id }));
       }
       const remotes = inspection.networks.find((n) => n.name === env.network.name)?.dependencies.remote ?? [];
-      const operations = operationsFrom(engine.trace?.events ?? [], inspection.provider_origin, remotes);
+      const used = engine.top?.llm?.baseUrl; // the router this run really called, which can differ from the manifest's
+      const operations = operationsFrom(engine.trace?.events ?? [], URL.canParse(used) ? new URL(used).origin : inspection.provider_origin, remotes);
       to = await closeTurn({ log, source: info.id, id, operations, errors, output, status: to });
       status.set(id, to);
-      return { status: to, output, errors, operations, model: engine.modelOverride || null };
+      return { status: to, output, errors, operations, model: engine.modelOverride || inspection.networks.find((n) => n.name === env.network.name)?.model || null };
     },
     cancel: (executionId: string) => ({ supported: false, error: fabricError("CAPABILITY_MISSING", "the official runtime cannot cancel a running turn", { origin: info.id, execution_id: executionId }) }),
     getExecutionStatus: (executionId: string) => status.get(executionId) ?? "NOT_STARTED",

@@ -115,6 +115,34 @@ describe("fabric-direct", () => {
     expect((await verifyReceipt(run.receipt)).valid).toBe(true);
   });
 
+  describe("on a site that pays for the model", () => {
+    const manifest = JSON.parse(readPublic("agent-manifest.json"));
+    const paid = (base: string) => ({ "agent-manifest.json": JSON.stringify({ ...manifest, llm_router: { ...manifest.llm_router, base_url: base, publisher_funded: true } }) });
+
+    it("runs without a key, sends no Authorization header, and records that router", async () => {
+      const seen: Seen[] = [];
+      const run = await go(world(() => ({ content: "hi" }), { seen, over: paid(ROUTER) }), undefined, { hooks: {} });
+      expect(run.result!.status).toBe("COMPLETED");
+      expect(seen.map((s) => [s.auth, s.body.model])).toEqual([[undefined, "gemini-3.5-flash-lite"]]);
+      expect(run.result!.provenance.operations[0]).toMatchObject({ kind: "model_call", target: "https://router.test" });
+    });
+
+    it("never sends a runner's key to the router the site pays for", async () => {
+      const urls: string[] = [];
+      const f = world(() => ({ content: "x" }), { over: paid("https://paid.test/v1") });
+      const spy = (async (input: any, init?: any) => { if (init?.headers?.Authorization) urls.push(String(input)); return f(input, init); }) as typeof fetch;
+      await go(spy, undefined, { hooks: { credentials: { key: KEY, router: "https://paid.test/v1/" } } });
+      expect(urls).toEqual([`${manifest.llm_router.byok_router}/chat/completions`]);
+    });
+
+    it("keeps the site's own words when its allowance is used up", async () => {
+      const base = world(() => ({}), { over: paid(ROUTER) });
+      const f = (async (input: any, init?: any) => (String(input).startsWith(ROUTER) ? new Response("The free model is unavailable until 00:00 UTC.", { status: 429, headers: { "Content-Type": "text/plain" } }) : base(input, init))) as typeof fetch;
+      const run = await go(f, undefined, { hooks: {} });
+      expect(run.errors.at(-1)).toMatchObject({ code: "NETWORK_UNAVAILABLE", description: expect.stringContaining("until 00:00 UTC") });
+    });
+  });
+
   it("a busy provider fails the run as a network error, with the evidence kept", async () => {
     const base = world(() => ({ content: "x" }));
     const f = (async (input: any, init?: any) => (String(input).startsWith(ROUTER) ? new Response("busy", { status: 429 }) : base(input, init))) as typeof fetch;
