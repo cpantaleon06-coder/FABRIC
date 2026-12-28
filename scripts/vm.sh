@@ -29,6 +29,25 @@ machine() { # name site-folder host-port open-as
     node /srv/serve_site.mjs /srv/site --host 0.0.0.0 --port 8080 --open-as "$4" --log "/logs/$1.jsonl" >/dev/null
 }
 
+# Wait until the kernel has given the machines' network interfaces their IPv6 link-local
+# addresses, which it does a second or so after they start. Chrome takes every address
+# change as a network change and aborts the requests in flight (net::ERR_NETWORK_CHANGED),
+# so a page loaded in that window can lose its runtime modules.
+settle() {
+  command -v ip >/dev/null || { echo "vm.sh: no ip command, so the network is not awaited" >&2; return 0; }
+  local bridge="br-$(docker network inspect -f '{{.Id}}' "$NET" | cut -c1-12)" dev ready
+  for _ in $(seq 100); do
+    ready=1
+    for dev in "$bridge" $(ip -o link show master "$bridge" | awk -F': ' '{print $2}' | cut -d@ -f1); do
+      [ "$(cat "/proc/sys/net/ipv6/conf/$dev/disable_ipv6" 2>/dev/null || echo 1)" = 1 ] && continue
+      ip -6 -o addr show dev "$dev" scope link | grep -v tentative | grep -q fe80 || ready=0
+    done
+    [ "$ready" = 1 ] && return 0
+    sleep 0.1
+  done
+  echo "vm.sh: the machines' network did not settle in 10 s" >&2
+}
+
 case "${1:-}" in
   up)
     "$0" down
@@ -40,6 +59,7 @@ case "${1:-}" in
     for port in 4173 4174; do
       for _ in $(seq 50); do curl -fs -o /dev/null "http://127.0.0.1:$port/agent-manifest.json" && break; sleep 0.1; done
     done
+    settle
     docker ps --filter "network=$NET" --format '{{.Names}}  {{.Status}}  {{.Ports}}'
     ;;
   down)
