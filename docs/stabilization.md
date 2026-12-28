@@ -1,7 +1,8 @@
 # Stabilization report
 
 Phase: feature freeze and engineering stabilization (2026-12-27). No features, subsystems or
-dependencies were added. Base: commit `4bc9f8d`. Changes in this phase are uncommitted.
+dependencies were added. Base: commit `4bc9f8d`. This is a record of that
+phase; `docs/architecture.md` describes the current state.
 
 ## 1. Engineering audit
 

@@ -199,7 +199,7 @@ bench           experiments and benchmarks on real models (Node, same runtime an
 e2e             browser checks with Playwright
 scripts         checker runner, static server, simulated machines (Docker), runtime copy and check, judge check
 vendor          the official browser runtime, the one tracked copy (agentic-web, unchanged)
-docs            architecture.md, deployment.md, exec.md, capsules.md, discovery.md
+docs            architecture.md, deployment.md, exec.md, capsules.md, discovery.md, stabilization.md (audit record)
 ```
 
 ## Packages
