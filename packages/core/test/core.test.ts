@@ -7,6 +7,7 @@ import {
   compareRuns,
   examDigest,
   regrade,
+  runExamOnEngine,
   sealCapsule,
   validateCapsule,
   verifyCapsule,
@@ -116,5 +117,18 @@ describe("agentFingerprint", () => {
   });
   it("canonical JSON sorts nested keys", () => {
     expect(canonicalJson({ b: 1, a: { d: 2, c: [3, { f: 4, e: 5 }] } })).toBe('{"a":{"c":[3,{"e":5,"f":4}],"d":2},"b":1}');
+  });
+});
+
+describe("exam runs", () => {
+  const engine = (result: unknown) => ({ trace: { events: [] }, loadTop: async () => {}, runTurn: async () => result });
+  it("call a turn that returns no text no answer, not a wrong one", async () => {
+    for (const result of [undefined, {}, { text: null }]) {
+      const r = await runExamOnEngine(engine(result), exam);
+      expect([r.answer, r.verdict, r.reason]).toEqual([null, "CANNOT CHECK", "no answer: the runtime returned no text"]);
+    }
+  });
+  it("still grade an empty answer, which the model did give", async () => {
+    expect((await runExamOnEngine(engine({ text: "" }), exam)).verdict).toBe("FAIL");
   });
 });

@@ -2,7 +2,7 @@
 import { EXAMS } from "@fabric/core";
 import { describe, expect, it } from "vitest";
 import { canonicalJson, sha256 } from "@fabric/core";
-import { browserRuntime, examValidator, executionCondition, generateSigningKey, referentialIntegrity, RuntimeRegistry, runLifecycle, signReceipt, verifyReceipt, verifyResult, type Oracle, type RuntimeAdapter } from "../src/index.ts";
+import { browserRuntime, examValidator, operationsFrom, executionCondition, generateSigningKey, referentialIntegrity, RuntimeRegistry, runLifecycle, signReceipt, verifyReceipt, verifyResult, type Oracle, type RuntimeAdapter } from "../src/index.ts";
 import { SITE, siteFetch } from "./helpers.ts";
 
 // A test runtime: it runs nothing, it replays a scripted outcome through the adapter contract.
@@ -29,6 +29,22 @@ const go = (adapter: RuntimeAdapter, extra: any = {}) => {
 };
 
 describe("lifecycle", () => {
+  it("names a partner call by the inspected URL, though the runtime's trace gives only a host", () => {
+    const ends = [{ phase: "end", kind: "remote_call", peerOrigin: "partner.example.com", network: "belts", status: "ok" }];
+    expect(operationsFrom(ends, null, ["https://other.example/x", "https://partner.example.com/belts"])[0].target).toBe("https://partner.example.com/belts");
+    expect(operationsFrom(ends, null, [])[0].target).toBe("partner.example.com/belts"); // no inspected URL: kept as the trace says
+  });
+
+  it("keeps the result and the receipt when a source the runtime names is not a URL", async () => {
+    const base = scripted(good);
+    const odd: RuntimeAdapter = { ...base, async execute(p, input, hooks) {
+      const raw = await base.execute(p, input, hooks);
+      return { ...raw, operations: [...raw.operations, { id: "op-2", kind: "remote_agent", target: "partner.example.com/belts", outcome: "confirmed" }] };
+    } };
+    const run = await go(odd);
+    expect(run.receipt).not.toBeNull();
+    expect(run.result!.sources).toContainEqual({ uri: "partner.example.com/belts", origin: "unknown", declared_by: "runtime" });
+  });
   it("runs every stage under one execution id and verifies the receipt", async () => {
     const run = await go(scripted(good));
     expect(run.compatibility!.outcome).toBe("COMPATIBLE_WITH_RESTRICTIONS");

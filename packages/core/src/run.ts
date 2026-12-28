@@ -41,7 +41,8 @@ export async function runExamOnEngine(
     await engine.loadTop();
     register?.(engine);
     const result = await engine.runTurn(exam.prompt);
-    answer = String(result?.text ?? "");
+    // No text is no answer (CANNOT CHECK); an empty "" would grade FAIL as if the model got it wrong.
+    answer = result?.text == null ? null : String(result.text);
   } catch (err: any) {
     error = scrub(String(err?.message ?? err), secrets);
   }
@@ -50,7 +51,7 @@ export async function runExamOnEngine(
   const usages = calls.map((e: any) => e.usage).filter(Boolean);
   // Tokens are known only when every call reported them.
   const sum = (k: string) => (usages.length === calls.length && calls.length ? usages.reduce((n: number, u: any) => n + (u[k] ?? 0), 0) : null);
-  const grade = answer == null ? { verdict: "CANNOT CHECK" as Verdict, reason: "no answer: " + error } : exam.grade(answer);
+  const grade = answer == null ? { verdict: "CANNOT CHECK" as Verdict, reason: "no answer: " + (error ?? "the runtime returned no text") } : exam.grade(answer);
   return {
     exam: exam.id,
     started_at: startedAt.toISOString(),

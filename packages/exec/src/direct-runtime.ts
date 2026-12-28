@@ -149,7 +149,8 @@ export function directRuntime(o: { origin: string; fetch?: typeof fetch; modelFe
         for (let step = 0; step < steps; step++) {
           const reply = await callModel(modelOf(spec), messages, tools);
           const calls = reply.tool_calls ?? [];
-          if (!calls.length) return String(reply.content ?? "");
+          // A reply with neither text nor tool calls is no answer, not an empty one.
+          if (!calls.length) { if (reply.content == null) throw new Error(`${name} got a model reply with no answer`); return String(reply.content); }
           messages.push({ role: "assistant", content: reply.content ?? null, tool_calls: calls });
           for (const c of calls) {
             const tool = String(c.function?.name ?? "");

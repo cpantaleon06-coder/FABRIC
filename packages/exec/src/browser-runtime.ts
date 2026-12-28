@@ -110,7 +110,8 @@ export function browserRuntime(o: { version: string; origin: string; createEngin
         to = "FAILED";
         errors.push(fabricError("ARTIFACT_CHANGED", `changed during the run: ${after.changes.join(", ")}, so the answer may come from other code than was inspected`, { origin: info.id, execution_id: id }));
       }
-      const operations = operationsFrom(engine.trace?.events ?? [], inspection.provider_origin);
+      const remotes = inspection.networks.find((n) => n.name === env.network.name)?.dependencies.remote ?? [];
+      const operations = operationsFrom(engine.trace?.events ?? [], inspection.provider_origin, remotes);
       to = await closeTurn({ log, source: info.id, id, operations, errors, output, status: to });
       status.set(id, to);
       return { status: to, output, errors, operations, model: engine.modelOverride || null };
@@ -124,14 +125,18 @@ export function browserRuntime(o: { version: string; origin: string; createEngin
   };
 }
 
-// The runtime's own trace, as Fabric operations.
-export function operationsFrom(events: any[], provider: string | null) {
+// The runtime's own trace, as Fabric operations. remotes: the partner URLs the inspected network
+// names; the trace gives a partner only as a host with no scheme, so its URL is taken from there.
+export function operationsFrom(events: any[], provider: string | null, remotes: string[] = []) {
+  const parsed = remotes.flatMap((r) => { try { return [new URL(r)]; } catch { return []; } });
+  const partner = (host: string, network: string) =>
+    (parsed.find((u) => u.host === host && u.pathname.replace(/^\//, "") === network) ?? parsed.find((u) => u.host === host))?.href ?? `${host}/${network}`;
   const ends = events.filter((e) => e.phase === "end");
   return ends.flatMap((e, i) => {
     const outcome = e.status === "error" ? "failed" : "confirmed";
     if (e.kind === "model_call") return [{ id: `op-${i}`, kind: "model_call", target: provider ?? "model provider", effect: "read", outcome }];
     if (e.kind === "tool" && e.toolKind === "website") return [{ id: `op-${i}`, kind: "site_action", target: `site-action:${String(e.tool).replace(/^website_/, "")}`, effect: "read", outcome }];
-    if (e.kind === "remote_call") return [{ id: `op-${i}`, kind: "remote_agent", target: `${e.peerOrigin}/${e.network}`, effect: "write", outcome }];
+    if (e.kind === "remote_call") return [{ id: `op-${i}`, kind: "remote_agent", target: partner(String(e.peerOrigin), String(e.network)), effect: "write", outcome }];
     return [];
   });
 }

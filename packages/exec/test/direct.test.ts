@@ -28,6 +28,13 @@ const go = (f: typeof fetch, exam = EXAMS.find((e) => e.id === "E2-lookup")!, ex
 };
 
 describe("fabric-direct", () => {
+  it("calls a model reply with neither text nor tool calls no answer, never a wrong one", async () => {
+    const run = await go(world(() => ({ content: null })));
+    expect(run.result!.status).toBe("FAILED");
+    expect(run.result!.payload).toBeNull();
+    expect(run.errors.at(-1)!.description).toMatch(/no answer/);
+    expect(run.verification!.validations.find((v) => v.validator_id.startsWith("fabric.exam."))!.result).toBe("CANNOT CHECK");
+  });
   it("refuses the network that calls a partner, and accepts the one that does not", async () => {
     const f = world(() => ({ content: "unused" }));
     const partner = await go(f, undefined, { network: "fabric_bench" });

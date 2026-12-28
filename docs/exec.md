@@ -24,8 +24,10 @@ hash-chained event log, and a failure at any step still produces a result and a 
    `http.origin` for partners and `mcp.tool` for MCP servers.
 4. `evaluateCompatibility()` compares those requirements with a runtime's offers. The
    outcome is `COMPATIBLE`, `COMPATIBLE_WITH_RESTRICTIONS`, `INCOMPATIBLE` or `UNKNOWN`,
-   with what is missing, restricted or unknown, and the security implications.
-   `compatibilityReport()` writes it as text.
+   with what is missing, restricted or unknown, and the security implications. An offer
+   limited to `allowed_peers` is checked against the site's origin and its `allowed_peers`:
+   a partner outside them makes the network `INCOMPATIBLE`, and without the peers the
+   outcome is `UNKNOWN`. `compatibilityReport()` writes it as text.
 5. `createEnvelope()` builds the execution envelope: ids, pinned version and hashes,
    runtime, capabilities, schemas, constraints, timeout, limits, policies, origin and
    expiry. `validateEnvelope()` refuses any field that could hold a key, password, token,

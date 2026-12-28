@@ -41,7 +41,9 @@ export function validateCheckpoint(c: any): { ok: boolean; errors: string[] } {
   for (const k of ["execution_id", "stage", "status", "runtime", "created_at"]) if (c?.[k] == null) errors.push(`missing ${k}`);
   if (c?.status && !STATUSES.includes(c.status)) errors.push(`unknown status ${c.status}`);
   if (!Array.isArray(c?.completed) || !Array.isArray(c?.pending)) errors.push("completed and pending must be lists");
-  const keys = [...(c?.completed ?? []), ...(c?.pending ?? [])].map((o: Operation) => o.idempotency_key);
+  const ops: unknown[] = [...(Array.isArray(c?.completed) ? c.completed : []), ...(Array.isArray(c?.pending) ? c.pending : [])];
+  if (ops.some((o) => !o || typeof o !== "object")) errors.push("every operation must be an object");
+  const keys = ops.filter((o): o is Operation => !!o && typeof o === "object").map((o) => o.idempotency_key);
   if (new Set(keys).size !== keys.length) errors.push("an idempotency key appears twice");
   if (JSON.stringify(c ?? {}).match(/"(messages|history|reasoning)"/)) errors.push("a checkpoint must not hold conversation or reasoning");
   return { ok: errors.length === 0, errors };

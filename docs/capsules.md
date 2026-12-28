@@ -58,6 +58,9 @@ from the file. Exit codes: 0 PASS, 1 FAIL, 3 CANNOT CHECK or a changed capsule.
 
 The bench (`pnpm bench`) writes one exam capsule per run to
 `bench/results/<time>/capsules/`. Import them in the site under "Check a capsule".
+Importing a capsule that is already in the browser keeps your run and repair of it, and a
+changed copy never replaces an intact capsule with the same digest. Running a capsule again
+replaces your earlier run and drops the repair of that run.
 
 ## Credit and repair
 
@@ -99,7 +102,9 @@ pnpm capsule passport --site apps/web/public --url http://127.0.0.1:4173/ bench/
 ## Child teams
 
 `combineTeams(a, b, lead)` puts a new lead over two teams' front agents. Agents both teams
-define must be identical, or the merge is refused. The child network records its parents'
+define must be identical, or the merge is refused. Network settings that apply to every agent
+(`llm_config`, `max_steps`) must also match; link tables (`links`, `link_labels`) are merged, so
+each team keeps its partners. The child network records its parents'
 digests (`fabric_parents`), so a child capsule's `network_digest` seals its family tree.
 A child is accepted only if it passes every exam (`childGate`): an exam passes with at least one
 PASS and no FAIL. With no answer to grade, the gate is CANNOT CHECK, not a failure. `pnpm team --model

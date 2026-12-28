@@ -2,7 +2,7 @@ import { agentsOf, compareRuns, regrade, verifyCapsule, type Capsule, type Grade
 import { useEffect, useRef, useState } from "react";
 import { Ledger } from "./Ledger.tsx";
 import { CannotRerun, rerunOnMyModel } from "./rerun.ts";
-import { deleteEntry, listEntries, putEntry, type Entry } from "./store.ts";
+import { deleteEntry, getEntry, listEntries, putEntry, type Entry } from "./store.ts";
 
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
 const short = (digest: string) => digest.replace("sha256:", "").slice(0, 12);
@@ -74,7 +74,9 @@ function CapsuleCard({ entry, engine, agents, onChange }: { entry: Entry; engine
     setRunning(true);
     setProblem(null);
     try {
-      await putEntry({ ...entry, mine: await rerunOnMyModel(capsule, engine) });
+      // A new run replaces the old one, so a repair of the old run no longer belongs to this card.
+      const { repaired: _old, ...rest } = entry;
+      await putEntry({ ...rest, mine: await rerunOnMyModel(capsule, engine) });
       onChange();
     } catch (err) {
       setProblem(err instanceof CannotRerun ? err.message : `the run failed: ${(err as Error).message}`);
@@ -164,8 +166,13 @@ export function CapsulePanel({ engine }: { engine: any }) {
       try { data = JSON.parse(await file.text()); } catch { notes.push(`${file.name}: not JSON.`); continue; }
       const v = await verifyCapsule(data);
       if (!v.ok) { notes.push(`${file.name}: not a valid capsule (${v.errors.slice(0, 3).join("; ")}).`); continue; }
-      await putEntry({ digest: v.capsule.digest, capsule: v.capsule, intact: v.intact, regraded: await regrade(v.capsule), imported_at: new Date().toISOString() });
-      notes.push(`${file.name}: imported${v.intact ? "" : ", but it changed after it was written"}.`);
+      // The same capsule again keeps the visitor's run and repair of it. A changed copy that names an
+      // intact capsule's digest never replaces it.
+      const known = await getEntry(v.capsule.digest);
+      if (known?.intact && !v.intact) { notes.push(`${file.name}: a changed copy of a capsule already here; the intact one is kept.`); continue; }
+      const same = known?.intact && v.intact;
+      await putEntry({ ...(same ? known : {}), digest: v.capsule.digest, capsule: v.capsule, intact: v.intact, regraded: await regrade(v.capsule), imported_at: same ? known!.imported_at : new Date().toISOString() });
+      notes.push(`${file.name}: ${same ? "already here; your runs of it are kept" : "imported"}${v.intact ? "" : ", but it changed after it was written"}.`);
     }
     setMessages(notes);
     refresh();

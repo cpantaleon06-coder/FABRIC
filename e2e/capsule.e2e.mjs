@@ -114,6 +114,18 @@ try {
   check("the ledger says what changed at each step", (await grandchild.locator(".note").innerText()).includes("network changed"), await grandchild.locator(".note").innerText());
   const summary = await page.locator("#ledger-summary").innerText();
   check("the ledger does not invent a cost it does not have", /without a recorded cost, so the total is not known/.test(summary) && !/Recorded cost/.test(summary), summary);
+
+  // Importing the same capsule again keeps your run and repair; a changed copy never replaces an intact capsule.
+  await page.locator("#capsule-files").setInputFiles([file("again.json", unsupported), file("forged.json", { ...honest, claim: "Edited after sealing." })]);
+  await page.locator(".messages", { hasText: "forged.json" }).waitFor();
+  const again = await page.locator(".messages").innerText();
+  check("re-importing a capsule keeps your run and its repair", /again\.json: already here; your runs of it are kept/.test(again) && (await cell(u, "Your run").innerText()) === "FAIL" && (await cell(u, "Repaired run").innerText()) === "PASS", again.replace(/\n/g, " | "));
+  check("a changed copy with an intact capsule's digest does not replace it", /forged\.json: a changed copy/.test(again) && (await h.locator(".seal").innerText()) === "Seal intact" && !(await h.locator("h3").innerText()).includes("Edited"));
+  // A new run replaces the old one, so the repair of the old run goes with it.
+  failMode = false;
+  await u.locator("button:enabled", { hasText: "Run again on my model" }).click();
+  await cell(u, "Your run").filter({ hasText: "PASS" }).waitFor({ timeout: 60000 });
+  check("running again drops the repair of the replaced run, and leaves no orphan in the ledger", (await u.locator(".cell", { hasText: "Repaired run" }).count()) === 0 && (await page.locator("#ledger", { hasText: "is not in this browser" }).count()) === 0);
 } catch (error) {
   console.log("ERROR", error.message.split("\n")[0]);
   console.log((await context.pages()[0]?.locator("article.capsule").allInnerTexts().catch(() => [])).join("\n---\n").replace(/\n+/g, " | ").slice(0, 2500));

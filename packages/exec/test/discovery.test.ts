@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { browserRuntime, DeclinedError, inspectArtifact, OriginGate, parseSiteList, probeSite, probeSites, siteBase } from "../src/index.ts";
+import { browserRuntime, DeclinedError, hostOrRaw, inspectArtifact, OriginGate, parseSiteList, probeSite, probeSites, siteBase } from "../src/index.ts";
 import { SITE, siteFetch } from "./helpers.ts";
 
 const LIST = `# Agentic Websites
@@ -98,5 +98,13 @@ describe("discovery", () => {
     const p = await probeSite(SITE, siteFetch(files));
     expect(p.networks.map((n) => [n.name, n.valid])).toEqual([["broken", false], ["nulls", false], ["ok", true]]);
     expect(p.networks[0].problems.join()).toMatch(/cannot read this network|front agent/);
+  });
+
+  it("skips passport entries that are not objects, and shows a reference that is not a URL as written", async () => {
+    const files = { "agent-facts.json": JSON.stringify({ fabric: { scores: [null, 3, { model: "m", task: "E1-math", passed: 1 }], exams: [null, "x"] } }) };
+    const p = await probeSite(SITE, siteFetch(files));
+    expect(p.passport.scores).toEqual([{ model: "m", task: "E1-math", passed: 1, failed: 0, cannot_check: 0 }]);
+    expect(p.passport.exams).toEqual([]);
+    expect([hostOrRaw("http://localhost:4174/ostrava_belts"), hostOrRaw("https://"), hostOrRaw(undefined)]).toEqual(["localhost:4174", "https://", "undefined"]);
   });
 });

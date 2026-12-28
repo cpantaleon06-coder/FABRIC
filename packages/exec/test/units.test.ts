@@ -7,7 +7,7 @@ const rt = browserRuntime({ version: "test", origin: SITE, createEngine: async (
 describe("compatibility", () => {
   it("names each outcome and what is missing or restricted", () => {
     expect(evaluateCompatibility([{ capability: "browser.execute", required: true, reason: "" }], rt).outcome).toBe("COMPATIBLE");
-    const partner = evaluateCompatibility([{ capability: "browser.execute", required: true, reason: "" }, { capability: "http.origin", required: true, origins: ["http://localhost:4174"], reason: "partner" }], rt);
+    const partner = evaluateCompatibility([{ capability: "browser.execute", required: true, reason: "" }, { capability: "http.origin", required: true, origins: ["http://localhost:4174"], reason: "partner" }], rt, null, [SITE.replace(/\/$/, ""), "http://localhost:4174"]);
     expect(partner.outcome).toBe("COMPATIBLE_WITH_RESTRICTIONS");
     expect(partner.restricted[0].capability).toBe("http.origin");
     expect(partner.security.length).toBe(1);
@@ -16,6 +16,12 @@ describe("compatibility", () => {
     expect(evaluateCompatibility(null, rt).outcome).toBe("UNKNOWN");
     expect(evaluateCompatibility([{ capability: "teleport", required: true, reason: "" }], rt).unknown[0].capability).toBe("teleport");
     expect(compatibilityReport(files)).toContain("Missing: fs.local: reads files");
+  });
+  it("never calls a network feasible when it calls an origin the runtime will refuse", () => {
+    const reqs = [{ capability: "http.origin", required: true, origins: ["https://stranger.test"], reason: "partner" }];
+    const outside = evaluateCompatibility(reqs, rt, null, ["https://fabric.test", "http://localhost:4174"]);
+    expect([outside.outcome, outside.feasible, outside.missing[0].reason]).toEqual(["INCOMPATIBLE", false, expect.stringContaining("not in the site's allowed_peers")]);
+    expect(evaluateCompatibility(reqs, rt).outcome).toBe("UNKNOWN"); // peers not given: not checked, never assumed
   });
 });
 
@@ -74,6 +80,8 @@ describe("execution state", () => {
     expect(validateCheckpoint({ ...cp, schema_version: 2 }).ok).toBe(false);
     expect(validateCheckpoint({ ...cp, messages: [] }).ok).toBe(false);
     expect(canResume({ schema_version: 1 } as any, rt)).toMatchObject({ ok: false, reasons: expect.arrayContaining(["missing runtime"]) }); // reasons, not a crash
+    expect(canResume({ ...cp, pending: [null] } as any, rt)).toMatchObject({ ok: false, reasons: expect.arrayContaining(["every operation must be an object"]) });
+    expect(validateCheckpoint({ ...cp, completed: { a: 1 } }).errors).toContain("completed and pending must be lists");
     const r = canResume({ ...cp, runtime: { id: "other", version: "1" }, pending: [{ id: "book", idempotency_key: "k", kind: "remote_agent", effect: "write", outcome: "unknown" }] }, rt);
     expect(r.ok).toBe(false);
     expect(r.reasons.join("|")).toMatch(/cannot resume.*migration from other.*reconcile first: book/);

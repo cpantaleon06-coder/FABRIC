@@ -3,7 +3,7 @@
 import { EXAMS } from "@fabric/core";
 import {
   browserRuntime, buildReceipt, directRuntime, keyIdOf, publicKeyOf, signReceipt, compatibilityReport, evaluateCompatibility, examValidator, inspectArtifact, referentialIntegrity, requirementsOf, RuntimeRegistry,
-  lastStatus, runLifecycle, verifyReceipt, verifyResult, type CompatibilityResult, type HumanReview, type Receipt, type Inspection, type LifecycleRun,
+  lastStatus, peersOf, runLifecycle, verifyReceipt, verifyResult, type CompatibilityResult, type HumanReview, type Receipt, type Inspection, type LifecycleRun,
 } from "@fabric/exec";
 import { useEffect, useMemo, useState } from "react";
 import { gate } from "./gate.ts";
@@ -76,7 +76,7 @@ export function Workbench({ engine, target }: { engine: any; target?: { url: str
       setInspection(i);
       const name = i.networks.some((n) => n.name === networkName) ? networkName : i.networks[0]?.name ?? "";
       setNetworkName(name);
-      setCompat(evaluateCompatibility(requirementsOf(i, name), runtimes.find((r) => r.id === runtimeId)!, i.artifact_hash));
+      setCompat(evaluateCompatibility(requirementsOf(i, name), runtimes.find((r) => r.id === runtimeId)!, i.artifact_hash, peersOf(i)));
     } catch (err) {
       setInspection(null);
       setCompat(null);
@@ -131,7 +131,7 @@ export function Workbench({ engine, target }: { engine: any; target?: { url: str
   }
 
   const net = inspection?.networks.find((n) => n.name === networkName) ?? inspection?.networks[0];
-  const pick = (name: string, rid: string) => { setNetworkName(name); setRuntimeId(rid); if (inspection) setCompat(evaluateCompatibility(requirementsOf(inspection, name), runtimes.find((r) => r.id === rid)!, inspection.artifact_hash)); };
+  const pick = (name: string, rid: string) => { setNetworkName(name); setRuntimeId(rid); if (inspection) setCompat(evaluateCompatibility(requirementsOf(inspection, name), runtimes.find((r) => r.id === rid)!, inspection.artifact_hash, peersOf(inspection))); };
   const types = new Set<string>(run?.log.events.map((e) => e.type) ?? []);
   const state = run && lastStatus(run.log.events);
   const v = run?.verification;
@@ -190,7 +190,7 @@ export function Workbench({ engine, target }: { engine: any; target?: { url: str
             <caption>Which runtime can run each network, from the network's requirements and each runtime's declared capabilities.</caption>
             <thead><tr><th scope="col">Network</th>{runtimes.map((r) => <th scope="col" key={r.id}>{r.id}</th>)}</tr></thead>
             <tbody>{inspection.networks.map((n) => (
-              <tr key={n.name}><td>{n.name}</td>{runtimes.map((r) => { const c = evaluateCompatibility(requirementsOf(inspection, n.name), r, inspection.artifact_hash); return <td key={r.id}>{c.outcome}{c.missing.length ? `: needs ${c.missing.map((m) => m.capability).join(", ")}` : ""}</td>; })}</tr>
+              <tr key={n.name}><td>{n.name}</td>{runtimes.map((r) => { const c = evaluateCompatibility(requirementsOf(inspection, n.name), r, inspection.artifact_hash, peersOf(inspection)); return <td key={r.id}>{c.outcome}{c.missing.length ? `: needs ${c.missing.map((m) => m.capability).join(", ")}` : ""}</td>; })}</tr>
             ))}</tbody>
           </table>
         </>

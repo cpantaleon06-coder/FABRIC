@@ -162,6 +162,9 @@ export function requirementsOf(inspection: Inspection, network: string): Require
   return req;
 }
 
+// The origins a site lets its networks call: its own and its allowed_peers.
+export const peersOf = (i: Inspection) => [i.origin, ...i.allowed_peers];
+
 // Fetch the artifact again: a different artifact_hash means the earlier inspection, and any
 // compatibility result built on it, no longer holds.
 export async function recheckArtifact(previous: Inspection, f: typeof fetch = fetch): Promise<{ changed: boolean; changes: string[]; current: Inspection }> {

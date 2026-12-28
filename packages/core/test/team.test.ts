@@ -36,6 +36,22 @@ describe("network edits", () => {
     expect(got).toEqual({ hello: 1 });
     expect(globalThis.fetch).toBe(before); // restored after the run, checked without a network request
   });
+  it("restore the real fetch when overlapping runs end out of order, and never leave a stale document", async () => {
+    const url = "https://site.test/n.network.json";
+    const before = globalThis.fetch;
+    const read = async () => (await fetch(url)).json();
+    let endFirst!: () => void;
+    const first = withNetwork(url, { v: 1 }, () => new Promise<void>((ok) => (endFirst = ok))); // a turn that timed out, still running
+    let seenBySecond: unknown;
+    await withNetwork(url, { v: 2 }, async () => {
+      seenBySecond = await read();
+      endFirst();
+      await first; // the first run ends while the second is still running
+      expect(await read()).toEqual({ v: 2 }); // the second run still gets its own pinned document
+    });
+    expect(seenBySecond).toEqual({ v: 2 });
+    expect(globalThis.fetch).toBe(before);
+  });
 });
 
 import { childGate, combineTeams, renameAgent } from "../src/index.ts";
@@ -49,6 +65,14 @@ describe("child teams", () => {
     expect(child.tools.map((t: any) => t.name).sort()).toEqual(["a_lead", "b_lead", "lead", "math", "website_a"]);
     expect(child.fabric_parents).toHaveLength(2);
     expect(child.max_steps).toBe(6);
+  });
+  it("keep both parents' link tables, and refuse settings that would change the other team's agents", async () => {
+    const withLinks = (team: typeof a, labels: Record<string, string>) => ({ ...team, network: { ...team.network, link_labels: labels } });
+    const child = await combineTeams(withLinks(a, { "https://p.test/x": "P" }), withLinks(b, { "https://q.test/y": "Q" }), { name: "lead", instructions: "" });
+    expect(child.link_labels).toEqual({ "https://p.test/x": "P", "https://q.test/y": "Q" });
+    await expect(combineTeams(withLinks(a, { "https://p.test/x": "P" }), withLinks(b, { "https://p.test/x": "Other" }), { name: "lead", instructions: "" })).rejects.toThrow(/link_labels https:\/\/p.test\/x differently/);
+    const slow = { ...b, network: { ...b.network, max_steps: 2 } };
+    await expect(combineTeams(a, slow, { name: "lead", instructions: "" })).rejects.toThrow(/max_steps differently/);
   });
   it("refuse conflicting agents and clashing names", async () => {
     const odd = { network: { tools: [{ name: "math", instructions: "other" }, { name: "c", instructions: "x", tools: ["math"] }] }, front: "c" };

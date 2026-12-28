@@ -6,7 +6,7 @@ import { compatibilityReport, evaluateCompatibility, type CompatibilityResult, t
 import { createEnvelope, validateEnvelope, type Envelope } from "./envelope.ts";
 import { fabricError, type ErrorCode, type FabricError } from "./errors.ts";
 import { EventLog, lastStatus } from "./evidence.ts";
-import { inspectArtifact, requirementsOf, type Inspection } from "./inspect.ts";
+import { inspectArtifact, peersOf, requirementsOf, type Inspection } from "./inspect.ts";
 import { urlsIn } from "./provenance.ts";
 import { buildReceipt, type Receipt } from "./receipt.ts";
 import type { Claim, CompletionStatus, ResultContract } from "./result.ts";
@@ -16,6 +16,8 @@ import { verifyResult, type HumanReview, type VerificationReport } from "./verif
 
 export type LifecycleRun = { execution_id: string; inspection: Inspection | null; compatibility: CompatibilityResult | null; report_text: string; envelope: Envelope | null; log: EventLog; result: ResultContract | null; verification: VerificationReport | null; receipt: Receipt | null; errors: FabricError[] };
 
+// A source the runtime or the answer names may not parse as a URL; that must not lose the run.
+const originOf = (u: string) => { try { return new URL(u).origin; } catch { return null; } };
 const done = new Set<CompletionStatus>(["COMPLETED", "PARTIALLY_COMPLETED", "FAILED", "CANCELLED", "OUTCOME_UNKNOWN"]);
 
 export async function runLifecycle(o: {
@@ -44,7 +46,7 @@ export async function runLifecycle(o: {
     // 5: compatibility.
     const reqs = requirementsOf(run.inspection, network);
     const all = reqs ? [...reqs, ...(o.extraRequirements ?? [])] : null;
-    run.compatibility = evaluateCompatibility(all, rt, run.inspection.artifact_hash);
+    run.compatibility = evaluateCompatibility(all, rt, run.inspection.artifact_hash, peersOf(run.inspection));
     const n = run.inspection.networks.find((x) => x.name === network);
     run.report_text = compatibilityReport(run.compatibility, n && { name: n.name, version: n.version, hash: n.hash });
     await log.append("compatibility", "fabric", { outcome: run.compatibility.outcome, missing: run.compatibility.missing, restricted: run.compatibility.restricted });
@@ -90,8 +92,8 @@ export async function runLifecycle(o: {
       status: lastState, output_schema: env.output_schema, payload: text == null ? null : { text }, payload_hash: text == null ? null : await sha256(text),
       claims: text == null ? [] : o.claims ? o.claims(text) : [{ id: "answer", text }],
       sources: [
-        ...(text ? urlsIn(text).map((u) => ({ uri: u, origin: new URL(u).origin, declared_by: "agent" as const })) : []),
-        ...raw.operations.filter((x) => x.kind === "remote_agent").map((x) => ({ uri: x.target, origin: new URL(x.target).origin, declared_by: "runtime" as const })),
+        ...(text ? urlsIn(text).filter((u) => originOf(u)).map((u) => ({ uri: u, origin: originOf(u)!, declared_by: "agent" as const })) : []),
+        ...raw.operations.filter((x) => x.kind === "remote_agent").map((x) => ({ uri: x.target, origin: originOf(x.target) ?? "unknown", declared_by: "runtime" as const })),
       ],
       evidence: log.events.filter((e) => ["operation", "output", "state", "error"].includes(e.type)).map((e) => e.hash),
       errors: run.errors, provenance: { model: raw.model ?? o.hooks.credentials?.model ?? null, operations: raw.operations },

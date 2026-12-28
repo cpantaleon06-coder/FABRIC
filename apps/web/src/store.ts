@@ -35,6 +35,7 @@ async function tx<T>(mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBRe
 }
 
 export const listEntries = async () => (await tx<Entry[]>("readonly", (s) => s.getAll())).sort((a, b) => b.imported_at.localeCompare(a.imported_at));
+export const getEntry = (digest: string) => tx<Entry | undefined>("readonly", (s) => s.get(digest));
 export const putEntry = (e: Entry) => tx("readwrite", (s) => s.put(e));
 export const deleteEntry = (digest: string) => tx("readwrite", (s) => s.delete(digest));
 

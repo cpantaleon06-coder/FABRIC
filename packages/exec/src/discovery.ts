@@ -64,6 +64,9 @@ export type SiteProbe = {
 export const siteBase = (url: string) => { const u = new URL(url); return u.pathname.split("/").pop()!.includes(".") ? new URL("./", u.origin + u.pathname).href : u.origin + u.pathname.replace(/\/?$/, "/"); };
 
 const why = (err: unknown) => (err instanceof DeclinedError ? "declined" : "unreadable");
+const isObject = (x: unknown): x is Record<string, any> => !!x && typeof x === "object" && !Array.isArray(x);
+// A host to show for a partner or MCP reference another site published; one that is not a URL is shown as written.
+export const hostOrRaw = (ref: unknown) => { try { return new URL(String(ref)).host; } catch { return String(ref); } };
 
 export async function probeSite(siteUrl: string, f: typeof fetch): Promise<SiteProbe> {
   const base = siteBase(siteUrl);
@@ -88,8 +91,9 @@ export async function probeSite(siteUrl: string, f: typeof fetch): Promise<SiteP
     if (!v.ok) probe.passport.problems = v.errors.slice(0, 5);
     probe.passport.label = typeof passport.label === "string" ? passport.label : null;
     const fab = passport.fabric ?? {};
-    probe.passport.scores = (Array.isArray(fab.scores) ? fab.scores : []).map((s: any) => ({ model: String(s.model), task: String(s.task), passed: Number(s.passed) || 0, failed: Number(s.failed) || 0, cannot_check: Number(s.cannot_check) || 0 }));
-    probe.passport.exams = await Promise.all((Array.isArray(fab.exams) ? fab.exams : []).map(async (e: any): Promise<ExamMatch> => {
+    // A passport is another site's file: entries that are not objects are skipped, never read.
+    probe.passport.scores = (Array.isArray(fab.scores) ? fab.scores : []).filter(isObject).map((s: any) => ({ model: String(s.model), task: String(s.task), passed: Number(s.passed) || 0, failed: Number(s.failed) || 0, cannot_check: Number(s.cannot_check) || 0 }));
+    probe.passport.exams = await Promise.all((Array.isArray(fab.exams) ? fab.exams : []).filter(isObject).map(async (e: any): Promise<ExamMatch> => {
       const mine = EXAMS.find((x) => x.id === e.id);
       // The digest covers id, version and prompt; the grade is Fabric's code at that version.
       const grading = !mine ? "unknown to Fabric" : (await examDigest(mine)) === e.digest ? "same as Fabric" : "another version";

@@ -31,13 +31,21 @@ const SECURITY: Partial<Record<CapabilityId, string>> = {
   "state.persistent": "Saved state can outlive the visit and must hold no secrets.",
 };
 
-export function evaluateCompatibility(requirements: Requirement[] | null, runtime: { id: string; version: string; capabilities: Offer[] }, artifactHash: string | null = null): CompatibilityResult {
+// peers: the origins the artifact's own site allows (its origin and its allowed_peers), for an offer
+// limited to "allowed_peers". Without them such an offer cannot be checked, so the outcome is UNKNOWN.
+export function evaluateCompatibility(requirements: Requirement[] | null, runtime: { id: string; version: string; capabilities: Offer[] }, artifactHash: string | null = null, peers: string[] | null = null): CompatibilityResult {
   const r: CompatibilityResult = { outcome: "UNKNOWN", runtime: { id: runtime.id, version: runtime.version }, required: requirements ?? [], available: runtime.capabilities, missing: [], restricted: [], unknown: [], security: [], feasible: false, artifact_hash: artifactHash };
   if (!requirements) { r.unknown.push({ capability: "*", reason: "the artifact was not inspected, so its requirements are unknown" }); return r; }
   for (const req of requirements) {
     if (!KNOWN_CAPABILITIES.includes(req.capability as CapabilityId)) { r.unknown.push({ capability: req.capability, reason: "Fabric does not know this capability" }); continue; }
     const offer = runtime.capabilities.find((o) => o.capability === req.capability);
     if (!offer) { if (req.required) r.missing.push({ capability: req.capability, reason: req.reason }); continue; }
+    if (offer.origins && req.origins?.length) {
+      const allowed = offer.origins === "allowed_peers" ? peers : offer.origins;
+      if (!allowed) { r.unknown.push({ capability: req.capability, reason: "the runtime allows only the site's peers, and they were not given" }); continue; }
+      const outside = req.origins.filter((x) => !allowed.includes(x));
+      if (outside.length) { if (req.required) r.missing.push({ capability: req.capability, reason: `${outside.join(", ")} not allowed by the runtime (${offer.origins === "allowed_peers" ? "not in the site's allowed_peers" : "not in its origins"})` }); continue; }
+    }
     const sec = SECURITY[req.capability as CapabilityId];
     if (sec && !r.security.includes(sec)) r.security.push(sec);
     if (offer.restriction) r.restricted.push({ capability: req.capability, restriction: offer.restriction });

@@ -48,19 +48,27 @@ export function withAgentModel(network: any, agent: string, model: string): any 
 // The agents that have instructions, which a repair can substitute.
 export const agentsOf = (network: any): string[] => (network?.tools ?? []).filter((t: any) => t.instructions).map((t: any) => t.name);
 
-// shortcut: patches globalThis.fetch, so runs must not overlap; fine for one run at a time.
+// One patch of globalThis.fetch serves every active override, and the real fetch comes back when the
+// last one ends, in whatever order runs end: a turn that timed out may still be running when the next
+// one starts. While two runs serve the same URL, the later one's document wins.
+const overrides: { target: string; network: unknown }[] = [];
+let realFetch: typeof fetch | null = null;
+const served = (async (input: any, init?: any) => {
+  const u = typeof input === "string" || input instanceof URL ? String(input) : input.url;
+  const hit = [...overrides].reverse().find((o) => new URL(u, o.target).href === o.target);
+  if (hit) return new Response(JSON.stringify(hit.network), { status: 200, headers: { "Content-Type": "application/json" } });
+  return realFetch!(input, init);
+}) as typeof fetch;
+
 export async function withNetwork<T>(url: string, network: unknown, fn: () => Promise<T>): Promise<T> {
-  const real = globalThis.fetch;
-  const target = new URL(url).href;
-  globalThis.fetch = (async (input: any, init?: any) => {
-    const u = typeof input === "string" || input instanceof URL ? String(input) : input.url;
-    if (new URL(u, target).href === target) return new Response(JSON.stringify(network), { status: 200, headers: { "Content-Type": "application/json" } });
-    return real(input, init);
-  }) as typeof fetch;
+  const entry = { target: new URL(url).href, network };
+  if (!overrides.length) { realFetch = globalThis.fetch; globalThis.fetch = served; }
+  overrides.push(entry);
   try {
     return await fn();
   } finally {
-    globalThis.fetch = real;
+    overrides.splice(overrides.indexOf(entry), 1);
+    if (!overrides.length) { globalThis.fetch = realFetch!; realFetch = null; }
   }
 }
 
@@ -88,9 +96,25 @@ export async function combineTeams(a: Team, b: Team, lead: { name: string; instr
     else if (JSON.stringify(same) !== JSON.stringify(t)) throw new Error(`both teams define ${t.name} differently`);
   }
   if (tools.some((t: any) => t.name === lead.name)) throw new Error(`a team already has an agent named ${lead.name}`);
+  // Network settings (llm_config, max_steps...) apply to every agent, so both parents must agree on them.
+  // Link tables are merged, so each parent keeps its own partners.
+  const MAPS = ["links", "link_labels"];
+  const merged: Record<string, any> = {};
+  for (const k of new Set([...Object.keys(a.network), ...Object.keys(b.network)])) {
+    if (["tools", "metadata", "fabric_parents"].includes(k)) continue;
+    const [x, y] = [a.network[k], b.network[k]];
+    if (MAPS.includes(k)) {
+      merged[k] = clone({ ...(x ?? {}) });
+      for (const [slot, v] of Object.entries(y ?? {})) {
+        if (slot in merged[k] && JSON.stringify(merged[k][slot]) !== JSON.stringify(v)) throw new Error(`both teams define ${k} ${slot} differently`);
+        merged[k][slot] = clone(v);
+      }
+    } else if (JSON.stringify(x) !== JSON.stringify(y)) throw new Error(`the teams set ${k} differently, and it applies to every agent`);
+  }
   const front = tools.find((t: any) => t.name === a.front);
   return {
     ...clone(a.network),
+    ...merged,
     tools: [{ name: lead.name, function: clone(front?.function ?? { description: "Answers the visitor's request." }), instructions: lead.instructions, tools: [a.front, b.front] }, ...tools],
     fabric_parents: [await networkDigest(a.network), await networkDigest(b.network)],
   };

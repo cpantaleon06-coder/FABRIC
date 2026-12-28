@@ -1,6 +1,6 @@
 // Discovery: find agent sites and what Fabric can check on them. All logic lives in @fabric/exec;
 // this file renders it. Other origins are read only through the page's consent gate.
-import { parseSiteList, probeSite, probeSites, SITE_LIST_URL, siteBase, type ListedSite, type SiteProbe } from "@fabric/exec";
+import { hostOrRaw, parseSiteList, probeSite, probeSites, SITE_LIST_URL, siteBase, type ListedSite, type SiteProbe } from "@fabric/exec";
 import { useEffect, useState } from "react";
 import { gate } from "./gate.ts";
 
@@ -24,8 +24,8 @@ function ProbeRow({ name, url, probe, onCheck, onInspect }: { name: string; url:
       <td>{MANIFEST[probe.manifest.status]}{probe.manifest.reason && <div className="note">{probe.manifest.reason.slice(0, 120)}</div>}</td>
       <td>{probe.networks.map((n) => (
         <div key={n.name}><code>{n.name}</code> {n.valid ? "" : <span className="warn">(problems: {n.problems.slice(0, 2).join("; ")})</span>}
-          {n.partners.length > 0 && <div className="note">calls {n.partners.map((p) => new URL(p).host).join(", ")}</div>}
-          {n.mcp.length > 0 && <div className="note">MCP {n.mcp.map((p) => new URL(p).host).join(", ")}</div>}
+          {n.partners.length > 0 && <div className="note">calls {n.partners.map(hostOrRaw).join(", ")}</div>}
+          {n.mcp.length > 0 && <div className="note">MCP {n.mcp.map(hostOrRaw).join(", ")}</div>}
         </div>
       ))}{probe.networks.length === 0 && "none"}</td>
       <td>{PASSPORT[probe.passport.status]}{probe.passport.scores.length > 0 && <div className="note">{probe.passport.scores.length} published scores (author says)</div>}</td>
@@ -47,13 +47,18 @@ export function Discovery({ onInspect }: { onInspect: (manifestUrl: string) => v
   const [contacted, setContacted] = useState<{ origin: string; allowed: boolean }[]>([]);
 
   const record = (p: SiteProbe) => setProbes((x) => ({ ...x, [p.site]: p }));
+  // A probe that throws must not leave its row on "Checking…" with its button disabled.
+  const unstick = (bases?: string[]) => setProbes((x) => Object.fromEntries(Object.entries(x).filter(([k, p]) => p !== "checking" || (bases && !bases.includes(k)))));
   async function check(site: string) {
     setProblem(null);
+    let base: string | null = null;
     try {
-      setProbes((x) => ({ ...x, [siteBase(site)]: "checking" }));
+      base = siteBase(site);
+      setProbes((x) => ({ ...x, [base!]: "checking" }));
       record(await probeSite(site, gate.fetch));
     } catch (err) {
       setProblem(`Cannot check ${site}: ${(err as Error).message}`);
+      if (base) unstick([base]);
     }
     setContacted(await gate.decided());
   }
@@ -78,7 +83,12 @@ export function Discovery({ onInspect }: { onInspect: (manifestUrl: string) => v
     if (!window.confirm(`Read the public files of ${todo.length} listed sites? Fabric sends a plain request for each site's manifest, network and passport, with no key, no chat and no cookies.`)) return;
     gate.grant(todo.map((s) => s.url)); // one approval for the sites named in the list; any other origin still asks
     setProbes((x) => ({ ...x, ...Object.fromEntries(todo.map((s) => [siteBase(s.url), "checking" as const])) }));
-    await probeSites(todo.map((s) => s.url), gate.fetch, { concurrency: 4, onProbe: record });
+    try {
+      await probeSites(todo.map((s) => s.url), gate.fetch, { concurrency: 4, onProbe: record });
+    } catch (err) {
+      setProblem(`Checking the list stopped: ${(err as Error).message}`);
+      unstick(todo.map((s) => siteBase(s.url)));
+    }
     setContacted(await gate.decided());
   }
 
