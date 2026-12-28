@@ -64,6 +64,44 @@ actually performed. FABRIC answers each of these with a separate, recorded resul
 | `bench` | Experiment and benchmark scripts (Node): model comparison, credit, child teams, two engines, discovery of the public list. | An application, or the `fabric_bench` network. The network only shares the word. |
 | `e2e`, `scripts` | Browser checks, the official checker runner, the static server and the two simulated machines. | Part of what is shipped. |
 
+## Runtime UI and application UI
+
+The page has two user interfaces, owned by different parties.
+
+| Part | Owner | Responsibilities | State it owns |
+| --- | --- | --- | --- |
+| `vendor/agentic-web/runtime/ui.js` (about 104 KB, 1,896 lines) | agentic-web, unchanged (FABRIC has no edits; `pnpm check` compares it with upstream) | The assistant: chat, agents panel, AI model settings (providers, key, Otari and OpenRouter connect buttons), consent cards for partner calls, CRUSE forms and tables, confirmation dialogs, link prompts, the "Private to you" note, accessibility labels | The page's `Engine` and its settings: key, router, model. Saving the settings reloads the page. |
+| `apps/web/src/main.tsx` | FABRIC | Page layout; boots the runtime once into four slots (`data-ns-slot` header, chat, agents, settings) | The booted engine, as a reference, and the status line |
+| `Discovery.tsx`, `Passport.tsx`, `CapsulePanel.tsx`, `Ledger.tsx`, `Workbench.tsx` | FABRIC | Discovery, passport, capsules, ledger, run and verify | Their own React state and IndexedDB (`store.ts`); every read of another origin goes through `gate.ts` |
+| `packages/exec`, `packages/core` | FABRIC | Inspection, compatibility, lifecycle, verification, receipts; exams, grading, capsules | None of the page's state: the UI passes inputs in and renders what they return |
+
+Where the two meet, and nowhere else:
+
+- `boot()` from `runtime/index.js`, called once by `main.tsx`.
+- Reads of the booted engine's public fields: `byokKey`, `routerOverride` and
+  `modelOverride` (Workbench, re-run), `mockLLM` and `publisherFundedLLM` (status line).
+  Nothing in `apps/web/src` writes them.
+- New `Engine` instances from `runtime/engine.js` for each Workbench run and each
+  re-run, with the visitor's settings copied in. `packages/exec` and `packages/core` set
+  `onConsent` on those instances only, never on the chat's engine, so the chat's consent
+  card is not replaced. A Workbench run asks for consent with the browser's own dialog.
+- The `Engine` API (`loadTop`, `runTurn`, `trace`, `onConsent`) in `packages/exec`
+  (`browser-runtime.ts`) and `packages/core` (`run.ts`).
+
+No FABRIC logic lives in the runtime UI, and the runtime UI imports nothing from FABRIC.
+`ui.js` is large because it holds the runtime's whole visitor interface, which upstream
+keeps in one module; splitting it would mean editing third-party code that FABRIC
+publishes unchanged, so it stays as it is.
+
+Maintenance risks, and what covers them:
+
+- The app loads the runtime by URL, so TypeScript does not check the engine fields and
+  methods it uses. A runtime update that renamed one would break the page, not the build.
+  `e2e/link.e2e.mjs` and `e2e/exec.e2e.mjs` boot the page and run the Workbench, and
+  `pnpm check` runs the official checker, so such a break fails CI.
+- The Workbench and re-run read the key when they start; they rely on the settings panel
+  reloading the page after a change, as the runtime does today.
+
 ## The demonstration
 
 Three networks, one story. They keep their names and logic; each shows a different part of
