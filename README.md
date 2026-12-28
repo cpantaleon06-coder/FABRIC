@@ -1,18 +1,39 @@
 # Fabric
 
-Agent work that arrives with its own check, so you can run it again on your own model.
+**An open execution-assurance layer for the Agentic Web.**
 
-Fabric is our entry for the [Open Agentic Web Challenge](https://cognizant-agenticweb.devpost.com/).
-Teammates keep their own agents and setups. Each piece of work travels as a **capsule**:
-the claim, the output, the evidence, the check that proves it, and the setup it ran on.
-The receiver checks it on their own setup. Fixed code decides PASS, FAIL or CANNOT CHECK;
-a model never decides.
+FABRIC inspects published agent networks, evaluates runtime compatibility, enables controlled
+execution and produces evidence-rich execution records that can be independently inspected
+and verified.
 
-On top of capsules, Fabric measures **credit** (how much each agent or tool adds to a team)
-and offers **repair** (substitute one agent's model, with your approval, and run the same
-check again).
+When work is delegated to an agent network on another site or runtime, the receiver needs to
+know: can it run here, what does it need and what restricts it, which artifact and version
+ran, what happened, which evidence supports the result, was the record changed, and was
+anything actually verified. FABRIC answers each question with its own recorded result. It
+keeps artifact integrity, receipt authenticity, execution correctness, independent
+verification and human approval apart, because they are different guarantees
+(`docs/architecture.md`).
+
+The component is `@fabric/exec`. It works on networks that sites already publish in the
+[Open Agentic Web](https://github.com/cognizant-ai-labs/agentic-web) format and runs them on
+the official runtime or on its own small engine; it does not replace anyone's agents or
+orchestration. `@fabric/core` complements it with **work capsules**: a piece of agent work
+with the check it must pass, which the receiver runs again on their own setup. Fixed code
+decides PASS, FAIL or CANNOT CHECK; a model never decides.
+
+Fabric is our entry for the [Open Agentic Web Challenge](https://cognizant-agenticweb.devpost.com/):
+"It worked on my agent. Prove that it works on mine."
 
 ## What it does
+
+Execution assurance (`@fabric/exec`, `docs/exec.md`):
+
+| | What you get |
+| --- | --- |
+| **Run and verify** | Inspect a published network (hashes pinned), see which runtime can run it, run it on the official runtime or on Fabric's own engine, verify the result in six separate stages with a label per claim, and export a receipt signed by your browser's key, which anyone can check against the key it names. See `docs/exec.md`. |
+| **Discover** | Find agent sites (one URL or the challenge's public list), read their manifest, networks, partners and passport, and see which of their exams Fabric's fixed code can grade. Each other origin is read only after you allow it. Any site found opens in *Run and verify* for inspection; only a site's own networks run there, others are reached as partners. See `docs/discovery.md`. |
+
+Work capsules and what is built on them (`@fabric/core`, `docs/capsules.md`):
 
 | | What you get |
 | --- | --- |
@@ -24,8 +45,6 @@ check again).
 | **Passport** | `agent-facts.json` with NANDA AgentFacts fields. One score per agent, model and task type, built only from capsules whose seal holds and whose output re-grades to the claimed verdict. No global score. |
 | **Child teams** | Two teams under a new lead. The child is accepted only if it passes every exam; an exam with no answer to grade is *cannot check*, never a failure. |
 | **Policy** | A consent card before any partner site is contacted (official runtime). Sensitive fields are withheld in code, so no model sees them. |
-| **Run and verify** | Inspect a published network (hashes pinned), see which runtime can run it, run it on the official runtime or on Fabric's own engine, verify the result in six separate stages with a label per claim, and export a receipt signed by your browser's key that anyone can check. See `docs/exec.md`. |
-| **Discover** | Find agent sites (one URL or the challenge's public list), read their manifest, networks, partners and passport, and see which of their exams Fabric's fixed code can grade. Each other origin is read only after you allow it. Any site found opens in *Run and verify*. See `docs/discovery.md`. |
 | **Coding agents** | Claude Code or Codex can write a capsule whose check is a command (`pnpm capsule command`). The site shows how to re-run it; the browser never runs code. |
 
 ## Try it locally
@@ -82,7 +101,7 @@ first measurement.
 
 - **Model comparison** (1 network, 5 exams, 3 repeats): `gemini-3.5-flash-lite` passed
   14 of 15, `gemini-3.1-flash-lite` passed 15 of 15. The gap is too small to make claims
-  about models, which is why Fabric leads with credit and repair.
+  about models.
 - **Credit** on `gemini-3.5-flash-lite` (15 coalitions x 5 exams, 1 repeat, 75 runs):
   `website_lookup_part` 2.25 exams, `website_search_docs` 0.92, `website_get_customer`
   0.92, `fabric_math` 0.92. Each exam depends on one tool, and the lookup tool serves two.
@@ -119,8 +138,10 @@ packages/exec   discovery, runtime contract, two runtimes, artifact inspection, 
 bench           runs exams on real models (Node, same runtime and actions as the site)
 e2e             browser checks with Playwright
 scripts         checker runner, static server, simulated machines (Docker)
-docs            capsules.md, exec.md, discovery.md
+docs            architecture.md, exec.md, capsules.md, discovery.md
 ```
+
+## Packages
 
 `@fabric/core` and `@fabric/exec` work outside this repo. `pnpm pack` in either package
 builds it to `dist/` (JavaScript and type declarations, `scripts/build-packages.mjs`) and
@@ -132,7 +153,7 @@ and tests use the TypeScript sources.
 ## Sources and credits
 
 - [Open Agentic Web spec and checker](https://github.com/cognizant-ai-labs/agentic-web).
-  The runtime in `apps/*/public/runtime/` is an unchanged copy (commit in its `SOURCE.md`).
+  The runtime in `apps/web/public/runtime/` and `apps/partner/runtime/` is an unchanged copy (commit in its `SOURCE.md`).
 - [NANDA AgentFacts schema](https://github.com/projnanda/agentfacts-format), copied
   unchanged to `packages/core/src/vendor/`.
 

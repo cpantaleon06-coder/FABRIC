@@ -1,7 +1,8 @@
 # Portable execution and result verification (`@fabric/exec`)
 
-`packages/exec` runs Open Agentic Web networks through a runtime contract and works out what
-their results can legitimately claim. It uses the official runtime and the official manifest
+`@fabric/exec` is FABRIC's execution-assurance component (`docs/architecture.md` sets out
+the boundaries and the guarantees). It runs Open Agentic Web networks through a runtime
+contract and works out what their results can legitimately claim. It uses the official runtime and the official manifest
 and network formats; it adds no agent format or protocol of its own. The site's *Run and
 verify* section only renders what these functions return.
 

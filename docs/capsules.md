@@ -1,8 +1,13 @@
 # Work capsules
 
-A capsule is one piece of agent work with the check that proves it. The receiver runs the
+A capsule is one piece of agent work with the check it must pass. The receiver runs the
 check again on their own setup. Fixed code decides PASS, FAIL or CANNOT CHECK; a model never
 decides.
+
+Capsules live in `@fabric/core`, which complements the execution-assurance component
+(`@fabric/exec`, `docs/exec.md`). A capsule carries finished work between people and agents;
+an execution receipt records one run. A capsule's seal shows a change but is not a
+signature, and neither capsules nor passports are signed (`docs/architecture.md`).
 
 Schema: `packages/core/src/capsule.schema.json`. Fields:
 
@@ -34,7 +39,7 @@ CHECK, never FAIL.
 
 ## For coding agents (Claude Code, Codex)
 
-After finishing a task, write a capsule whose check is the command that proves it:
+After finishing a task, write a capsule whose check is the command that tests it:
 
 ```bash
 pnpm capsule command --claim "Adds rate limiting to the upload route" --agent claude-code --model claude-opus-5-5 --out work.capsule.json -- pnpm test
