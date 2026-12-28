@@ -63,7 +63,7 @@ Both pass the official checker (`conformance/check_site.mjs`, Stage 1).
 | `pnpm test` | Unit tests (core, exec, bench). |
 | `pnpm typecheck` | Type check of the site and `@fabric/exec`. |
 | `pnpm check` | Builds and serves both sites and runs the official checker on each. |
-| `scripts/vm.sh up` then `pnpm --filter @fabric/e2e e2e` | Runs each site in its own hardened Docker container and checks the consent card, where the key goes, what the partner sees, tenant isolation, import, re-run and repair in a real browser. `scripts/vm.sh down` stops them. |
+| `scripts/vm.sh up` then `pnpm --filter @fabric/e2e e2e` | Runs each site in its own hardened Docker container and checks, in a real browser: the consent card, where the key goes, what the partner sees, tenant isolation, capsule import, re-run, repair and the ledger, discovery, and *Run and verify* on both runtimes with a signed receipt. `scripts/vm.sh down` stops them. |
 | `pnpm capsule command\|verify\|rerun\|passport` | The capsule CLI. See `docs/capsules.md`. |
 | `pnpm bench` | Runs the exams on one or more models and writes one capsule per run. |
 | `pnpm credit --model gemini:<model>` | Credit per tool (Shapley). |

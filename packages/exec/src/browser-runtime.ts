@@ -5,7 +5,7 @@
 import { withNetwork } from "@fabric/core";
 import { classifyRuntimeError, fabricError, type FabricError } from "./errors.ts";
 import { recheckArtifact, type Inspection } from "./inspect.ts";
-import type { ExecuteHooks, Prepared, RawOutcome, RuntimeAdapter, RuntimeInfo, ValidationResult } from "./runtime.ts";
+import { closeTurn, withTimeout, type ExecuteHooks, type Prepared, type RawOutcome, type RuntimeAdapter, type RuntimeInfo, type ValidationResult } from "./runtime.ts";
 import type { Envelope } from "./envelope.ts";
 import type { ExecutionStatus } from "./state.ts";
 
@@ -73,8 +73,9 @@ export function browserRuntime(o: { version: string; origin: string; createEngin
         return { status: to, output: null, errors, operations: [] };
       };
       if (!hooks.credentials?.key) return fail("POLICY_DENIED", "no model key: the visitor must add their own key", "FAILED");
+      const recheck = () => recheckArtifact(inspection, f).catch((err) => ({ changed: true, changes: [`cannot fetch it again: ${err.message}`] }));
       // Detect a change between inspection and execution.
-      const re = await recheckArtifact(inspection, f).catch((err) => ({ changed: true, changes: [`cannot fetch it again: ${err.message}`] }));
+      const re = await recheck();
       if (re.changed) return fail("ARTIFACT_CHANGED", `changed since inspection: ${re.changes.join(", ")}`, "FAILED");
       status.set(id, "RUNNING");
       await log.append("state", info.id, { status: "RUNNING" });
@@ -93,10 +94,8 @@ export function browserRuntime(o: { version: string; origin: string; createEngin
         hooks.register?.(engine);
         return engine.runTurn(input);
       });
-      let timer: any;
-      const timeout = new Promise<"timeout">((ok) => (timer = setTimeout(() => ok("timeout"), env.timeout_ms)));
       try {
-        const r = await Promise.race([run, timeout]);
+        const r = await withTimeout(run, env.timeout_ms);
         if (r === "timeout") {
           to = "OUTCOME_UNKNOWN";
           errors.push(fabricError("TIMEOUT", `no answer within ${env.timeout_ms} ms; the runtime cannot cancel, so the turn may still be running`, { origin: info.id, execution_id: id }));
@@ -105,26 +104,17 @@ export function browserRuntime(o: { version: string; origin: string; createEngin
         to = "FAILED";
         const msg = String(err?.message ?? err);
         errors.push(fabricError(classifyRuntimeError(msg), msg, { origin: info.id, execution_id: id, secrets }));
-      } finally {
-        clearTimeout(timer);
       }
       // The official runtime imports the actions module itself, so Fabric cannot pin its bytes.
       // A second check after the run narrows the window: a change that is undone before it stays unseen.
-      const after = await recheckArtifact(inspection, f).catch((err) => ({ changed: true, changes: [`cannot fetch it again: ${err.message}`] }));
+      const after = await recheck();
       if (after.changed) {
         to = "FAILED";
         errors.push(fabricError("ARTIFACT_CHANGED", `changed during the run: ${after.changes.join(", ")}, so the answer may come from other code than was inspected`, { origin: info.id, execution_id: id }));
       }
       const operations = operationsFrom(engine.trace?.events ?? [], inspection.provider_origin);
-      for (const op of operations) await log.append("operation", info.id, op);
-      for (const e of errors) await log.append("error", info.id, { code: e.code, description: e.description });
-      if (output != null) await log.append("output", info.id, { length: output.length });
-      if (to === "COMPLETED" && operations.some((x) => x.outcome === "failed") && output != null) {
-        errors.push(fabricError("PARTIAL_RESULT", "some operations failed, so the answer may be partial", { origin: info.id, execution_id: id }));
-        to = "PARTIALLY_COMPLETED";
-      }
+      to = await closeTurn({ log, source: info.id, id, operations, errors, output, status: to });
       status.set(id, to);
-      await log.append("state", info.id, { status: to });
       return { status: to, output, errors, operations, model: engine.modelOverride || null };
     },
     cancel: (executionId: string) => ({ supported: false, error: fabricError("CAPABILITY_MISSING", "the official runtime cannot cancel a running turn", { origin: info.id, execution_id: executionId }) }),

@@ -5,7 +5,7 @@ import type { Envelope } from "./envelope.ts";
 import type { Inspection } from "./inspect.ts";
 import type { ExecutionStatus } from "./state.ts";
 import type { EventLog } from "./evidence.ts";
-import type { FabricError } from "./errors.ts";
+import { fabricError, type FabricError } from "./errors.ts";
 
 export type RuntimeInfo = {
   id: string;
@@ -43,4 +43,28 @@ export class RuntimeRegistry {
   }
   get(id: string): RuntimeAdapter | undefined { return this.adapters.get(id); }
   list(): RuntimeInfo[] { return [...this.adapters.values()].map((a) => a.inspect()); }
+}
+
+type Operation = RawOutcome["operations"][number];
+
+// Race a turn against the envelope's timeout. "timeout" means the turn did not answer in time.
+export async function withTimeout<T>(turn: Promise<T>, ms: number): Promise<T | "timeout"> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<"timeout">((ok) => (timer = setTimeout(() => ok("timeout"), ms)));
+  try { return await Promise.race([turn, timeout]); } finally { clearTimeout(timer); }
+}
+
+// How every adapter closes a turn: log its operations, errors and output, call it partial when an
+// operation failed, and log the final state. Returns that state.
+export async function closeTurn(o: { log: EventLog; source: string; id: string; operations: Operation[]; errors: FabricError[]; output: string | null; status: ExecutionStatus }): Promise<ExecutionStatus> {
+  let status = o.status;
+  if (status === "COMPLETED" && o.output != null && o.operations.some((x) => x.outcome === "failed")) {
+    o.errors.push(fabricError("PARTIAL_RESULT", "some operations failed, so the answer may be partial", { origin: o.source, execution_id: o.id }));
+    status = "PARTIALLY_COMPLETED";
+  }
+  for (const x of o.operations) await o.log.append("operation", o.source, x);
+  for (const e of o.errors) await o.log.append("error", o.source, { code: e.code, description: e.description });
+  if (o.output != null) await o.log.append("output", o.source, { length: o.output.length });
+  await o.log.append("state", o.source, { status });
+  return status;
 }

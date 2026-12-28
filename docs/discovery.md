@@ -21,8 +21,10 @@ listed page), and nothing else:
   - *another version*: same id, different digest;
   - *unknown to Fabric*: Fabric has no code for it.
 
-Fabric never runs what a site serves. Another site's actions module is usually not readable
-from this origin; the inspection records that instead of failing.
+Discovery never runs what a site serves. Another site's actions module is usually not
+readable from this origin; the inspection records that instead of failing. Only *Run and
+verify* runs code, and only this site's own actions module, through the runtime the visitor
+picks.
 
 There is no ranking and no overall score. A probe states facts: what was read, what is valid,
 whom the network calls, what its passport says and which exams Fabric can grade.

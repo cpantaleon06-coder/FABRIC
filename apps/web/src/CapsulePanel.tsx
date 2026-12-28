@@ -186,7 +186,7 @@ export function CapsulePanel({ engine }: { engine: any }) {
         onDrop={(e) => { e.preventDefault(); setDragging(false); importFiles(e.dataTransfer.files); }}
       >
         <label htmlFor="capsule-files">Import capsule files</label>
-        <input id="capsule-files" ref={input} type="file" accept=".json,application/json" multiple onChange={(e) => e.target.files && importFiles(e.target.files)} />
+        <input id="capsule-files" ref={input} type="file" accept=".json,application/json" multiple onChange={(e) => { const files = e.target.files ? [...e.target.files] : []; e.target.value = ""; if (files.length) importFiles(files); }} />
         <p className="note">or drop them here. They stay in this browser.</p>
       </div>
       {messages.length > 0 && <ul className="messages" role="status">{messages.map((m, i) => <li key={i}>{m}</li>)}</ul>}

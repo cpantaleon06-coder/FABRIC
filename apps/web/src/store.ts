@@ -22,6 +22,7 @@ const open = () =>
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
+    req.onblocked = () => reject(new Error("another tab holds an older version of Fabric's storage: close it and reload"));
   });
 
 async function tx<T>(mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
@@ -38,7 +39,10 @@ export const putEntry = (e: Entry) => tx("readwrite", (s) => s.put(e));
 export const deleteEntry = (digest: string) => tx("readwrite", (s) => s.delete(digest));
 
 // This browser's receipt signing key. The private key cannot be exported: it never leaves the browser.
-export async function browserSigningKey(): Promise<CryptoKeyPair> {
+let signingKey: Promise<CryptoKeyPair> | null = null;
+// One promise per page, so two first calls cannot create two keys.
+export const browserSigningKey = () => (signingKey ??= loadSigningKey().catch((err) => { signingKey = null; throw err; }));
+async function loadSigningKey(): Promise<CryptoKeyPair> {
   const db = await open();
   const done = <T,>(r: IDBRequest<T>) => new Promise<T>((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
   try {

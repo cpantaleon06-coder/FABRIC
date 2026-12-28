@@ -78,6 +78,12 @@ describe("regrade", () => {
     expect(liar.result.verdict).toBe("PASS");
     expect(await regrade(liar)).toMatchObject({ verdict: "FAIL" });
   });
+  it("keeps a run that gave no answer as CANNOT CHECK, never a failure", async () => {
+    const none = await capsuleFromExamRun(exam, run(null, "CANNOT CHECK", "no answer: HTTP 429"), setup);
+    expect(validateCapsule(none).ok).toBe(true);
+    expect(none.output.text).toBeUndefined();
+    expect(await regrade(none)).toMatchObject({ verdict: "CANNOT CHECK" });
+  });
   it("cannot check another version of the exam", async () => {
     const c = await good();
     const other = await sealCapsule({ ...c, check: { ...c.check, exam_digest: "sha256:" + "0".repeat(64) } as Capsule["check"] });

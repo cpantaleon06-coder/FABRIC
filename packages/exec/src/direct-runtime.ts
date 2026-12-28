@@ -11,7 +11,7 @@
 import { sha256 } from "@fabric/core";
 import { classifyRuntimeError, fabricError, type FabricError } from "./errors.ts";
 import type { Inspection } from "./inspect.ts";
-import type { ExecuteHooks, Prepared, RawOutcome, RuntimeAdapter, RuntimeInfo, ValidationResult } from "./runtime.ts";
+import { closeTurn, withTimeout, type ExecuteHooks, type Prepared, type RawOutcome, type RuntimeAdapter, type RuntimeInfo, type ValidationResult } from "./runtime.ts";
 import type { Envelope } from "./envelope.ts";
 import type { ExecutionStatus } from "./state.ts";
 
@@ -169,10 +169,8 @@ export function directRuntime(o: { origin: string; fetch?: typeof fetch; modelFe
 
       let output: string | null = null;
       let to: ExecutionStatus = "COMPLETED";
-      let timer: any;
-      const timeout = new Promise<"timeout">((ok) => (timer = setTimeout(() => ok("timeout"), env.timeout_ms)));
       try {
-        const r = await Promise.race([runAgent(inspection.networks.find((x) => x.name === env.network.name)!.front_man, input, 1), timeout]);
+        const r = await withTimeout(runAgent(inspection.networks.find((x) => x.name === env.network.name)!.front_man, input, 1), env.timeout_ms);
         if (r === "timeout") {
           abort.abort();
           to = "CANCELLED";
@@ -183,17 +181,10 @@ export function directRuntime(o: { origin: string; fetch?: typeof fetch; modelFe
         if (abort.signal.aborted) { to = "CANCELLED"; errors.push(fabricError("CANCELLED", "cancelled while running", { origin: info.id, execution_id: id })); }
         else { to = "FAILED"; errors.push(fabricError(classifyRuntimeError(msg), msg, { origin: info.id, execution_id: id, secrets })); }
       } finally {
-        clearTimeout(timer);
         aborts.delete(id);
       }
-      for (const x of operations) await log.append("operation", info.id, x);
-      for (const e of errors) await log.append("error", info.id, { code: e.code, description: e.description });
-      if (output != null) await log.append("output", info.id, { length: output.length });
-      if (to === "COMPLETED" && operations.some((x) => x.outcome === "failed")) {
-        errors.push(fabricError("PARTIAL_RESULT", "some operations failed, so the answer may be partial", { origin: info.id, execution_id: id }));
-        to = "PARTIALLY_COMPLETED";
-      }
-      await set(to);
+      to = await closeTurn({ log, source: info.id, id, operations, errors, output, status: to });
+      status.set(id, to);
       return { status: to, output, errors, operations, model: hooks.credentials.model || net.llm_config?.model_name || null };
     },
     cancel(executionId: string) {

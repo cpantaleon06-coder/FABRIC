@@ -143,7 +143,8 @@ export async function capsuleFromExamRun(exam: Exam, run: ExamRun, setup: ExamSe
     ...(setup.parent ? { parent: setup.parent } : {}),
     ...(setup.author ? { author: setup.author } : {}),
     claim: setup.claim ?? `The ${name} network gives a passing answer to exam ${exam.id} (${exam.title}) on ${setup.model}.`,
-    output: answer == null ? { text: "" } : { text: answer },
+    // No answer means no text: regrading then says CANNOT CHECK, as the run did. An empty "" would grade FAIL.
+    output: answer == null ? { files: [] } : { text: answer },
     evidence: [
       { kind: "log", ref: `${run.model_calls} model calls; tools called: ${run.tool_calls.join(", ") || "none"}`, sha256: await sha256(canonicalJson(run)) },
       ...run.trace_errors.map((e) => ({ kind: "quote" as const, ref: e })),

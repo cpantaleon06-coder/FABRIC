@@ -28,7 +28,9 @@ Schema: `packages/core/src/capsule.schema.json`. Fields:
    checks run where code can run, with the CLI.
 
 An exam's `exam_digest` names its version. A site with another version of the exam answers
-CANNOT CHECK instead of comparing answers graded two ways.
+CANNOT CHECK instead of comparing answers graded two ways. A run that gave no answer (the
+provider was busy, say) is sealed with no output text, so re-grading it also says CANNOT
+CHECK, never FAIL.
 
 ## For coding agents (Claude Code, Codex)
 
@@ -79,11 +81,13 @@ recorded costs and counts the capsules without one, so an unknown cost is never 
 
 ## Passport
 
-`apps/web/public/agent-facts.json` is the site's passport. Its fields follow NANDA
+`apps/web/public/agent-facts.json` is the site's passport, for the manifest's first network
+(`fabric_bench`). Its fields follow NANDA
 AgentFacts (schema copied unchanged to `packages/core/src/vendor/`). Fabric adds
 `fabric.scores`: one score per agent, model and task type (exam), with the agent
 fingerprint and the capsule digests behind it. A capsule counts only if its seal holds
-and its own output re-grades to the verdict it claims; the others are listed in
+and its own output re-grades to the verdict it claims (a run with no answer counts as
+*cannot check*); the others are listed in
 `fabric.excluded` with the reason. There is no global score, so `performanceScore` is
 left out. Regenerate it when the network or the capsules change (a test fails if the
 network changed):

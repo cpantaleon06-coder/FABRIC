@@ -51,6 +51,17 @@ describe("lifecycle", () => {
     expect(run.receipt!.verification.failed).toContain("deterministic");
     expect((await verifyReceipt(run.receipt)).valid).toBe(true); // the record is sound; the result is not
   });
+  it("names an unknown runtime, and an unreadable manifest, as a failed run in the log", async () => {
+    const registry = new RuntimeRegistry();
+    const none = await runLifecycle({ manifestUrl: SITE + "agent-manifest.json", input: "hi", registry, runtimeId: "missing", initiatingOrigin: SITE, hooks: {}, fetch: siteFetch() });
+    expect(none.errors[0]).toMatchObject({ code: "RUNTIME_INCOMPATIBLE" });
+    expect(none.log.events.at(-1)!.data.status).toBe("FAILED");
+    expect(none.result).toBeNull(); // nothing was inspected, so there is no result to bind
+    const gone = await go(scripted(good), { fetch: siteFetch({}, [], ["agent-manifest.json"]) });
+    expect(gone.log.events.at(-1)!.data.status).toBe("FAILED");
+    expect(gone.errors.length).toBe(1);
+  });
+
   it("refuses to run on an incompatible runtime, and still records a failed result and receipt", async () => {
     const run = await go(scripted(good, "COMPLETED", [{ capability: "network.execute" }, { capability: "site.actions" }]));
     expect(run.compatibility!.missing[0].capability).toBe("http.origin");
@@ -219,6 +230,15 @@ describe("signed receipts", () => {
     const forged = await verifyReceipt(await forge(signed));
     expect(forged.valid).toBe(false);
     expect(forged.problems).toContain("the signature is not valid");
+  });
+
+  it("reports a malformed signature as a problem instead of failing the check", async () => {
+    const run = await go(scripted(good));
+    for (const signature of [{ algorithm: "ECDSA-P256-SHA256", key_id: "x", value: "!!", public_key: { kty: "EC", crv: "P-256", x: "a", y: "b" } }, { algorithm: "RSA", key_id: "x", value: "" }, { algorithm: "ECDSA-P256-SHA256", key_id: "x", value: "" }]) {
+      const r = await verifyReceipt({ ...run.receipt, signature });
+      expect(r.valid).toBe(false);
+      expect(r.signer).toBeNull();
+    }
   });
 
   it("names the signer's key, says whether you trust it, and refuses a swapped key", async () => {

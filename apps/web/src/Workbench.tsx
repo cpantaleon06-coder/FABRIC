@@ -54,7 +54,8 @@ export function Workbench({ engine, target }: { engine: any; target?: { url: str
   const [checked, setChecked] = useState<{ name: string; valid: boolean; problems: string[]; notes: string[] } | null>(null);
   const [myKey, setMyKey] = useState<string | null>(null);
   useEffect(() => { browserSigningKey().then((k) => publicKeyOf(k.publicKey)).then(keyIdOf).then(setMyKey).catch(() => setMyKey(null)); }, []);
-  const sign = async (r: Receipt | null) => (r ? signReceipt(r, await browserSigningKey()) : r);
+  // A receipt that cannot be signed (no storage in this browser) stays unsigned; the run is kept either way.
+  const sign = async (r: Receipt | null) => (r ? browserSigningKey().then((k) => signReceipt(r, k)).catch(() => r) : r);
 
   useEffect(() => {
     for (const r of runtimes) registry.get(r.id)!.health().then((h) => setHealth((x) => ({ ...x, [r.id]: (h.ok ? "Healthy: " : "Unhealthy: ") + h.detail })));
@@ -172,7 +173,7 @@ export function Workbench({ engine, target }: { engine: any; target?: { url: str
       {inspection && net && (
         <div className="cell" id="artifact">
           <p><strong>{net.name}</strong> from {inspection.origin}, version <code>{net.version}</code></p>
-          <p>Network hash <code>{net.hash}</code><br />Artifact hash <code>{inspection.artifact_hash}</code><br />Actions module hash <code>{inspection.actions.module_hash ?? (inspection.actions.module_error ? `not readable from this page (${inspection.actions.module_error})` : "none")}</code> (hashed, not run by Fabric)</p>
+          <p>Network hash <code>{net.hash}</code><br />Artifact hash <code>{inspection.artifact_hash}</code><br />Actions module hash <code>{inspection.actions.module_hash ?? (inspection.actions.module_error ? `not readable from this page (${inspection.actions.module_error})` : "none")}</code> (hashed here; only the runtime you pick runs it, and only from this site)</p>
           <p>Front agent {net.front_man}; agents {net.agents.join(", ")}; site tools {net.dependencies.site_tools.join(", ") || "none"}; partners {net.dependencies.remote.join(", ") || "none"}; MCP {net.dependencies.mcp.join(", ") || "none"}.</p>
           <p>Input: text. Output: text. Validation: {net.validation.ok ? "valid" : net.validation.errors.join("; ")}{net.validation.warnings.length ? `. Warnings: ${net.validation.warnings.join("; ")}` : ""}</p>
         </div>

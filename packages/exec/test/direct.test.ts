@@ -83,6 +83,58 @@ describe("fabric-direct", () => {
     expect(run.errors.map((e) => e.code)).toContain("TIMEOUT");
   });
 
+  it("can be cancelled while a model call is in flight", async () => {
+    const registry = new RuntimeRegistry();
+    const f = world(() => ({}), { hang: true });
+    const adapter = directRuntime({ origin: SITE, fetch: f, modelFetch: f });
+    registry.register(adapter);
+    let asked = false;
+    const run = await runLifecycle({
+      manifestUrl: SITE + "agent-manifest.json", network: "fabric_desk", input: "hello", registry, runtimeId: "fabric-direct", initiatingOrigin: SITE, fetch: f,
+      hooks: { credentials: { key: KEY, router: ROUTER, model: "scripted" } },
+      onEvent: (r) => { if (r.envelope && !asked) { asked = true; setTimeout(() => expect(adapter.cancel(r.execution_id).supported).toBe(true), 30); } },
+    });
+    expect(run.result!.status).toBe("CANCELLED");
+    expect(run.errors.map((e) => e.code)).toContain("CANCELLED");
+    expect(adapter.getExecutionStatus(run.execution_id)).toBe("CANCELLED");
+  });
+
+  it("refuses to start without the runner's own key, and records why", async () => {
+    const seen: Seen[] = [];
+    const run = await go(world(() => ({ content: "x" }), { seen }), undefined, { hooks: {} });
+    expect(run.result!.status).toBe("FAILED");
+    expect(run.errors.map((e) => e.code)).toContain("POLICY_DENIED");
+    expect(seen.length).toBe(0);
+    expect((await verifyReceipt(run.receipt)).valid).toBe(true);
+  });
+
+  it("a busy provider fails the run as a network error, with the evidence kept", async () => {
+    const base = world(() => ({ content: "x" }));
+    const f = (async (input: any, init?: any) => (String(input).startsWith(ROUTER) ? new Response("busy", { status: 429 }) : base(input, init))) as typeof fetch;
+    const run = await go(f);
+    expect(run.result!.status).toBe("FAILED");
+    expect(run.errors.map((e) => e.code)).toContain("NETWORK_UNAVAILABLE");
+    expect(run.result!.provenance.operations).toEqual([expect.objectContaining({ kind: "model_call", outcome: "failed" })]);
+    expect((await verifyReceipt(run.receipt)).valid).toBe(true);
+  });
+
+  it("never runs a tool the calling agent does not list, even one the network has", async () => {
+    const seen: Seen[] = [];
+    const run = await go(world((b) => (b.messages.at(-1).role === "user" ? call("website_calculate", { operation: "add", a: 2, b: 3 }) : { content: lastTool(b) }), { seen }));
+    expect(lastTool(seen[1].body)).toBe("Error: website_calculate is not a tool of fabric_lead");
+    expect(run.result!.provenance.operations.map((o: any) => o.kind)).not.toContain("site_action");
+  });
+
+  it("a site action that throws gives a partial result, never a verified one", async () => {
+    const broken = 'export function registerActions(r) { r.register({ name: "lookup_part", description: "x", execute() { throw new Error("shop down"); } }); }';
+    const seen: Seen[] = [];
+    const run = await go(world((b) => (b.messages.at(-1).role === "user" ? call("website_lookup_part", { sku: "QK-12" }) : { content: "QK-12 costs 42.50 euros, supplied by Brannock & Vale." }), { seen, over: { "site-actions.js": broken } }));
+    expect(lastTool(seen[1].body)).toBe("Error: shop down");
+    expect(run.result!.status).toBe("PARTIALLY_COMPLETED");
+    expect(run.errors.map((e) => e.code)).toContain("PARTIAL_RESULT");
+    expect(run.log.events.filter((e) => e.type === "error").map((e) => e.data.code)).toContain("PARTIAL_RESULT"); // in the log too, not only in the result
+  });
+
   it("stops an agent that never answers at its step limit", async () => {
     const run = await go(world(() => call("website_lookup_part", { sku: "QK-12" })));
     expect(run.result!.status).toBe("FAILED");
