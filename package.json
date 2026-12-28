@@ -8,7 +8,7 @@
   },
   "scripts": {
     "test": "pnpm -r test",
-    "build": "pnpm --dir apps/web exec vite build",
+    "build": "pnpm --dir apps/web run build",
     "typecheck": "pnpm --dir apps/web exec tsc -p . && pnpm --dir apps/web exec tsc -p ../../packages/exec",
     "check": "node scripts/check-sites.mjs",
     "pack-check": "node scripts/pack-check.mjs",

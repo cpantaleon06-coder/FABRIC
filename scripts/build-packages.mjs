@@ -4,7 +4,7 @@
 //   node scripts/build-packages.mjs
 //
 // @fabric/exec reuses the official runtime's parser and validator. In the repo it imports them
-// from apps/web/public/runtime/; the build copies those files, unchanged and with their license
+// from vendor/agentic-web/runtime/; the build copies those files, unchanged and with their license
 // and SOURCE.md, into dist/runtime/ and points the import there.
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -13,8 +13,8 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const tsc = join(root, "apps/web/node_modules/.bin/tsc");
-const RUNTIME = join(root, "apps/web/public/runtime");
-const FROM_SRC = "../../../apps/web/public/runtime/";
+const RUNTIME = join(root, "vendor/agentic-web/runtime");
+const FROM_SRC = "../../../vendor/agentic-web/runtime/";
 
 for (const pkg of ["core", "exec"]) {
   const dist = join(root, "packages", pkg, "dist");
@@ -55,6 +55,6 @@ for (const notice of ["LICENSE.txt", "SOURCE.md"]) cpSync(join(RUNTIME, notice),
 // Nothing built may still point into the repo.
 for (const pkg of ["core", "exec"]) {
   const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]));
-  for (const f of walk(join(root, "packages", pkg, "dist"))) if (/\.(js|mjs|d\.ts)$/.test(f) && readFileSync(f, "utf8").includes("apps/web")) throw new Error(`${relative(root, f)} still points into apps/web`);
+  for (const f of walk(join(root, "packages", pkg, "dist"))) if (/\.(js|mjs|d\.ts)$/.test(f) && readFileSync(f, "utf8").match(/apps\/web|vendor\/agentic-web/)) throw new Error(`${relative(root, f)} still points into the repo`);
 }
 console.log(`Built @fabric/core and @fabric/exec, with ${copied.size} runtime files: ${[...copied].sort().join(", ")}.`);

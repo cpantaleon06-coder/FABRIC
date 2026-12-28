@@ -1,22 +1,30 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { check, differences, digests, publish, VENDORED } from "../../scripts/runtime.mjs";
 
 const APPS = fileURLToPath(new URL("../../apps/", import.meta.url));
 const read = (p: string) => readFileSync(path.join(APPS, p));
 const json = (p: string) => JSON.parse(read(p).toString());
-const files = (dir: string): string[] =>
-  readdirSync(path.join(APPS, dir), { recursive: true, withFileTypes: true })
-    .filter((e) => e.isFile())
-    .map((e) => path.relative(path.join(APPS, dir), path.join(e.parentPath, e.name)))
-    .sort();
 
 describe("the two sites", () => {
-  it("ship the same unchanged runtime", () => {
-    const web = files("web/public/runtime");
-    expect(files("partner/runtime")).toEqual(web);
-    for (const f of web) expect(read(`partner/runtime/${f}`).equals(read(`web/public/runtime/${f}`)), f).toBe(true);
+  it("get their runtime from the one vendored copy, and a drifted copy fails the check", () => {
+    const tmp = mkdtempSync(path.join(os.tmpdir(), "fabric-runtime-"));
+    const [web, partner] = [path.join(tmp, "web"), path.join(tmp, "partner")];
+    try {
+      publish([web, partner]); // throws if either copy differs from vendor/agentic-web/runtime
+      expect(differences(web)).toEqual([]);
+      expect(Object.keys(digests(VENDORED))).toContain("generated/agent-runner.bundle.js");
+      writeFileSync(path.join(partner, "index.js"), "// edited\n");
+      writeFileSync(path.join(partner, "extra.js"), "");
+      rmSync(path.join(partner, "engine.js"));
+      expect(differences(partner)).toEqual(["changed index.js", "extra extra.js", "missing engine.js"]);
+      expect(() => check([web, partner])).toThrow(/changed index\.js/);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
   });
 
   it("each manifest's network names its front agent", () => {

@@ -2,7 +2,7 @@
 //
 // Usage (from the repo root): node scripts/check-sites.mjs
 //   CHROME=<path>          Chrome 120+ for the page checks (default: Playwright's Chromium).
-//   AGENTIC_WEB_REF=<ref>  Checker commit (default: the runtime's commit in its SOURCE.md).
+//   AGENTIC_WEB_REF=<ref>  Checker commit (default: the runtime's commit in vendor/agentic-web/runtime/SOURCE.md).
 //
 // It builds apps/web, serves apps/web/dist on 127.0.0.1:4173 and apps/partner on :4174 with
 // the spec repo's own static server, so the CORS headers match a real host. No API key is
@@ -13,6 +13,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { check, differences, publish, VENDORED } from "./runtime.mjs";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const CACHE = path.join(ROOT, ".cache", "agentic-web");
@@ -23,11 +24,10 @@ const SITES = [
 
 const run = (cmd, args, opts = {}) => execFileSync(cmd, args, { stdio: "inherit", ...opts });
 
-function checkerRef() {
-  if (process.env.AGENTIC_WEB_REF) return process.env.AGENTIC_WEB_REF;
-  const source = readFileSync(path.join(ROOT, "apps/web/public/runtime/SOURCE.md"), "utf8");
-  const commit = source.match(/commit `([0-9a-f]{40})`/)?.[1];
-  if (!commit) throw new Error("No commit found in apps/web/public/runtime/SOURCE.md.");
+function vendoredCommit() {
+  const source = readFileSync(path.join(VENDORED, "SOURCE.md"), "utf8");
+  const commit = source.match(/commit\s+`([0-9a-f]{40})`/)?.[1]; // the first commit named is agentic-web's
+  if (!commit) throw new Error("No commit found in vendor/agentic-web/runtime/SOURCE.md.");
   return commit;
 }
 
@@ -60,10 +60,19 @@ function serve(site) {
   });
 }
 
-const ref = checkerRef();
+const commit = vendoredCommit();
+const ref = process.env.AGENTIC_WEB_REF ?? commit;
 fetchChecker(ref);
+// The vendored runtime must be upstream's runtime folder at its recorded commit, plus SOURCE.md.
+if (ref === commit) {
+  const drift = differences(VENDORED, path.join(CACHE, "skills/agentify-website/runtime")).filter((d) => d !== "extra SOURCE.md");
+  if (drift.length) throw new Error(`vendor/agentic-web/runtime differs from agentic-web at ${commit}:\n  ${drift.join("\n  ")}`);
+  console.log(`vendor/agentic-web/runtime matches agentic-web ${commit.slice(0, 12)}.`);
+}
 const chrome = findChrome();
+publish();
 run("pnpm", ["--dir", path.join(ROOT, "apps/web"), "exec", "vite", "build", "--logLevel", "warn"]);
+check([path.join(ROOT, "apps/web/dist/runtime"), path.join(ROOT, "apps/partner/runtime")]);
 
 const servers = [];
 let failed = 0;

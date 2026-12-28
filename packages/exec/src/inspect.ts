@@ -7,11 +7,11 @@ import type { Requirement } from "./capabilities.ts";
 // The official runtime's own parser and validator, unchanged: a network is judged by the rules
 // that will run it. The runtime ships plain JavaScript without type declarations.
 // @ts-ignore
-import { parseHocon } from "../../../apps/web/public/runtime/hocon.js";
+import { parseHocon } from "../../../vendor/agentic-web/runtime/hocon.js";
 // @ts-ignore
-import { AgentNetwork, validateNetwork } from "../../../apps/web/public/runtime/kernel.js";
+import { AgentNetwork, validateNetwork } from "../../../vendor/agentic-web/runtime/kernel.js";
 // @ts-ignore
-import { resolveUrl } from "../../../apps/web/public/runtime/remote.js";
+import { resolveUrl } from "../../../vendor/agentic-web/runtime/remote.js";
 
 const ajv = new Ajv({ allErrors: true, strict: false });
 const validateManifest = ajv.compile({

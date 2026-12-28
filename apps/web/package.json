@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --host 127.0.0.1",
-    "build": "vite build",
+    "dev": "node ../../scripts/runtime.mjs && vite --host 127.0.0.1",
+    "build": "node ../../scripts/runtime.mjs && vite build && node ../../scripts/runtime.mjs --check dist/runtime",
     "preview": "vite preview --host 127.0.0.1"
   },
   "dependencies": {

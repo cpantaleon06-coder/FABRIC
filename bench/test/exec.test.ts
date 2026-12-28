@@ -4,7 +4,7 @@ import { EXAMS } from "@fabric/core";
 import { browserRuntime, examValidator, referentialIntegrity, RuntimeRegistry, runLifecycle, verifyReceipt } from "@fabric/exec";
 import { expect, it } from "vitest";
 // @ts-ignore: plain JavaScript module without types
-import { Engine } from "../../apps/web/public/runtime/engine.js";
+import { Engine } from "../../vendor/agentic-web/runtime/engine.js";
 // @ts-ignore: plain JavaScript module without types
 import { registerActions } from "../../apps/web/public/site-actions.js";
 import { installBrowserShim, ORIGIN, setUpstreamFetch } from "../src/harness.ts";

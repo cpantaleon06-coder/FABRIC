@@ -1,5 +1,5 @@
 // Runs one exam on the official agentic-web browser runtime, inside Node.
-// The runtime files are unchanged (apps/web/public/runtime). This file only plays the
+// The runtime files are unchanged (vendor/agentic-web/runtime). This file only plays the
 // browser's part: it serves the site's public files at a local origin and passes every
 // other request to the real network. Node cannot import the action module over HTTP, so
 // the served manifest leaves out actions.module and this file imports it from disk.
@@ -7,7 +7,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 // @ts-ignore: plain JavaScript module without types
-import { Engine } from "../../apps/web/public/runtime/engine.js";
+import { Engine } from "../../vendor/agentic-web/runtime/engine.js";
 // @ts-ignore: plain JavaScript module without types
 import { registerActions } from "../../apps/web/public/site-actions.js";
 import { capsuleFromExamRun, runExamOnEngine, scrub, type Capsule, type Exam, type ExamRun } from "@fabric/core";

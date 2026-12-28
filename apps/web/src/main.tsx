@@ -18,7 +18,7 @@ function App() {
     if (booted) return;
     booted = true;
     const base = new URL("./", document.baseURI).href;
-    // The runtime is a plain public module (public/runtime), not part of the bundle.
+    // The runtime is a plain public module (public/runtime, copied from vendor/ at build), not part of the bundle.
     import(/* @vite-ignore */ new URL("runtime/index.js", base).href)
       .then(({ boot }) => boot("#agent-app", { originUrl: base, sandboxWorkerUrl: new URL("runtime/sandbox-worker.js", base).href }))
       .then(({ engine }) => {

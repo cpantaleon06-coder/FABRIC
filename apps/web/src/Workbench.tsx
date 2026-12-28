@@ -9,7 +9,7 @@ import { useEffect, useMemo, useState } from "react";
 import { gate } from "./gate.ts";
 import { browserSigningKey } from "./store.ts";
 
-export const RUNTIME_VERSION = "2775370b5614"; // the official runtime commit in public/runtime/SOURCE.md
+export const RUNTIME_VERSION = "2775370b5614"; // the agentic-web commit in vendor/agentic-web/runtime/SOURCE.md
 // Lifecycle steps, by the event type that records each one.
 const STEPS: [string, string][] = [["inspected", "inspect"], ["compatibility", "compatibility"], ["envelope", "envelope"], ["operation", "run"], ["output", "answer"], ["validation", "checks"], ["oracle", "independent check"], ["review", "your review"]];
 const LABEL_CLASS: Record<string, string> = { VERIFIED: "pass", "PARTIALLY VERIFIED": "cannot", UNVERIFIED: "none", INCONCLUSIVE: "cannot", FAILED: "fail" };

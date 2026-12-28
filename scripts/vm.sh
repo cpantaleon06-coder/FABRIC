@@ -51,7 +51,9 @@ settle() {
 case "${1:-}" in
   up)
     "$0" down
+    node "$ROOT/scripts/runtime.mjs"
     pnpm --dir "$ROOT/apps/web" exec vite build --logLevel warn
+    node "$ROOT/scripts/runtime.mjs" --check "$ROOT/apps/web/dist/runtime" "$ROOT/apps/partner/runtime"
     mkdir -p "$LOGS" && rm -f "$LOGS"/*.jsonl && chmod 777 "$LOGS"
     docker network inspect "$NET" >/dev/null 2>&1 || docker network create "$NET" >/dev/null
     machine fabric-web "$ROOT/apps/web/dist" 4173 127.0.0.1

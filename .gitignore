@@ -17,5 +17,7 @@ CC-Session-Logs/
 !README.md
 !docs/*.md
 !**/SOURCE.md
-!apps/*/runtime/*.md
-!apps/*/public/runtime/*.md
+!vendor/**/*.md
+# Build output: each site's copy of vendor/agentic-web/runtime (scripts/runtime.mjs)
+apps/web/public/runtime/
+apps/partner/runtime/

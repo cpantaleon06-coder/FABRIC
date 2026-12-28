@@ -23,7 +23,7 @@ actually performed. FABRIC answers each of these with a separate, recorded resul
 | --- | --- | --- |
 | Execution-assurance component | `packages/exec` (`@fabric/exec`) | The product. Inspection, requirements, compatibility, envelopes, runtime contract and registry, lifecycle, event log, verification, provenance, receipts and their signatures, discovery. |
 | Capsule system | `packages/core` (`@fabric/core`) | Complementary. Work capsules and their seal, exams graded by fixed code, the run loop, passports, teams, credit and the ledger. `@fabric/exec` uses its hashing, canonical JSON and exams. |
-| Browser runtime | `apps/web/public/runtime/`, `apps/partner/runtime/` | The official Open Agentic Web runtime, copied unchanged (commit in `SOURCE.md`). It runs networks in a site's page and asks for consent before each partner call. FABRIC never edits it. |
+| Browser runtime | `vendor/agentic-web/runtime/` (copied to each site's `/runtime/` at build) | The official Open Agentic Web runtime, vendored once and unchanged (commit and provenance in `SOURCE.md`). It runs networks in a site's page and asks for consent before each partner call. FABRIC never edits it. |
 | Applications | `apps/web/src`, `apps/partner`, `bench`, `e2e` | Demonstrations and checks. The web app renders what the packages return (*Run and verify*, *Discover*, capsules, ledger, passport); it holds the page's consent gate (`gate.ts`), the browser's signing key and IndexedDB storage. The partner is a second site on its own origin. |
 
 ### `@fabric/exec`
@@ -59,7 +59,7 @@ actually performed. FABRIC answers each of these with a separate, recorded resul
 | --- | --- | --- |
 | `apps/web` | The primary FABRIC application, for the hackathon submission. It shows discovery, inspection, compatibility, execution, verification, capsules and receipts. It is also an agent site, **Kestrel Parts**, so there is a network to run on the same page. | A product of its own: the shop is a demonstration environment. |
 | `apps/partner` | **Ostrava Belts**, an independent agent site on its own origin. It shows interaction between separately published agent sites, with consent and origin isolation. | A second FABRIC product, or part of FABRIC. |
-| `packages/exec` | The reusable execution-assurance component. It imports no application code. In the repo it reads the official runtime's parser and validator from `apps/web/public/runtime/` (third-party files, unchanged); the packed build carries its own copy. | Tied to the demo: it inspects any site that publishes an Open Agentic Web manifest. |
+| `packages/exec` | The reusable execution-assurance component. It imports no application code. In the repo it reads the official runtime's parser and validator from `vendor/agentic-web/runtime/` (third-party files, unchanged); the packed build carries its own copy. | Tied to the demo: it inspects any site that publishes an Open Agentic Web manifest. |
 | `packages/core` | Work capsules, exams graded by fixed code, passports, teams, credit and the ledger. | The execution record: that is the receipt, in `@fabric/exec`. |
 | `bench` | Experiment and benchmark scripts (Node): model comparison, credit, child teams, two engines, discovery of the public list. | An application, or the `fabric_bench` network. The network only shares the word. |
 | `e2e`, `scripts` | Browser checks, the official checker runner, the static server and the two simulated machines. | Part of what is shipped. |

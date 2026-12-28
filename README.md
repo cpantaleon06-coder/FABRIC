@@ -59,6 +59,9 @@ pnpm install
 pnpm build && pnpm --dir apps/web exec vite preview --port 4173
 ```
 
+`pnpm build` also writes the partner site's copy of the runtime (`apps/partner/runtime/`),
+so `node scripts/serve_site.mjs apps/partner --port 4174 --open-as localhost` serves it.
+
 Open http://127.0.0.1:4173/, then add your own AI provider key in *AI model settings*
 (bring your own key). The key stays in your browser and goes only to the provider you chose.
 To try the import, use the capsules the bench writes to `bench/results/<time>/capsules/`,
@@ -92,7 +95,7 @@ Both pass the official checker (`conformance/check_site.mjs`, Stage 1).
 | --- | --- |
 | `pnpm test` | Unit tests (core, exec, bench). |
 | `pnpm typecheck` | Type check of the site and `@fabric/exec`. |
-| `pnpm check` | Builds and serves both sites and runs the official checker on each. |
+| `pnpm check` | Checks the vendored runtime against agentic-web at its commit, builds and serves both sites (each with its own copy of it) and runs the official checker on each. |
 | `pnpm pack-check` | Packs `@fabric/core` and `@fabric/exec`, installs both in an empty project with npm, uses them from plain Node and type-checks a TypeScript caller there. |
 | `scripts/vm.sh up` then `pnpm --filter @fabric/e2e e2e` | Runs each site in its own hardened Docker container and checks, in a real browser: the consent card, where the key goes, what the partner sees, tenant isolation, capsule import, re-run, repair and the ledger, discovery, and *Run and verify* on both runtimes with a signed receipt. `scripts/vm.sh down` stops them. |
 | `pnpm capsule command\|verify\|rerun\|passport` | The capsule CLI. See `docs/capsules.md`. |
@@ -142,13 +145,14 @@ first measurement.
 ## Layout
 
 ```
-apps/web        the FABRIC application (React, Vite) and the Kestrel Parts demo site's public files (manifest, networks, runtime)
+apps/web        the FABRIC application (React, Vite) and the Kestrel Parts demo site's public files (manifest, networks)
 apps/partner    Ostrava Belts, the independent partner site (static)
 packages/core   capsule, seal, exams, run loop, credit, teams, passport, CLI
 packages/exec   discovery, runtime contract, two runtimes, artifact inspection, envelope, states, retries, verification, signed receipts
 bench           experiments and benchmarks on real models (Node, same runtime and actions as the site); not the fabric_bench network
 e2e             browser checks with Playwright
-scripts         checker runner, static server, simulated machines (Docker)
+scripts         checker runner, static server, simulated machines (Docker), runtime copy and check
+vendor          the official browser runtime, the one tracked copy (agentic-web, unchanged)
 docs            architecture.md, exec.md, capsules.md, discovery.md
 ```
 
@@ -164,7 +168,9 @@ and tests use the TypeScript sources.
 ## Sources and credits
 
 - [Open Agentic Web spec and checker](https://github.com/cognizant-ai-labs/agentic-web).
-  The runtime in `apps/web/public/runtime/` and `apps/partner/runtime/` is an unchanged copy (commit in its `SOURCE.md`).
+  Its browser runtime is vendored once, unchanged, in `vendor/agentic-web/runtime/` (commit,
+  nsdeploy base, generated bundle and license in its `SOURCE.md`). The build copies it to each
+  site's `/runtime/` (`scripts/runtime.mjs`), and fails if either copy differs from it.
 - [NANDA AgentFacts schema](https://github.com/projnanda/agentfacts-format), copied
   unchanged to `packages/core/src/vendor/`.
 
