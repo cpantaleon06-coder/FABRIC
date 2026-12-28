@@ -45,10 +45,8 @@ export function browserRuntime(o: { version: string; origin: string; createEngin
       else errors.push(...n.validation.errors), warnings.push(...n.validation.warnings);
       if (!inspection.manifest_validation.ok) errors.push(...inspection.manifest_validation.errors);
       if (inspection.actions.module_error) errors.push(`the actions module could not be read (${inspection.actions.module_error}), so a change before the run could not be detected`);
-      if (inspection.origin !== page && !inspection.allowed_peers.length) {
-        // shortcut: only this site's own networks are run here; another origin's network is reached as a partner from a network that lists it.
-        errors.push(`${inspection.origin} is another origin: its network runs on its own site, reached as a partner after consent`);
-      }
+      // Running another origin's network here would load its actions module into this page, next to the visitor's key.
+      if (inspection.origin !== page) errors.push(`${inspection.origin} is another origin: its network runs on its own site, reached as a partner after consent`);
       return { ok: errors.length === 0, errors, warnings };
     },
     async prepare(envelope: Envelope, inspection: Inspection): Promise<Prepared> {

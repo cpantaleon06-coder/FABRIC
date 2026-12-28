@@ -128,6 +128,18 @@ function adapterThat(run: (log: any) => Promise<{ status: any; output: string | 
 }
 const priceTable = (verdict: "confirms" | "refutes" | "inconclusive", id = "price-table"): Oracle => ({ id, version: "1", type: "authoritative_source", methodology: "compares with a price table", examine: async () => ({ verdict, evidence: [] }) });
 
+describe("origins", () => {
+  it("the official runtime never runs another origin's network here, even one that lists allowed peers", async () => {
+    const created: string[] = [];
+    const adapter = browserRuntime({ version: "test", origin: "https://fabric.test/", createEngine: async (c) => { created.push(c.originUrl); return {}; }, fetch: siteFetch() });
+    const run = await go(adapter, { initiatingOrigin: "https://fabric.test/" });
+    expect(run.inspection!.allowed_peers.length).toBeGreaterThan(0);
+    expect(run.result!.status).toBe("FAILED");
+    expect(run.errors.map((e) => e.description).join()).toMatch(/is another origin/);
+    expect(created).toEqual([]); // no engine, so no foreign actions module in this page
+  });
+});
+
 describe("adversarial", () => {
   it("a correct answer with forged evidence fails: the cited event is not in the log", async () => {
     const run = await go(scripted(good));
@@ -204,6 +216,18 @@ describe("adversarial", () => {
     expect(v.claims[0]).toMatchObject({ independent: "contested", label: "INCONCLUSIVE" });
     expect(v.status).toBe("INCONCLUSIVE");
     expect(v.stages.find((s) => s.stage === "independent")!.ok).toBeNull();
+  });
+
+  it("validators that cannot decide do not make a passed deterministic stage, in the report or the receipt", async () => {
+    const undecided = { id: "undecided", version: "1", run: () => ({ pass: null, reason: "cannot tell" }) };
+    const run = await go(scripted(good), { validators: [undecided] });
+    const det = run.verification!.stages.find((s) => s.stage === "deterministic")!;
+    expect([det.ran, det.ok]).toEqual([true, null]);
+    expect(run.verification!.status).toBe("VERIFICATION_UNAVAILABLE");
+    expect(run.receipt!.verification.passed).not.toContain("deterministic");
+    const mixed = await go(scripted(good), { validators: [examValidator(exam), undecided] });
+    expect(mixed.verification!.stages.find((s) => s.stage === "deterministic")!.ok).toBeNull();
+    expect(mixed.verification!.status).toBe("PARTIALLY_VERIFIED"); // one check passed, one could not decide
   });
 
   it("an inconclusive verifier is not reported as a passed stage", async () => {

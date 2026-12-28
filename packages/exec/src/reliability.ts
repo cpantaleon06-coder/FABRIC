@@ -42,9 +42,11 @@ export async function runOperation<T>(o: {
       o.store.set({ key: o.key, status: "confirmed", result, attempts });
       return { status: "confirmed", result, attempts, semantics };
     } catch (err: any) {
-      const code: ErrorCode = err instanceof OperationError ? err.code : "EXECUTION_ERROR";
+      // An unclassified failure of a write that is not idempotent may come after its effect: running it again could repeat it.
+      const unknown = (err instanceof OperationError && err.code === "UNKNOWN_OUTCOME") || (!safeToRetry && !(err instanceof OperationError));
+      const code: ErrorCode = unknown ? "UNKNOWN_OUTCOME" : err instanceof OperationError ? err.code : "EXECUTION_ERROR";
       const error = fabricError(code, String(err?.message ?? err), ctx);
-      if (code === "UNKNOWN_OUTCOME") { o.store.set({ key: o.key, status: "unknown", error, attempts }); return { status: "unknown", error, attempts, semantics }; }
+      if (unknown) { o.store.set({ key: o.key, status: "unknown", error, attempts }); return { status: "unknown", error, attempts, semantics }; }
       if (!error.retryable || i === max - 1) { o.store.set({ key: o.key, status: "failed", error, attempts }); return { status: "failed", error, attempts, semantics }; }
       await sleep((o.retry?.baseMs ?? 500) * 2 ** i);
     }

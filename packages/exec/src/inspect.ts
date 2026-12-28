@@ -65,8 +65,11 @@ async function getText(url: string, f: typeof fetch): Promise<string> {
 
 export async function inspectArtifact(manifestUrl: string, f: typeof fetch = fetch): Promise<Inspection> {
   const manifestText = await getText(manifestUrl, f);
-  const manifest = JSON.parse(manifestText);
-  const mv = validateManifest(manifest);
+  let parsed: unknown;
+  try { parsed = JSON.parse(manifestText); } catch (err: any) { throw new Error(`${manifestUrl} is not JSON: ${err.message}`); }
+  const mv = validateManifest(parsed);
+  // Fields are read from an object even when the document is not one; validation already reports that.
+  const manifest: any = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
   const manifest_validation = { ok: !!mv, errors: (validateManifest.errors ?? []).map((e) => `${e.instancePath || "/"} ${e.message}`) };
   // A peer that is not a URL is reported, not fatal: one bad entry must not hide the rest.
   const urlOrNull = (u: unknown, rel?: string) => { try { return new URL(String(u), rel); } catch { return null; } };
@@ -75,7 +78,7 @@ export async function inspectArtifact(manifestUrl: string, f: typeof fetch = fet
   for (const p of peers) if (!urlOrNull(p, manifestUrl)) manifest_validation.errors.push(`allowed_peers: ${String(p)} is not a URL`);
   manifest_validation.ok = manifest_validation.errors.length === 0;
   const networks: InspectedNetwork[] = [];
-  const documents: Record<string, unknown> = { [manifestUrl]: manifest };
+  const documents: Record<string, unknown> = { [manifestUrl]: parsed };
   const entries: any[] = mv ? manifest.networks : [];
   const base = new URL("./", manifestUrl).href;
   const moduleUrl = manifest.actions?.module ? new URL(manifest.actions.module, manifestUrl).href : null;
@@ -106,14 +109,19 @@ export async function inspectArtifact(manifestUrl: string, f: typeof fetch = fet
     let remote: string[] = [];
     let mcp: string[] = [];
     if (net) {
-      // Mirrors the engine's compile step: published links are merged before validation.
-      const config = { ...net, links: { ...(net.links ?? {}), ...(linksDoc?.networks?.[entry.name] ?? {}) } };
-      const v = validateNetwork(new AgentNetwork(config, entry.name));
-      errors.push(...v.errors);
-      warnings.push(...v.warnings);
-      remote = [...new Set<string>(v.externals.map((r: string) => (r.startsWith("/") ? resolveUrl(base, r) : r)))];
-      mcp = [...new Set<string>(v.mcps)];
-      if (!(net.tools ?? []).some((t: any) => t?.name === entry.front_man)) errors.push(`front agent ${entry.front_man} is not in the network`);
+      // Mirrors the engine's compile step: published links are merged before validation. The runtime's
+      // validator throws on some malformed documents; that is this network's error, not the inspection's.
+      try {
+        const config = { ...net, links: { ...(net.links ?? {}), ...(linksDoc?.networks?.[entry.name] ?? {}) } };
+        const v = validateNetwork(new AgentNetwork(config, entry.name));
+        errors.push(...v.errors);
+        warnings.push(...v.warnings);
+        remote = [...new Set<string>(v.externals.map((r: string) => (r.startsWith("/") ? resolveUrl(base, r) : r)))];
+        mcp = [...new Set<string>(v.mcps)];
+      } catch (err: any) {
+        errors.push(`the official runtime cannot read this network: ${err.message}`);
+      }
+      if (!(Array.isArray(net.tools) ? net.tools : []).some((t: any) => t?.name === entry.front_man)) errors.push(`front agent ${entry.front_man} is not in the network`);
     }
     for (const r of [...remote, ...mcp]) {
       const u = urlOrNull(r);
@@ -121,7 +129,7 @@ export async function inspectArtifact(manifestUrl: string, f: typeof fetch = fet
       if (!secureOrigin(u.href)) errors.push(`${u.href} is not HTTPS`);
       if (remote.includes(r) && u.origin !== new URL(base).origin && !allowed.includes(u.origin)) warnings.push(`${u.origin} is not in allowed_peers, so the runtime will refuse it`);
     }
-    const tools: any[] = net?.tools ?? [];
+    const tools: any[] = Array.isArray(net?.tools) ? net.tools.filter((t: any) => t && typeof t === "object") : [];
     const hash = await sha256(canonicalJson(net));
     documents[url] = net;
     networks.push({
@@ -131,7 +139,7 @@ export async function inspectArtifact(manifestUrl: string, f: typeof fetch = fet
     });
   }
   const moduleHash = moduleText == null ? null : await sha256(moduleText);
-  const manifestHash = await sha256(canonicalJson(manifest));
+  const manifestHash = await sha256(canonicalJson(parsed));
   const router = manifest.llm_router?.byok_router ?? manifest.llm_router?.base_url;
   return {
     schema: "fabric.inspection/1", manifest_url: manifestUrl, origin: new URL(manifestUrl).origin, retrieved_at: new Date().toISOString(),

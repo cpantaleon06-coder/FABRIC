@@ -16,7 +16,9 @@ hash-chained event log, and a failure at any step still produces a result and a 
    the official runtime's own `hocon.js` and `kernel.js`, with published links merged first,
    as the runtime does. It records origins, partners and MCP servers, and hashes everything
    with SHA-256 over canonical JSON. It never runs the module; when the module cannot be read
-   (usual for another origin), it says so, and both adapters refuse to run.
+   (usual for another origin), it says so, and both adapters refuse to run. A manifest that
+   is not an object, or a network the runtime's validator cannot read, is reported as that
+   document's validation error; the other networks are still inspected.
 3. `requirementsOf()` turns the network into structured capability requirements:
    `network.execute` always, `site.actions` when it calls the site's own actions,
    `http.origin` for partners and `mcp.tool` for MCP servers.
@@ -46,6 +48,7 @@ Two runtimes are registered, with different engines:
 | --- | --- | --- |
 | Engine | The official runtime, unmodified | Fabric's own (`direct-runtime.ts`): agents as tools and site actions in a plain OpenAI-compatible tool loop |
 | Runs in | The page of the site that publishes the network | Any JavaScript environment: the page, or Node (`pnpm engines`) |
+| Origins it runs | Only the networks of the page's own origin | Only the networks of the origin it was created for |
 | `network.execute` | Yes | Yes, restricted: its prompts and loop differ from the official runtime's |
 | `site.actions` | Loaded by the runtime from the site. Fabric checks the module hash before and after the run | Imported from the exact bytes whose hash the inspection recorded |
 | `http.origin` | Restricted to `allowed_peers`, with consent before each call | Not offered |
@@ -70,6 +73,8 @@ not imported into the page: it runs on its own site, reached as a partner.
   - A confirmed key returns its first result (`DUPLICATE_OPERATION`).
   - A key with an unknown outcome is not run again without a `reconcile` function.
   - Reads retry with exponential backoff; writes do not retry unless they are idempotent.
+  - A write that is not idempotent and fails without an `OperationError` saying how is
+    recorded as an unknown outcome, because the failure may have come after its effect.
   - Each result names its semantics: at-least-once for reads, idempotent effect, or
     at-most-once. Fabric never claims exactly-once.
 - **Timeout:** on `oaw-browser` a turn that times out is `OUTCOME_UNKNOWN`, since the
@@ -82,7 +87,7 @@ not imported into the page: it runs on its own site, reached as a partner.
 | 1. Structural | The result matches `fabric.result/1`. |
 | 2. Execution | The log exists and its chain holds. Envelope, runtime and network hash match. State transitions are legal. The final state equals the reported status. No operation is left pending. The payload hash matches. A payload alone never means success. |
 | 3. Provenance | Each source is recorded as declared by the agent, retrieved by the runtime, inspected now, or independently verified. Unreachable sources are never marked confirmed. |
-| 4. Deterministic | Pluggable validators: JSON Schema, required fields, numeric ranges, invariants and cross-field rules, referential integrity, execution conditions, and Fabric's exam grading. Each record has an id, version, input reference, result, reason and time. |
+| 4. Deterministic | Pluggable validators: JSON Schema, required fields, numeric ranges, invariants and cross-field rules, referential integrity, execution conditions, and Fabric's exam grading. Each record has an id, version, input reference, result, reason and time. The stage passes only when every validator passed; a FAIL fails it, and a CANNOT CHECK gives no verdict. With a CANNOT CHECK next to passes, the status is PARTIALLY_VERIFIED, never DETERMINISTICALLY_VERIFIED. |
 | 5. Independent | Pluggable oracles: code, authoritative source, agent, human, domain. An `agent` oracle's agreement is recorded as agreement only, never as proof. With no oracle, the stage says verification was not performed. The stage passes only when every claim is confirmed; a refutation fails it, and anything else (inconclusive, contested) gives no verdict. |
 | 6. Human | `APPROVED`, `REJECTED`, `NEEDS_REVISION` or `NOT_REVIEWED`, kept apart from the technical status. |
 

@@ -50,6 +50,8 @@ export type FabricError = {
 };
 
 export function fabricError(code: ErrorCode, description: string, o: { origin: string; execution_id?: string | null; evidence?: string[]; secrets?: string[] }): FabricError {
+  // Callers pass err.code from caught errors; a code that is not Fabric's must not break error reporting itself.
+  if (!Object.hasOwn(ERROR_CODES, code)) code = "EXECUTION_ERROR";
   const s = ERROR_CODES[code];
   return {
     code, category: s.category, description: scrub(description, o.secrets ?? []), origin: o.origin, execution_id: o.execution_id ?? null,

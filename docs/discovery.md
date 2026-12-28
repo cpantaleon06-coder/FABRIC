@@ -9,7 +9,8 @@ For a site URL, `probeSite()` reads three public files at the site base (the dir
 listed page), and nothing else:
 
 - `agent-manifest.json`, through `inspectArtifact()`: the same inspection *Run and verify*
-  uses, so a site found here can be opened there without a second set of rules. Networks are
+  uses, so a site found here can be opened there without a second set of rules. A malformed
+  manifest or network is reported with its problems, not as a failed probe. Networks are
   parsed and validated by the official runtime's own `hocon.js` and `kernel.js`, unchanged,
   with the site's `links.json` merged first, as the runtime's engine does.
 - `links.json`, when published.

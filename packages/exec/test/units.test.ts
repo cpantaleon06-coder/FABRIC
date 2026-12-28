@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { canResume, canTransition, compatibilityReport, createEnvelope, evaluateCompatibility, inspectArtifact, MemoryStore, OperationError, recheckArtifact, requirementsOf, runOperation, validateCheckpoint, validateEnvelope, browserRuntime, type Checkpoint } from "../src/index.ts";
+import { canResume, canTransition, fabricError, RuntimeRegistry, runLifecycle, compatibilityReport, createEnvelope, evaluateCompatibility, inspectArtifact, MemoryStore, OperationError, recheckArtifact, requirementsOf, runOperation, validateCheckpoint, validateEnvelope, browserRuntime, type Checkpoint } from "../src/index.ts";
 import { readPublic, SITE, siteFetch } from "./helpers.ts";
 
 const rt = browserRuntime({ version: "test", origin: SITE, createEngine: async () => ({}) }).inspect();
@@ -73,9 +73,26 @@ describe("execution state", () => {
     expect(validateCheckpoint(cp).ok).toBe(true);
     expect(validateCheckpoint({ ...cp, schema_version: 2 }).ok).toBe(false);
     expect(validateCheckpoint({ ...cp, messages: [] }).ok).toBe(false);
+    expect(canResume({ schema_version: 1 } as any, rt)).toMatchObject({ ok: false, reasons: expect.arrayContaining(["missing runtime"]) }); // reasons, not a crash
     const r = canResume({ ...cp, runtime: { id: "other", version: "1" }, pending: [{ id: "book", idempotency_key: "k", kind: "remote_agent", effect: "write", outcome: "unknown" }] }, rt);
     expect(r.ok).toBe(false);
     expect(r.reasons.join("|")).toMatch(/cannot resume.*migration from other.*reconcile first: book/);
+  });
+});
+
+describe("error reports", () => {
+  it("survive a caught error whose code is not Fabric's, such as a DOMException's number", () => {
+    expect(fabricError(18 as any, "insecure context", { origin: "t" })).toMatchObject({ code: "EXECUTION_ERROR", recovery: { action: "retry" } });
+    expect(fabricError("ECONNREFUSED" as any, "refused", { origin: "t" }).code).toBe("EXECUTION_ERROR");
+    expect(fabricError("toString" as any, "x", { origin: "t" }).code).toBe("EXECUTION_ERROR"); // not an inherited property either
+  });
+  it("let a lifecycle that meets such an error still record a failed run", async () => {
+    const registry = new RuntimeRegistry();
+    const crash = Object.assign(new Error("crypto unavailable"), { code: 18 });
+    registry.register({ ...browserRuntime({ version: "t", origin: SITE, createEngine: async () => ({}) }), prepare: async () => { throw crash; } });
+    const run = await runLifecycle({ manifestUrl: SITE + "agent-manifest.json", input: "hi", registry, runtimeId: "oaw-browser", initiatingOrigin: SITE, hooks: {}, fetch: siteFetch() });
+    expect(run.errors.at(-1)).toMatchObject({ code: "EXECUTION_ERROR", description: "crypto unavailable" });
+    expect(run.result!.status).toBe("FAILED");
   });
 });
 
@@ -96,5 +113,17 @@ describe("reliability", () => {
     expect([again.status, again.error?.code, writes]).toEqual(["unknown", "UNKNOWN_OUTCOME", 1]);
     const rec = await runOperation({ key: "w2", effect: "write", store, fn: async () => "no", reconcile: async () => ({ happened: true, result: "booking B-7" }) });
     expect([rec.status, rec.result]).toEqual(["confirmed", "booking B-7"]);
+  });
+
+  it("keeps a write that failed without saying how as unknown, so it is never repeated blindly", async () => {
+    const store = new MemoryStore();
+    let writes = 0;
+    const first = await runOperation({ key: "w3", effect: "write", store, fn: async () => { writes++; throw new Error("response body was not JSON"); } });
+    expect([first.status, first.error?.code]).toEqual(["unknown", "UNKNOWN_OUTCOME"]);
+    const second = await runOperation({ key: "w3", effect: "write", store, fn: async () => { writes++; return "booked twice"; } });
+    expect([second.status, writes]).toEqual(["unknown", 1]);
+    let reads = 0; // a read may be repeated: it has no effect
+    const read = await runOperation({ key: "r3", effect: "read", store, retry: { max: 2, baseMs: 0 }, sleep: async () => {}, fn: async () => { if (++reads < 2) throw new Error("glitch"); return "ok"; } });
+    expect([read.status, reads]).toEqual(["confirmed", 2]);
   });
 });

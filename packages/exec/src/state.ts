@@ -51,7 +51,7 @@ export function validateCheckpoint(c: any): { ok: boolean; errors: string[] } {
 export function canResume(c: Checkpoint, runtime: RuntimeInfo): { ok: boolean; reasons: string[] } {
   const reasons: string[] = [];
   const v = validateCheckpoint(c);
-  if (!v.ok) reasons.push(...v.errors);
+  if (!v.ok) return { ok: false, reasons: v.errors }; // the checks below read its fields
   if (!runtime.features.resume) reasons.push(`runtime ${runtime.id} cannot resume an execution`);
   if (c.runtime.id !== runtime.id) reasons.push(`migration from ${c.runtime.id} to ${runtime.id} is not supported`);
   if (!["PAUSED", "RECOVERABLE"].includes(c.status)) reasons.push(`a ${c.status} execution cannot resume`);

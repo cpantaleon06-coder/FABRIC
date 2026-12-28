@@ -82,5 +82,21 @@ describe("discovery", () => {
     expect(i.networks[0].dependencies.mcp).toEqual(["https://tools.example/mcp"]);
     expect(i.networks[1].validation.errors.join()).toMatch(/references missing tool 'ghost'/);
   });
-});
 
+  it("reports malformed manifests and networks instead of failing, and keeps the valid networks", async () => {
+    const entry = (name: string) => ({ name, hocon: `./${name}.json`, front_man: "lead" });
+    const good = JSON.stringify({ llm_config: { model_name: "m" }, tools: [{ name: "lead", function: { description: "Answers." }, instructions: "Answer.", tools: [] }] });
+    for (const m of ["null", "[]", '"x"', '{"networks":"x"}', '{"networks":[1]}']) {
+      const p = await probeSite(SITE, siteFetch({ "agent-manifest.json": m }));
+      expect([m, p.manifest.status]).toEqual([m, "read"]);
+      expect(p.manifest.reason).toMatch(/must be/);
+      expect(p.networks).toEqual([]);
+    }
+    const notJson = await probeSite(SITE, siteFetch({ "agent-manifest.json": "{" }));
+    expect([notJson.manifest.status, notJson.manifest.reason]).toEqual(["unreadable", expect.stringContaining("is not JSON")]);
+    const files = { "agent-manifest.json": JSON.stringify({ networks: [entry("broken"), entry("nulls"), entry("ok")] }), "broken.json": "{ tools: 5 }", "nulls.json": '{"tools":[null]}', "ok.json": good };
+    const p = await probeSite(SITE, siteFetch(files));
+    expect(p.networks.map((n) => [n.name, n.valid])).toEqual([["broken", false], ["nulls", false], ["ok", true]]);
+    expect(p.networks[0].problems.join()).toMatch(/cannot read this network|front agent/);
+  });
+});

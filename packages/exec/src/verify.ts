@@ -125,10 +125,12 @@ export async function verifyResult(o: { result: unknown; envelope: Envelope; eve
   });
   const failedRun = report.validations.filter((v) => v.result === "FAIL" && v.claims.length === 0); // execution-level validators
   const det = report.claims.map((c) => c.deterministic);
-  stages.push({ stage: "deterministic", ran: report.validations.length > 0, ok: report.validations.length ? report.validations.every((v) => v.result !== "FAIL") : null, detail: report.validations.length ? report.validations.map((v) => `${v.validator_id}@${v.version}: ${v.result} (${v.reason})`) : ["no validator configured"] });
+  // As for the independent stage: ok only when every validator passed; a CANNOT CHECK gives no verdict, never a pass.
+  const detOk = !report.validations.length ? null : report.validations.some((v) => v.result === "FAIL") ? false : report.validations.every((v) => v.result === "PASS") ? true : null;
+  stages.push({ stage: "deterministic", ran: report.validations.length > 0, ok: detOk, detail: report.validations.length ? report.validations.map((v) => `${v.validator_id}@${v.version}: ${v.result} (${v.reason})`) : ["no validator configured"] });
   if (failedRun.length || det.includes("failed")) path.to("VERIFICATION_FAILED");
   else if (!report.validations.length || det.every((d) => d === "not checked")) path.to("VERIFICATION_UNAVAILABLE");
-  else if (det.every((d) => d === "passed")) path.to("DETERMINISTICALLY_VERIFIED");
+  else if (det.every((d) => d === "passed") && detOk === true) path.to("DETERMINISTICALLY_VERIFIED");
   else path.to("PARTIALLY_VERIFIED");
 
   // ok is true only when every claim is confirmed, false when one is refuted, and null (no verdict) otherwise.

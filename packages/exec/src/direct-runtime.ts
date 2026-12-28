@@ -72,6 +72,8 @@ export function directRuntime(o: { origin: string; fetch?: typeof fetch; modelFe
       const n = inspection.networks.find((x) => x.name === network);
       if (!n) return { ok: false, errors: [`no network ${network} in the artifact`], warnings: [] };
       errors.push(...n.validation.errors);
+      // Another origin's network would choose the model router, so the runner's key would go where that site says.
+      if (inspection.origin !== home) errors.push(`${inspection.origin} is another origin: fabric-direct runs only the networks of ${home}`);
       if (n.dependencies.remote.length) errors.push(`calls other origins (${n.dependencies.remote.join(", ")}), which fabric-direct does not do`);
       if (n.dependencies.mcp.length) errors.push("calls MCP servers, which fabric-direct does not do");
       if (inspection.actions.module_error) errors.push(`the actions module could not be read (${inspection.actions.module_error})`);
