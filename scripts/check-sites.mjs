@@ -9,10 +9,10 @@
 // read: the checker stands in for the model, so it skips the real model request (P2).
 // Exit code 0 only when every site's result is PASS.
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import os from "node:os";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { findChrome } from "../e2e/lib.mjs";
 import { check, differences, publish, VENDORED } from "./runtime.mjs";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
@@ -37,17 +37,6 @@ function fetchChecker(ref) {
   }
   run("git", ["-C", CACHE, "fetch", "--quiet", "origin"]);
   run("git", ["-C", CACHE, "checkout", "--quiet", "--detach", ref]);
-}
-
-function findChrome() {
-  if (process.env.CHROME) return process.env.CHROME;
-  const base = path.join(os.homedir(), ".cache", "ms-playwright");
-  const dirs = existsSync(base) ? readdirSync(base).filter((d) => d.startsWith("chromium-")).sort().reverse() : [];
-  for (const d of dirs) {
-    const chrome = path.join(base, d, "chrome-linux64", "chrome");
-    if (existsSync(chrome)) return chrome;
-  }
-  throw new Error("No Chrome found. Set CHROME, or run: pnpm dlx playwright install chromium");
 }
 
 // Resolve once the server prints its first line, so the checker never hits a closed port.
