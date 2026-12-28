@@ -55,6 +55,9 @@ actually performed. FABRIC answers each of these with a separate, recorded resul
 
 ## Applications
 
+The official submission is `apps/web`; how it is deployed and checked is in
+`docs/deployment.md`.
+
 | Part | Responsibility | What it is not |
 | --- | --- | --- |
 | `apps/web` | The primary FABRIC application, for the hackathon submission. It shows discovery, inspection, compatibility, execution, verification, capsules and receipts. It is also an agent site, **Kestrel Parts**, so there is a network to run on the same page. | A product of its own: the shop is a demonstration environment. |

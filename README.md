@@ -87,7 +87,19 @@ is synthetic: Kestrel Parts and Ostrava Belts are not real businesses.
 `fabric_bench` network. `docs/architecture.md` has the full map of who does what, the
 demonstration in order, and which data is synthetic, benchmark reference or measured.
 
-Both pass the official checker (`conformance/check_site.mjs`, Stage 1).
+Both pass the official checker (`conformance/check_site.mjs`, Stage 1, pinned to the
+runtime's commit) when served on this machine. Neither is hosted yet, so production
+conformance is unverified.
+
+## Deployment
+
+The submission is `apps/web` (FABRIC, with the Kestrel Parts site), built to
+`apps/web/dist/` and served at the root of its own origin; Ostrava Belts (`apps/partner/`)
+goes on a second host name. `docs/deployment.md` lists the public files and their roles,
+the host settings (CORS only on the manifests, network files and `agent-facts.json`; the
+sandbox worker's CSP; no framing block on the partner's bridge), the verified local
+results, the checklist with the commands to verify a hosted site, and what still blocks
+hosting.
 
 ## Commands
 
@@ -153,7 +165,7 @@ bench           experiments and benchmarks on real models (Node, same runtime an
 e2e             browser checks with Playwright
 scripts         checker runner, static server, simulated machines (Docker), runtime copy and check
 vendor          the official browser runtime, the one tracked copy (agentic-web, unchanged)
-docs            architecture.md, exec.md, capsules.md, discovery.md
+docs            architecture.md, deployment.md, exec.md, capsules.md, discovery.md
 ```
 
 ## Packages
