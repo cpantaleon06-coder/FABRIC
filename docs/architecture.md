@@ -62,6 +62,7 @@ The official submission is `apps/web`; how it is deployed and checked is in
 | --- | --- | --- |
 | `apps/web` | The primary FABRIC application, for the hackathon submission. It shows discovery, inspection, compatibility, execution, verification, capsules and receipts. It is also an agent site, **Kestrel Parts**, so there is a network to run on the same page. | A product of its own: the shop is a demonstration environment. |
 | `apps/partner` | **Ostrava Belts**, an independent agent site on its own origin. It shows interaction between separately published agent sites, with consent and origin isolation. | A second FABRIC product, or part of FABRIC. |
+| `apps/web/model-service.js` | The hosted main site's model service: the only server code. It passes a visitor's model calls to Cloudflare Workers AI, with limits, so no key is needed. A local copy runs without it. | A place that stores chats, results or keys, or that decides a verdict. |
 | `packages/exec` | The reusable execution-assurance component. It imports no application code. In the repo it reads the official runtime's parser and validator from `vendor/agentic-web/runtime/` (third-party files, unchanged); the packed build carries its own copy. | Tied to the demo: it inspects any site that publishes an Open Agentic Web manifest. |
 | `packages/core` | Work capsules, exams graded by fixed code, passports, teams, credit and the ledger. | The execution record: that is the receipt, in `@fabric/exec`. |
 | `bench` | Experiment and benchmark scripts (Node): model comparison, credit, child teams, two engines, discovery of the public list. | An application, or the `fabric_bench` network. The network only shares the word. |
@@ -82,7 +83,8 @@ Where the two meet, and nowhere else:
 
 - `boot()` from `runtime/index.js`, called once by `main.tsx`.
 - Reads of the booted engine's public fields: `byokKey`, `routerOverride` and
-  `modelOverride` (Workbench, re-run), `mockLLM` and `publisherFundedLLM` (status line).
+  `modelOverride` (Workbench, re-run), `mockLLM` (status line) and `publisherFundedLLM`
+  (status line, Workbench, re-run: without a key, a run may start only when it is true).
   Nothing in `apps/web/src` writes them.
 - New `Engine` instances from `runtime/engine.js` for each Workbench run and each
   re-run, with the visitor's settings copied in. `packages/exec` and `packages/core` set

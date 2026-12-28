@@ -2,6 +2,8 @@
 
 **An open execution-assurance layer for the Agentic Web.**
 
+Live: https://fabric-kestrel.pages.dev/ (partner site: https://ostrava-belts.pages.dev/)
+
 FABRIC inspects published agent networks, evaluates runtime compatibility, enables controlled
 execution and produces evidence-rich execution records that can be independently inspected
 and verified.
@@ -64,6 +66,8 @@ so `node scripts/serve_site.mjs apps/partner --port 4174 --open-as localhost` se
 
 Open http://127.0.0.1:4173/, then add your own AI provider key in *AI model settings*
 (bring your own key). The key stays in your browser and goes only to the provider you chose.
+A hosted copy can pay for the model instead, so a visitor needs no key
+(`docs/deployment.md`, "Model calls the site pays for").
 To try the import, use the capsules the bench writes to `bench/results/<time>/capsules/`,
 or write one with `pnpm capsule command` (see `docs/capsules.md`).
 
@@ -121,8 +125,7 @@ is synthetic: Kestrel Parts and Ostrava Belts are not real businesses.
 demonstration in order, and which data is synthetic, benchmark reference or measured.
 
 Both pass the official checker (`conformance/check_site.mjs`, Stage 1, pinned to the
-runtime's commit) when served on this machine. Neither is hosted yet, so production
-conformance is unverified.
+runtime's commit), served on this machine and on the hosted addresses.
 
 ## Deployment
 
@@ -131,8 +134,7 @@ The submission is `apps/web` (FABRIC, with the Kestrel Parts site), built to
 goes on a second host name. `docs/deployment.md` lists the public files and their roles,
 the host settings (CORS only on the manifests, network files and `agent-facts.json`; the
 sandbox worker's CSP; no framing block on the partner's bridge), the verified local
-results, the checklist with the commands to verify a hosted site, and what still blocks
-hosting.
+and hosted results, the checklist to publish again, and what is still open.
 
 ## Commands
 
@@ -144,6 +146,7 @@ hosting.
 | `pnpm check` | Checks the vendored runtime against agentic-web at its commit, builds and serves both sites (each with its own copy of it) and runs the official checker on each. |
 | `pnpm pack-check` | Packs `@fabric/core` and `@fabric/exec`, installs both in an empty project with npm, uses them from plain Node and type-checks a TypeScript caller there. |
 | `scripts/vm.sh up` then `pnpm --filter @fabric/e2e e2e` | Runs each site in its own hardened Docker container and checks, in a real browser: the consent card, where the key goes, what the partner sees, tenant isolation, capsule import, re-run, repair and the ledger, discovery, and *Run and verify* on both runtimes with a signed receipt. `scripts/vm.sh down` stops them. |
+| `node scripts/host-sites.mjs --web https://MAIN --partner https://PARTNER` | Prepares the two folders to upload to a static host, with the real addresses and headers. Publishes nothing. See `docs/deployment.md`. |
 | `pnpm capsule command\|verify\|rerun\|passport` | The capsule CLI. See `docs/capsules.md`. |
 | `pnpm bench` | Runs the exams on one or more models and writes one capsule per run. |
 | `pnpm credit --model gemini:<model>` | Credit per tool (Shapley). |

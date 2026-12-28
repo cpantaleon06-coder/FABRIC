@@ -1,5 +1,6 @@
 // Re-run an exam capsule's check on the visitor's own model, in this browser, with the
-// official runtime and the visitor's own key, then grade it with the same fixed code.
+// official runtime and the visitor's own key (or the model the site pays for, when it does),
+// then grade it with the same fixed code.
 import { capsuleFromExamRun, examFor, runExamOnEngine, withAgentModel, withNetwork, type Capsule } from "@fabric/core";
 
 export class CannotRerun extends Error {}
@@ -11,7 +12,8 @@ export type Repair = { agent: string; model: string; parent: Capsule };
 export async function rerunOnMyModel(author: Capsule, booted: any, repair?: Repair): Promise<Capsule> {
   const found = await examFor(author);
   if (!found.exam) throw new CannotRerun(found.reason);
-  if (!booted?.byokKey || booted.byokKey === "demo") throw new CannotRerun("add your AI provider key in AI model settings first");
+  const hasKey = !!booted?.byokKey && booted.byokKey !== "demo";
+  if (!hasKey && !booted?.publisherFundedLLM) throw new CannotRerun("add your AI provider key in AI model settings first");
   if (author.check.kind !== "exam") throw new CannotRerun("not an exam check");
   const name = author.check.network_url.replace(/\/+$/, "").split("/").pop();
   const base = new URL("./", document.baseURI).href;
@@ -28,7 +30,7 @@ export async function rerunOnMyModel(author: Capsule, booted: any, repair?: Repa
   const ran = repair ? withAgentModel({ ...network, llm_config: { ...network.llm_config, model_name: myModel } }, repair.agent, repair.model) : network;
   const engine = new Engine({ originUrl: base, byokKey: booted.byokKey, routerOverride: booted.routerOverride, modelOverride: repair ? "" : booted.modelOverride });
   const run = await withNetwork(hoconUrl, ran, () => runExamOnEngine(engine, found.exam!, { secrets: [booted.byokKey] }));
-  const router = engine.routerOverride || manifest.llm_router?.byok_router || "";
+  const router = engine.top?.llm?.baseUrl; // the one this run called
   return capsuleFromExamRun(found.exam, run, {
     network: ran,
     networkUrl: base + name,

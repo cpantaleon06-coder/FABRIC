@@ -135,7 +135,7 @@ export function Workbench({ engine, target }: { engine: any; target?: { url: str
   const types = new Set<string>(run?.log.events.map((e) => e.type) ?? []);
   const state = run && lastStatus(run.log.events);
   const v = run?.verification;
-  const hasKey = !!engine?.byokKey && engine.byokKey !== "demo";
+  const canRun = engine?.publisherFundedLLM || (!!engine?.byokKey && engine.byokKey !== "demo");
 
   return (
     <section id="workbench" className="capsules" aria-labelledby="workbench-heading">
@@ -203,7 +203,7 @@ export function Workbench({ engine, target }: { engine: any; target?: { url: str
         <select id="exam-pick" value={examId} onChange={(e) => setExamId(e.target.value)}>{EXAMS.map((e) => <option key={e.id} value={e.id}>{e.id}: {e.title}</option>)}</select>
         <button onClick={execute} disabled={running || !engine}>{running ? "Running…" : "Inspect, run and verify"}</button>
       </div>
-      {!hasKey && <p className="note">Add your AI provider key in AI model settings to run. Without it the run is recorded as failed, with the reason.</p>}
+      {!canRun && <p className="note">Add your AI provider key in AI model settings to run. Without it the run is recorded as failed, with the reason.</p>}
       {run && (
         <div className="cell" id="monitor" aria-live="polite">
           <p>Execution <code>{run.execution_id}</code> on {run.envelope?.runtime.id ?? "no runtime"}. Status: <strong>{state ?? "NOT_STARTED"}</strong></p>

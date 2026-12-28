@@ -83,7 +83,7 @@ Unavailable or not run:
 - `pnpm engines`, `pnpm bench`, `pnpm credit`, `pnpm team` with a real model: not re-run in this
   phase (they spend provider quota). The engine code they use is covered by the unit tests above
   with a scripted provider.
-- A test in a clean browser on a hosted site: the sites are not hosted yet.
+- A test in a clean browser on a hosted site: done later, on 2026-12-28 (`docs/deployment.md`).
 
 ## 4. Reliability assessment
 
@@ -95,15 +95,14 @@ Unavailable or not run:
 | Capsule integrity | Good | Digest over canonical JSON; edits after sealing are detected; runs with no answer stay CANNOT CHECK. Capsules are not signed. |
 | Receipt consistency | Good | Hash chain, status and payload consistency, evidence references, and ECDSA signatures are tested, including recomputed hashes, swapped keys and malformed signatures. Integrity is not correctness: a consistent, signed receipt says who issued it and that it was not changed, not that the answer is true. |
 | Discovery reliability | Good after D1 to D3 | Malformed manifests and networks, declined origins, missing passports and other exam versions are tested. |
-| Integration quality | Good locally | Both sites pass the official checker; three end-to-end suites pass on two Docker containers. Not yet tested on a hosted site. |
+| Integration quality | Good locally | Both sites pass the official checker; three end-to-end suites pass on two Docker containers. Tested on the hosted sites on 2026-12-28 (`docs/deployment.md`). |
 
 ## 5. Remaining risks
 
 | Risk | Severity | Impact on the demonstration |
 | --- | --- | --- |
-| The sites are not hosted. The submission needs a public URL. Before hosting, the partner's local address must be replaced (network, manifest, `site-actions.js`) and the passport regenerated with the hosted URL. | High | Blocks submission; a local demonstration works. |
 | No screenshots, video or video script yet. | High | Required for submission. |
-| How judges reach a model at no cost is still an open decision. | High | Judges bring their own key today. |
+| Judges share a free allowance of 10,000 neurons a day, about 250 exams, and the limit for each visitor does not stop an attack. | Medium | When it runs out, the page asks for the judge's own key until 00:00 UTC. |
 | Child team result not measured (the last run hit HTTP 429 quota). | Medium | The README says it is not measured. |
 | Costs for the models used are not known (`null` in capsules). | Low | Shown as not known. |
 | Neither runtime offers MCP. | Low | Networks with MCP are refused before running. |
@@ -115,6 +114,6 @@ Unavailable or not run:
 
 - **Local demonstration: ready.** Every suite above passes, both sites pass the official checker,
   and the corrected defects have regression tests.
-- **Submission: not ready.** Hosting, the public URL, the screenshots and the narrated video are
-  still to do, and the no-cost model access for judges is undecided. None of these is a code
-  defect; all are required by the challenge.
+- **Submission: not ready.** The screenshots and the narrated video are still to do. Neither is a
+  code defect; the challenge requires both. Hosting and the no-cost model access for judges are
+  done (`docs/deployment.md`).

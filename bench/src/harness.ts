@@ -15,7 +15,8 @@ import { capsuleFromExamRun, runExamOnEngine, scrub, type Capsule, type Exam, ty
 export { scrub };
 
 export const ORIGIN = "http://127.0.0.1:8799";
-const SITE_DIR = fileURLToPath(new URL("../../apps/web/public/", import.meta.url));
+// FABRIC_SITE_DIR: the prepared folder of a hosted site (scripts/host-sites.mjs), whose network names the real partner.
+const SITE_DIR = process.env.FABRIC_SITE_DIR ? path.resolve(process.env.FABRIC_SITE_DIR) + path.sep : fileURLToPath(new URL("../../apps/web/public/", import.meta.url));
 
 export type ModelSetup = { id: string; baseUrl: string; model: string; key: string };
 export type Prices = Record<string, { input_per_mtok_usd: number | null; output_per_mtok_usd: number | null }>;
@@ -35,6 +36,14 @@ export function modelSetup(spec: string, env: NodeJS.ProcessEnv = repoEnv()): Mo
   const setup = { id: spec, key: env[`${P}_API_KEY`] ?? "", baseUrl: (env[`${P}_BASE_URL`] ?? "").replace(/\/$/, ""), model: modelOverride || env[`${P}_MODEL`] || "" };
   if (!setup.key || !setup.baseUrl || !setup.model) throw new Error(`Set ${P}_API_KEY, ${P}_BASE_URL and a model in .env`);
   return setup;
+}
+
+// The model a hosted site pays for, as its published files name it: no key, no override.
+export async function siteSetup(): Promise<ModelSetup> {
+  const read = async (f: string) => JSON.parse(await readFile(path.join(SITE_DIR, f), "utf8"));
+  const { llm_router, networks } = await read("agent-manifest.json");
+  if (llm_router.publisher_funded !== true) throw new Error("This site does not pay for a model: set FABRIC_SITE_DIR to a folder prepared by scripts/host-sites.mjs");
+  return { id: "site", key: "", baseUrl: llm_router.base_url, model: (await read(networks[0].hocon)).llm_config.model_name };
 }
 
 let installed = false;
@@ -80,7 +89,8 @@ export function installBrowserShim() {
 
 export async function runExam(setup: ModelSetup, exam: Exam, repeat: number, prices: Prices): Promise<RunRecord> {
   installBrowserShim();
-  const engine = new Engine({ originUrl: ORIGIN, byokKey: setup.key, routerOverride: setup.baseUrl, modelOverride: setup.model });
+  // Without a key the runtime takes the router and model from the site's own files.
+  const engine = new Engine({ originUrl: ORIGIN, ...(setup.key ? { byokKey: setup.key, routerOverride: setup.baseUrl, modelOverride: setup.model } : {}) });
   const run = await runExamOnEngine(engine, exam, {
     secrets: [setup.key],
     register: (e) => registerActions({ register: (definition: any) => e.actions.register({ base: e.top.base, network: e.top.network.name }, definition) }),
