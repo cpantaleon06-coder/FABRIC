@@ -108,6 +108,13 @@ export function browserRuntime(o: { version: string; origin: string; createEngin
       } finally {
         clearTimeout(timer);
       }
+      // The official runtime imports the actions module itself, so Fabric cannot pin its bytes.
+      // A second check after the run narrows the window: a change that is undone before it stays unseen.
+      const after = await recheckArtifact(inspection, f).catch((err) => ({ changed: true, changes: [`cannot fetch it again: ${err.message}`] }));
+      if (after.changed) {
+        to = "FAILED";
+        errors.push(fabricError("ARTIFACT_CHANGED", `changed during the run: ${after.changes.join(", ")}, so the answer may come from other code than was inspected`, { origin: info.id, execution_id: id }));
+      }
       const operations = operationsFrom(engine.trace?.events ?? [], inspection.provider_origin);
       for (const op of operations) await log.append("operation", info.id, op);
       for (const e of errors) await log.append("error", info.id, { code: e.code, description: e.description });

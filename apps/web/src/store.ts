@@ -1,5 +1,6 @@
 // Imported capsules and the visitor's re-runs, kept in this browser (IndexedDB), never sent anywhere.
 import type { Capsule, Grade } from "@fabric/core";
+import { generateSigningKey } from "@fabric/exec";
 
 export type Entry = {
   digest: string; // the author's capsule digest, the key
@@ -13,8 +14,12 @@ export type Entry = {
 
 const open = () =>
   new Promise<IDBDatabase>((resolve, reject) => {
-    const req = indexedDB.open("fabric", 1);
-    req.onupgradeneeded = () => req.result.createObjectStore("capsules", { keyPath: "digest" });
+    const req = indexedDB.open("fabric", 2);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains("capsules")) db.createObjectStore("capsules", { keyPath: "digest" });
+      if (!db.objectStoreNames.contains("keys")) db.createObjectStore("keys");
+    };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });
@@ -31,3 +36,18 @@ async function tx<T>(mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBRe
 export const listEntries = async () => (await tx<Entry[]>("readonly", (s) => s.getAll())).sort((a, b) => b.imported_at.localeCompare(a.imported_at));
 export const putEntry = (e: Entry) => tx("readwrite", (s) => s.put(e));
 export const deleteEntry = (digest: string) => tx("readwrite", (s) => s.delete(digest));
+
+// This browser's receipt signing key. The private key cannot be exported: it never leaves the browser.
+export async function browserSigningKey(): Promise<CryptoKeyPair> {
+  const db = await open();
+  const done = <T,>(r: IDBRequest<T>) => new Promise<T>((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+  try {
+    const found = await done<CryptoKeyPair | undefined>(db.transaction("keys").objectStore("keys").get("receipts"));
+    if (found) return found;
+    const keys = await generateSigningKey();
+    await done(db.transaction("keys", "readwrite").objectStore("keys").put(keys, "receipts"));
+    return keys;
+  } finally {
+    db.close();
+  }
+}

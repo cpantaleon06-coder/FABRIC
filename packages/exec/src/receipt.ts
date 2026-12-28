@@ -1,13 +1,14 @@
 // The execution receipt: what was asked, what ran, on which versions, what came out, which checks
 // passed and which could not run. verifyReceipt checks the record's consistency. A valid receipt
-// is not proof that the result is true, and an unsigned one proves nothing about its author.
+// is not proof that the result is true. A signature shows which key issued it (signing.ts).
 import { canonicalJson, sha256 } from "@fabric/core";
 import type { Envelope } from "./envelope.ts";
 import { lastStatus, verifyChain, type ExecEvent } from "./evidence.ts";
 import type { ResultContract } from "./result.ts";
 import type { VerificationReport } from "./verify.ts";
+import { checkSignature, signHash, type Signature } from "./signing.ts";
 
-export type Signature = { algorithm: string; key_id: string; value: string };
+export type { Signature };
 export type Receipt = {
   schema: "fabric.receipt/1";
   execution_id: string;
@@ -21,7 +22,7 @@ export type Receipt = {
   result: ResultContract;
   events: ExecEvent[];
   chain_head: string | null;
-  signature: Signature | null; // null: unsigned. Signing is a separate, later step.
+  signature: Signature | null; // null: unsigned
   receipt_hash: string;
 };
 
@@ -50,13 +51,17 @@ export async function buildReceipt(o: { envelope: Envelope; input: string; resul
   return { ...body, signature: null, receipt_hash: await hashBody(body) };
 }
 
-export type SignatureVerifier = (receiptHash: string, sig: Signature) => Promise<boolean>;
+// Sign a built receipt with the issuer's key. Editing it afterwards breaks the signature.
+export const signReceipt = async (r: Receipt, keys: CryptoKeyPair): Promise<Receipt> => ({ ...r, signature: await signHash(r.receipt_hash, keys) });
 
-export async function verifyReceipt(data: unknown, o: { verifySignature?: SignatureVerifier } = {}): Promise<{ valid: boolean; problems: string[]; notes: string[] }> {
+export type ReceiptCheck = { valid: boolean; problems: string[]; notes: string[]; signer: { key_id: string; trusted: boolean | null } | null };
+
+// trustedKeys: the key ids whose issuer you know. Without them, a valid signature still names its key.
+export async function verifyReceipt(data: unknown, o: { trustedKeys?: string[] } = {}): Promise<ReceiptCheck> {
   const r = data as Receipt;
   const problems: string[] = [];
   const notes = ["A valid receipt shows the record is consistent. It does not show that the result is true."];
-  if (r?.schema !== "fabric.receipt/1" || !Array.isArray(r.events) || !r.result?.artifact || !Array.isArray(r.result.evidence) || !r.envelope || !r.executed || !r.outcome) return { valid: false, problems: ["not a fabric.receipt/1 document"], notes };
+  if (r?.schema !== "fabric.receipt/1" || !Array.isArray(r.events) || !r.result?.artifact || !Array.isArray(r.result.evidence) || !r.envelope || !r.executed || !r.outcome) return { valid: false, problems: ["not a fabric.receipt/1 document"], notes, signer: null };
   const { receipt_hash, signature, ...body } = r;
   if ((await hashBody(body)) !== receipt_hash) problems.push("the receipt hash does not match its content");
   problems.push(...(await verifyChain(r.events, r.execution_id)));
@@ -69,8 +74,15 @@ export async function verifyReceipt(data: unknown, o: { verifySignature?: Signat
   if ((r.result.payload ? await sha256(r.result.payload.text) : null) !== r.outcome.payload_hash || r.result.payload_hash !== r.outcome.payload_hash) problems.push("the result payload does not match its reference");
   const hashes = new Set(r.events.map((e) => e.hash));
   if (r.result.evidence.some((h) => !hashes.has(h))) problems.push("the result cites events that are not in the log");
+  let signer: ReceiptCheck["signer"] = null;
   if (!signature) notes.push("Unsigned: integrity of the record can be checked, its author cannot.");
-  else if (!o.verifySignature) notes.push(`Signed with ${signature.algorithm}, but no verifier was given, so the signature was not checked.`);
-  else if (!(await o.verifySignature(receipt_hash, signature))) problems.push("the signature is not valid");
-  return { valid: problems.length === 0, problems, notes };
+  else {
+    const s = await checkSignature(receipt_hash, signature);
+    if (!s.valid) problems.push(s.problem!);
+    else {
+      signer = { key_id: signature.key_id, trusted: o.trustedKeys ? o.trustedKeys.includes(signature.key_id) : null };
+      notes.push(signer.trusted ? `Signed by a key you trust (${signature.key_id.slice(0, 19)}).` : `Signed by key ${signature.key_id.slice(0, 19)}${signer.trusted === false ? ", which is not one you trust" : ""}: the signature holds, but who owns the key is not known here.`);
+    }
+  }
+  return { valid: problems.length === 0, problems, notes, signer };
 }

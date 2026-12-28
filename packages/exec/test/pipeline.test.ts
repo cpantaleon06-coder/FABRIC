@@ -1,7 +1,8 @@
 // The lifecycle end to end, on a scripted test runtime registered through the same contract.
 import { EXAMS } from "@fabric/core";
 import { describe, expect, it } from "vitest";
-import { browserRuntime, examValidator, executionCondition, referentialIntegrity, RuntimeRegistry, runLifecycle, verifyReceipt, verifyResult, type Oracle, type RuntimeAdapter } from "../src/index.ts";
+import { canonicalJson, sha256 } from "@fabric/core";
+import { browserRuntime, examValidator, executionCondition, generateSigningKey, referentialIntegrity, RuntimeRegistry, runLifecycle, signReceipt, verifyReceipt, verifyResult, type Oracle, type RuntimeAdapter } from "../src/index.ts";
 import { SITE, siteFetch } from "./helpers.ts";
 
 // A test runtime: it runs nothing, it replays a scripted outcome through the adapter contract.
@@ -138,6 +139,17 @@ describe("adversarial", () => {
     expect(started).toBe(false);
   });
 
+  it("an artifact that changes while the official runtime runs fails the run", async () => {
+    let reads = 0;
+    const base = siteFetch();
+    const changing: typeof fetch = async (input, init) => (String(input).endsWith("site-actions.js") && reads++ >= 2 ? new Response("export function registerActions() {}") : base(input, init));
+    const engine = { loadTop: async () => {}, runTurn: async () => ({ text: good }), trace: { events: [] } };
+    const run = await go(browserRuntime({ version: "test", origin: SITE, createEngine: async () => engine, fetch: changing }), { fetch: changing });
+    expect(run.result!.status).toBe("FAILED");
+    expect(run.errors.map((e) => e.description).join()).toMatch(/changed during the run: actions module/);
+    expect(run.result!.payload!.text).toBe(good); // kept as evidence, not trusted
+  });
+
   it("a runtime that reports COMPLETED without finishing is caught by the log", async () => {
     const unfinished = adapterThat(async (log) => { await log.append("state", "adversary", { status: "RUNNING" }); return { status: "COMPLETED", output: good }; });
     const a = await go(unfinished);
@@ -189,5 +201,37 @@ describe("adversarial", () => {
     const stage = v.stages.find((s) => s.stage === "independent")!;
     expect(stage.ok).toBeNull();
     expect(stage.detail.join()).toMatch(/claim .*: inconclusive/);
+  });
+});
+
+describe("signed receipts", () => {
+  // An attacker who edits a receipt can recompute its hash; only a signature stops that.
+  const forge = async (r: any) => { const f = JSON.parse(JSON.stringify(r)); f.verification.status = "INDEPENDENTLY_VERIFIED"; const { receipt_hash: _h, signature: _s, ...body } = f; f.receipt_hash = await sha256(canonicalJson(body)); return f; };
+
+  it("an edited receipt with a recomputed hash passes unsigned, and fails once signed", async () => {
+    const run = await go(scripted(good));
+    expect((await verifyReceipt(await forge(run.receipt))).valid).toBe(true); // the limit of hashes alone
+    const keys = await generateSigningKey();
+    const signed = await signReceipt(run.receipt!, keys);
+    const ok = await verifyReceipt(JSON.parse(JSON.stringify(signed)));
+    expect(ok.valid).toBe(true);
+    expect(ok.signer).toMatchObject({ key_id: signed.signature!.key_id, trusted: null });
+    const forged = await verifyReceipt(await forge(signed));
+    expect(forged.valid).toBe(false);
+    expect(forged.problems).toContain("the signature is not valid");
+  });
+
+  it("names the signer's key, says whether you trust it, and refuses a swapped key", async () => {
+    const run = await go(scripted(good));
+    const mine = await generateSigningKey();
+    const other = await generateSigningKey();
+    const signed = await signReceipt(run.receipt!, mine);
+    const id = signed.signature!.key_id;
+    expect((await verifyReceipt(signed, { trustedKeys: [id] })).signer!.trusted).toBe(true);
+    expect((await verifyReceipt(await signReceipt(run.receipt!, other), { trustedKeys: [id] })).signer!.trusted).toBe(false);
+    const swapped = { ...signed, signature: { ...signed.signature!, public_key: (await signReceipt(run.receipt!, other)).signature!.public_key } };
+    expect((await verifyReceipt(swapped)).problems).toContain("the key id does not match the public key");
+    const relabelled = { ...swapped, signature: { ...swapped.signature, key_id: (await signReceipt(run.receipt!, other)).signature!.key_id } };
+    expect((await verifyReceipt(relabelled)).problems).toContain("the signature is not valid");
   });
 });

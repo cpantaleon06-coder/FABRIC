@@ -2,11 +2,12 @@
 // verification and receipt explorer. All logic lives in @fabric/exec; this file renders it.
 import { EXAMS } from "@fabric/core";
 import {
-  browserRuntime, buildReceipt, directRuntime, compatibilityReport, evaluateCompatibility, examValidator, inspectArtifact, referentialIntegrity, requirementsOf, RuntimeRegistry,
-  lastStatus, runLifecycle, verifyReceipt, verifyResult, type CompatibilityResult, type HumanReview, type Inspection, type LifecycleRun,
+  browserRuntime, buildReceipt, directRuntime, keyIdOf, publicKeyOf, signReceipt, compatibilityReport, evaluateCompatibility, examValidator, inspectArtifact, referentialIntegrity, requirementsOf, RuntimeRegistry,
+  lastStatus, runLifecycle, verifyReceipt, verifyResult, type CompatibilityResult, type HumanReview, type Receipt, type Inspection, type LifecycleRun,
 } from "@fabric/exec";
 import { useEffect, useMemo, useState } from "react";
 import { gate } from "./gate.ts";
+import { browserSigningKey } from "./store.ts";
 
 export const RUNTIME_VERSION = "2775370b5614"; // the official runtime commit in public/runtime/SOURCE.md
 // Lifecycle steps, by the event type that records each one.
@@ -51,6 +52,9 @@ export function Workbench({ engine, target }: { engine: any; target?: { url: str
   const [review, setReview] = useState<HumanReview["decision"]>("APPROVED");
   const [why, setWhy] = useState("");
   const [checked, setChecked] = useState<{ name: string; valid: boolean; problems: string[]; notes: string[] } | null>(null);
+  const [myKey, setMyKey] = useState<string | null>(null);
+  useEffect(() => { browserSigningKey().then((k) => publicKeyOf(k.publicKey)).then(keyIdOf).then(setMyKey).catch(() => setMyKey(null)); }, []);
+  const sign = async (r: Receipt | null) => (r ? signReceipt(r, await browserSigningKey()) : r);
 
   useEffect(() => {
     for (const r of runtimes) registry.get(r.id)!.health().then((h) => setHealth((x) => ({ ...x, [r.id]: (h.ok ? "Healthy: " : "Unhealthy: ") + h.detail })));
@@ -94,7 +98,7 @@ export function Workbench({ engine, target }: { engine: any; target?: { url: str
         validators: [examValidator(exam), referentialIntegrity],
         onEvent: (x) => setRun({ ...x, examId: exam.id }),
       });
-      setRun({ ...r, examId: exam.id });
+      setRun({ ...r, receipt: await sign(r.receipt), examId: exam.id });
       if (r.inspection) setInspection(r.inspection);
       if (r.compatibility) setCompat(r.compatibility);
     } catch (err) {
@@ -111,7 +115,7 @@ export function Workbench({ engine, target }: { engine: any; target?: { url: str
     const exam = EXAMS.find((x) => x.id === run.examId)!; // the exam that ran, not the one picked since
     const verification = await verifyResult({ result: run.result, envelope: run.envelope, events: run.log.events, validators: [examValidator(exam), referentialIntegrity], review: human });
     await run.log.append("review", "visitor", { decision: human.decision });
-    const receipt = await buildReceipt({ envelope: run.envelope, input: exam.prompt, result: run.result, events: run.log.events, report: verification });
+    const receipt = await sign(await buildReceipt({ envelope: run.envelope, input: exam.prompt, result: run.result, events: run.log.events, report: verification }));
     setRun({ ...run, verification, receipt });
   }
 
@@ -122,7 +126,7 @@ export function Workbench({ engine, target }: { engine: any; target?: { url: str
     } catch (err) {
       return setChecked({ name: file.name, valid: false, problems: [`not JSON: ${(err as Error).message}`], notes: [] });
     }
-    setChecked({ name: file.name, ...(await verifyReceipt(data)) });
+    setChecked({ name: file.name, ...(await verifyReceipt(data, { trustedKeys: myKey ? [myKey] : [] })) });
   }
 
   const net = inspection?.networks.find((n) => n.name === networkName) ?? inspection?.networks[0];
@@ -239,7 +243,7 @@ export function Workbench({ engine, target }: { engine: any; target?: { url: str
       <h3>Receipts</h3>
       {run?.receipt && (
         <div className="actions">
-          <span>Receipt <code>{run.receipt.receipt_hash.slice(0, 19)}</code>, {run.receipt.events.length} events, {run.receipt.signature ? "signed" : "unsigned"}.</span>
+          <span>Receipt <code>{run.receipt.receipt_hash.slice(0, 19)}</code>, {run.receipt.events.length} events, {run.receipt.signature ? <>signed by this browser's key <code>{run.receipt.signature.key_id.slice(0, 19)}</code></> : "unsigned"}.</span>
           <button onClick={() => download(`receipt-${run.execution_id}.json`, run.receipt)}>Download receipt</button>
         </div>
       )}

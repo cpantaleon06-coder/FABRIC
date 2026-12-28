@@ -17,3 +17,4 @@ export * from "./browser-runtime.ts";
 export * from "./lifecycle.ts";
 export * from "./discovery.ts";
 export * from "./direct-runtime.ts";
+export * from "./signing.ts";
