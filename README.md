@@ -24,7 +24,7 @@ check again).
 | **Passport** | `agent-facts.json` with NANDA AgentFacts fields. One score per agent, model and task type, built only from capsules whose seal holds and whose output re-grades to the claimed verdict. No global score. |
 | **Child teams** | Two teams under a new lead. The child is accepted only if it passes every exam; an exam with no answer to grade is *cannot check*, never a failure. |
 | **Policy** | A consent card before any partner site is contacted (official runtime). Sensitive fields are withheld in code, so no model sees them. |
-| **Run and verify** | Inspect a published network (hashes pinned), check runtime compatibility, run it through a runtime contract, verify the result in six separate stages with a label per claim, and export a receipt anyone can check. See `docs/exec.md`. |
+| **Run and verify** | Inspect a published network (hashes pinned), see which runtime can run it, run it on the official runtime or on Fabric's own engine, verify the result in six separate stages with a label per claim, and export a receipt signed by your browser's key that anyone can check. See `docs/exec.md`. |
 | **Discover** | Find agent sites (one URL or the challenge's public list), read their manifest, networks, partners and passport, and see which of their exams Fabric's fixed code can grade. Each other origin is read only after you allow it. Any site found opens in *Run and verify*. See `docs/discovery.md`. |
 | **Coding agents** | Claude Code or Codex can write a capsule whose check is a command (`pnpm capsule command`). The site shows how to re-run it; the browser never runs code. |
 
@@ -48,7 +48,8 @@ or write one with `pnpm capsule command` (see `docs/capsules.md`).
 ## The sites
 
 - `apps/web`: the main site (Kestrel Parts, a made-up parts shop). It publishes the
-  `fabric_bench` network, the official runtime, the capsule panel and the passport.
+  `fabric_bench` network (with a partner call), `fabric_desk` (the same assistant without
+  it), the official runtime, the capsule panel and the passport.
 - `apps/partner`: a second site on its own origin (Ostrava Belts). The main site calls it
   only after the visitor agrees on a consent card. The partner never sees the chat or the
   main site's instructions.
@@ -68,6 +69,7 @@ Both pass the official checker (`conformance/check_site.mjs`, Stage 1).
 | `pnpm credit --model gemini:<model>` | Credit per tool (Shapley). |
 | `pnpm team --model gemini:<model>` | Two parent teams and their child, with the exam gate. |
 | `pnpm discover` | Probes every site on the challenge's public list and writes a report. |
+| `pnpm engines --model gemini:<model>` | The 5 exams on `fabric_desk`, on the official runtime and on Fabric's own engine, graded by the same code. |
 
 The bench reads keys from a local `.env` (see `.env.example`). Keys are never written to
 results, capsules or the repository.
@@ -88,17 +90,22 @@ first measurement.
 - **Discovery** (2026-12-26 UTC, `pnpm discover`): of 335 sites on the public list, 330
   manifests were read, 321 have a network that passes the official runtime's own validation,
   156 call partner sites, and none publishes a passport (`agent-facts.json`) yet.
+- **Two engines** (2026-12-27 UTC, `pnpm engines`, `gemini-3.5-flash-lite`, network
+  `fabric_desk`, 5 exams, 3 repeats): the official runtime passed 15 of 15, Fabric's own
+  engine passed 15 of 15, and they gave the same verdict on all 15 exam runs. These exams are
+  easy for this model, so the result shows that the network runs the same on both engines,
+  not that the engines are equal on harder work.
 - **Cost**: not known for these models, so capsules record `null`.
 
 ## Modules
 
 | Module | State |
 | --- | --- |
-| Identity and trust | Agent fingerprint, capsule seal, passport with AgentFacts fields and per-task scores. Not signed. |
+| Identity and trust | Agent fingerprint, capsule seal, passport with AgentFacts fields and per-task scores, receipts signed with a per-browser key (ECDSA P-256). Capsules and the passport are not signed. |
 | Policy | Consent per partner origin (runtime), sensitive fields withheld in code, bounded composition (runtime depth and step limits). |
 | Orchestration | Repair with approval, child teams with an exam gate. |
 | Ledger | Family trees from capsule parents, recorded cost and tokens, Shapley credit (bench). |
-| Conformance | Official checker on both sites, plus five exams graded by code. |
+| Conformance | Official checker on both sites, plus five exams graded by code, on two runtimes. |
 | Discovery | Site list, probe of manifest, networks, partners and passport, exam matching by digest, one consent gate per origin, hand-off to *Run and verify*. |
 
 ## Layout
@@ -107,7 +114,7 @@ first measurement.
 apps/web        main site (React, Vite) and its public files (manifest, network, runtime)
 apps/partner    partner site (static)
 packages/core   capsule, seal, exams, run loop, credit, teams, passport, CLI
-packages/exec   discovery, runtime contract, artifact inspection, envelope, states, retries, verification, receipts
+packages/exec   discovery, runtime contract, two runtimes, artifact inspection, envelope, states, retries, verification, signed receipts
 bench           runs exams on real models (Node, same runtime and actions as the site)
 e2e             browser checks with Playwright
 scripts         checker runner, static server, simulated machines (Docker)
