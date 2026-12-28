@@ -3,6 +3,7 @@
 // browser's part: it serves the site's public files at a local origin and passes every
 // other request to the real network. Node cannot import the action module over HTTP, so
 // the served manifest leaves out actions.module and this file imports it from disk.
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,6 +21,21 @@ export type ModelSetup = { id: string; baseUrl: string; model: string; key: stri
 export type Prices = Record<string, { input_per_mtok_usd: number | null; output_per_mtok_usd: number | null }>;
 
 export type RunRecord = ExamRun & { model_id: string; model: string; repeat: number; cost_usd: number | null; attempt?: number };
+
+const ENV_FILE = new URL("../../.env", import.meta.url);
+function repoEnv() {
+  if (existsSync(ENV_FILE)) process.loadEnvFile(ENV_FILE);
+  return process.env;
+}
+
+// "provider" or "provider:model", with the provider's key, URL and default model from .env.
+export function modelSetup(spec: string, env: NodeJS.ProcessEnv = repoEnv()): ModelSetup {
+  const [provider, modelOverride] = spec.split(/:(.*)/s);
+  const P = provider.toUpperCase();
+  const setup = { id: spec, key: env[`${P}_API_KEY`] ?? "", baseUrl: (env[`${P}_BASE_URL`] ?? "").replace(/\/$/, ""), model: modelOverride || env[`${P}_MODEL`] || "" };
+  if (!setup.key || !setup.baseUrl || !setup.model) throw new Error(`Set ${P}_API_KEY, ${P}_BASE_URL and a model in .env`);
+  return setup;
+}
 
 let installed = false;
 let realFetch: typeof fetch = globalThis.fetch;
