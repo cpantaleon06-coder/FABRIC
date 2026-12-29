@@ -34,7 +34,7 @@ does not load. It stays so that the copy equals upstream. `vendor/agentic-web/ru
 the commit, the bundle's sha256 and how upstream builds it; `pnpm test` checks that hash, and
 `pnpm check` compares every file with upstream. CI runs both. The rest is ours, except
 four files copied from the challenge's repository and NANDA's: `scripts/serve_site.mjs` (static
-server), `apps/partner/bridge/action-bridge.html`, `apps/partner/assistant.css` and
+server), `apps/partner/bridge/action-bridge.html`, `apps/partner/assistant.css` (both sites use it) and
 `packages/core/src/vendor/agentfacts_schema.json`.
 
 ## Run it on your computer
