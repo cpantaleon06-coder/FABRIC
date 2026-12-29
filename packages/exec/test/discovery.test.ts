@@ -37,6 +37,22 @@ describe("discovery", () => {
     expect(await gate.decided()).toEqual([{ origin: "https://yes.example", allowed: true }, { origin: "https://no.example", allowed: false }]);
   });
 
+  it("refuses automatic redirects even when the caller requests them", async () => {
+    const gate = new OriginGate(() => true, async (_url, init) => {
+      expect(init?.redirect).toBe("error");
+      return new Response("{}");
+    });
+    await gate.fetch("https://allowed.example/agent-manifest.json", { redirect: "follow" });
+  });
+
+  it("checks the published version and prompt even when the digest matches", async () => {
+    const facts = await (await siteFetch()(SITE + "agent-facts.json")).json();
+    facts.fabric.exams[0].prompt = "Different instructions";
+    facts.fabric.exams[1].version = 1;
+    const p = await probeSite(SITE, siteFetch({ "agent-facts.json": JSON.stringify(facts) }));
+    expect(p.passport.exams.slice(0, 2).map(e => e.grading)).toEqual(["another version", "another version"]);
+  });
+
   it("reports a site's networks, partners, passport and the exams Fabric can grade", async () => {
     const p = await probeSite(SITE, siteFetch());
     expect(p.manifest).toMatchObject({ status: "read", actions_readable: true });

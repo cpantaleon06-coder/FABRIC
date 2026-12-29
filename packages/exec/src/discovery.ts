@@ -46,7 +46,7 @@ export class OriginGate {
       if (!this.decisions.has(origin)) this.decisions.set(origin, Promise.resolve(this.ask(origin)).catch(() => false));
       if (!(await this.decisions.get(origin))) throw new DeclinedError(origin);
     }
-    return this.f(input, { ...init, credentials: "omit", referrerPolicy: "no-referrer" });
+    return this.f(input, { ...init, credentials: "omit", referrerPolicy: "no-referrer", redirect: "error" });
   };
 }
 
@@ -97,7 +97,8 @@ export async function probeSite(siteUrl: string, f: typeof fetch): Promise<SiteP
     probe.passport.exams = await Promise.all((Array.isArray(fab.exams) ? fab.exams : []).filter(isObject).map(async (e: any): Promise<ExamMatch> => {
       const mine = EXAMS.find((x) => x.id === e.id);
       // The digest covers id, version and prompt; the grade is Fabric's code at that version.
-      const grading = !mine ? "unknown to Fabric" : (await examDigest(mine)) === e.digest ? "same as Fabric" : "another version";
+      const matches = mine && mine.version === e.version && mine.prompt === e.prompt && (await examDigest(mine)) === e.digest;
+      const grading = !mine ? "unknown to Fabric" : matches ? "same as Fabric" : "another version";
       return { id: String(e.id), version: Number(e.version), title: String(e.title ?? ""), digest: String(e.digest), grading };
     }));
   }

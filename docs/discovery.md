@@ -34,7 +34,8 @@ whom the network calls, what its passport says and which exams Fabric can grade.
 
 Every file Fabric reads from another origin goes through one `OriginGate` per page. It asks
 the visitor once per origin, by name, and remembers the answer for the page's life. Requests
-carry no cookies and no referrer, and never a key or chat text. A declined origin is not
+carry no cookies and no referrer, and never a key or chat text. Automatic redirects are blocked.
+Use the final site address so its origin can be approved directly. A declined origin is not
 contacted; the probe reports it as declined. *Run and verify* uses the same gate. Partner
 agents keep the official runtime's own consent card.
 
