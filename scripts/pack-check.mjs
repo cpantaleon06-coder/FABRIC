@@ -41,7 +41,7 @@ if (!at(direct, "fabric_desk").feasible || at(direct, "fabric_bench").feasible) 
 if (at(browserRuntime({ version: "x", origin: "https://other.test/", createEngine: async () => ({}) }), "fabric_desk").feasible) fail("another origin's network was called feasible");
 const exam = EXAMS.find((e) => e.id === "E2-lookup");
 const network = JSON.parse(readFileSync(PUBLIC + "fabric_bench.network.json", "utf8"));
-const runRecord = { exam: exam.id, started_at: "2026-12-25T10:00:00.000Z", duration_ms: 1, verdict: "PASS", reason: "", answer: "QK-12 costs 42.50 and comes from Brannock & Vale.", error: null, model_calls: 1, resp_models: ["m"], prompt_tokens: null, completion_tokens: null, tool_calls: [], trace_errors: [] };
+const runRecord = { exam: exam.id, started_at: "2026-12-25T10:00:00.000Z", duration_ms: 1, verdict: "PASS", reason: "", answer: '{"sku":"QK-12","unit_price_cents":4250,"supplier":"Brannock & Vale"}', error: null, model_calls: 1, resp_models: ["m"], prompt_tokens: null, completion_tokens: null, tool_calls: [], trace_errors: [] };
 const capsule = await capsuleFromExamRun(exam, runRecord, { network, networkUrl: SITE + "fabric_bench", model: "m", author: { agent: "outside" } });
 const v = await verifyCapsule(capsule);
 if (!v.ok || !v.intact) fail("a capsule made outside the repo does not verify");

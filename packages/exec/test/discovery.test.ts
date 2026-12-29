@@ -44,6 +44,8 @@ describe("discovery", () => {
     expect(p.passport.status).toBe("valid");
     expect(p.passport.exams.map((e) => e.grading)).toEqual(Array(5).fill("same as Fabric"));
     expect(p.passport.scores.length).toBe(5);
+    expect(p.passport.exams.find((e) => e.id === "E2-lookup")).toMatchObject({ version: 2, grading: "same as Fabric" });
+    expect(p.passport.scores.find((s) => s.task === "E2-lookup")).toMatchObject({ passed: 3, failed: 0, cannot_check: 0 });
   });
 
   it("tells apart a missing passport, another exam version and a declined origin", async () => {

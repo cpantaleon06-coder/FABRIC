@@ -47,7 +47,7 @@ describe("fabric-direct", () => {
 
   it("runs the lead, a site action and the exam's fixed grading, and keeps the key with the provider", async () => {
     const seen: Seen[] = [];
-    const f = world((b) => (b.messages.at(-1).role === "user" ? call("website_lookup_part", { sku: "QK-12" }) : { content: `From the shop: ${lastTool(b)}. QK-12 costs 42.50 euros, supplied by Brannock & Vale.` }), { seen });
+    const f = world((b) => (b.messages.at(-1).role === "user" ? call("website_lookup_part", { sku: "QK-12" }) : { content: '{"sku":"QK-12","unit_price_cents":4250,"supplier":"Brannock & Vale"}' }), { seen });
     const run = await go(f);
     expect(run.result!.status).toBe("COMPLETED");
     expect(run.verification!.status).toBe("DETERMINISTICALLY_VERIFIED");
@@ -163,7 +163,7 @@ describe("fabric-direct", () => {
   it("a site action that throws gives a partial result, never a verified one", async () => {
     const broken = 'export function registerActions(r) { r.register({ name: "lookup_part", description: "x", execute() { throw new Error("shop down"); } }); }';
     const seen: Seen[] = [];
-    const run = await go(world((b) => (b.messages.at(-1).role === "user" ? call("website_lookup_part", { sku: "QK-12" }) : { content: "QK-12 costs 42.50 euros, supplied by Brannock & Vale." }), { seen, over: { "site-actions.js": broken } }));
+    const run = await go(world((b) => (b.messages.at(-1).role === "user" ? call("website_lookup_part", { sku: "QK-12" }) : { content: '{"sku":"QK-12","unit_price_cents":4250,"supplier":"Brannock & Vale"}' }), { seen, over: { "site-actions.js": broken } }));
     expect(lastTool(seen[1].body)).toBe("Error: shop down");
     expect(run.result!.status).toBe("PARTIALLY_COMPLETED");
     expect(run.errors.map((e) => e.code)).toContain("PARTIAL_RESULT");
