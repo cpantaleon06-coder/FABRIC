@@ -112,6 +112,7 @@ try {
   const repaired = JSON.parse(readFileSync(await rd.path(), "utf8"));
   const mineU = JSON.parse(readFileSync(await md.path(), "utf8"));
   const rv = await verifyCapsule(repaired);
+  check("the exported attempt and repair name their actual verdicts", mineU.claim.endsWith("Result: FAIL.") && repaired.claim.endsWith("Result: PASS."));
   check("the repair capsule is sealed, a child of your run, with its own network digest", rv.ok && rv.intact && repaired.parent === mineU.digest && mineU.parent === unsupported.digest && repaired.setup.network_digest !== mineU.setup.network_digest, repaired.claim);
 
   // Ledger: the same three capsules as one family, read from their parents.

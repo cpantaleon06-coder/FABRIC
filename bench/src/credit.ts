@@ -3,10 +3,10 @@
 // v(S) = exams passed when the lead may call only the tools in S. 2^n coalitions x exams x repeats runs.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
-import { EXAMS, shapley, withNetwork, withoutTools } from "@fabric/core";
+import { EXAMS, shapley, withoutTools } from "@fabric/core";
 import { installBrowserShim, modelSetup, ORIGIN, runExam, scrub } from "./harness.ts";
 
-installBrowserShim(); // before withNetwork, which wraps the shim's fetch
+installBrowserShim();
 
 const ROOT = new URL("../../", import.meta.url);
 const { values: a } = parseArgs({ options: { model: { type: "string", default: "gemini" }, players: { type: "string" }, repeats: { type: "string", default: "1" }, "delay-ms": { type: "string", default: "3000" } } });
@@ -34,10 +34,11 @@ const values = await shapley(players, async (coalition) => {
   for (let r = 1; r <= repeats; r++) {
     for (const exam of EXAMS) {
       // A run with no answer (provider busy) is tried again; one still without is counted and flagged.
-      let rec = await withNetwork(hocon, net, () => runExam(setup, exam, r, {}));
+      const pin = { name: entry.name, url: hocon, document: net };
+      let rec = await runExam(setup, exam, r, {}, pin);
       for (let t = 0; rec.verdict === "CANNOT CHECK" && t < 2; t++) {
         await new Promise((ok) => setTimeout(ok, 60000));
-        rec = await withNetwork(hocon, net, () => runExam(setup, exam, r, {}));
+        rec = await runExam(setup, exam, r, {}, pin);
       }
       if (rec.verdict === "CANNOT CHECK") cannot++;
       passes += rec.verdict === "PASS" ? 1 : 0;

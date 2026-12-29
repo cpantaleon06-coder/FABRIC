@@ -44,9 +44,10 @@ hash-chained event log, and a failure at any step still produces a result and a 
    runtime, capabilities, schemas, constraints, timeout, limits, policies, origin and
    expiry. `validateEnvelope()` refuses any field that could hold a key, password, token,
    history or reasoning, and any known secret value.
-6. The runtime adapter prepares and runs the network on the network document as inspected. The
-   official runtime always runs the first network of a manifest, so the adapter serves it the
-   inspected manifest with the chosen network first.
+6. The runtime adapter prepares and runs the network on the network document as inspected.
+   The official runtime adapter checks the manifest at compile time and serves the chosen
+   network at a temporary URL scoped to that engine. Concurrent runs have independent
+   network documents, including when they select the same published URL.
    The log decides the outcome: if the runtime reports a status its log does not end in,
    the run gets `INTEGRITY_MISMATCH`, and a log left open becomes `OUTCOME_UNKNOWN`.
 7. `verifyResult()` runs the six verification stages, then `buildReceipt()` writes the

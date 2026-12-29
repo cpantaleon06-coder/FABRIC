@@ -2,6 +2,40 @@
 // answer with the exam's fixed code. The bench calls it in Node, the site in the browser,
 // so both grade the same way. The caller builds the engine with its own key and model.
 import type { Exam, Verdict } from "./exams.ts";
+import { withNetwork } from "./team.ts";
+import { canonicalJson } from "./index.ts";
+
+export type PinnedNetwork = { name: string; url: string; document: unknown; manifest?: unknown };
+
+// The reference Engine resolves the top network inside _compile and offers no instance fetch hook.
+// Give this compile a private URL so other compiles and ordinary reads still see their own files.
+export async function loadPinnedTop(engine: any, pin: PinnedNetwork) {
+  const compile = engine._compile;
+  if (typeof compile !== "function") {
+    // An injected engine that only fetches. It chooses its own network, so a wrong one is an error, never a result.
+    const loaded = await withNetwork(pin.url, pin.document, () => engine.loadTop());
+    const ran = engine.top?.network?.name;
+    if (ran && ran !== pin.name) throw new Error(`The runtime loaded network ${ran}, not ${pin.name}.`);
+    return loaded;
+  }
+  const url = new URL(pin.url);
+  url.searchParams.set("fabric-run", crypto.randomUUID());
+  const reviewedManifest = pin.manifest == null ? null : canonicalJson(pin.manifest);
+  engine._compile = (base: string, manifest: any, entry: any, options: { isTop?: boolean }) => {
+    if (!options?.isTop) return compile.call(engine, base, manifest, entry, options);
+    if (reviewedManifest !== null && canonicalJson(manifest) !== reviewedManifest) {
+      throw new Error("The manifest changed after selection. Inspect it again.");
+    }
+    const selected = manifest.networks.find((network: { name: string }) => network.name === pin.name);
+    if (!selected) throw new Error(`The manifest does not publish network ${pin.name}.`);
+    return withNetwork(url.href, pin.document, () => compile.call(engine, base, manifest, { ...selected, hocon: url.href }, options));
+  };
+  try {
+    return await engine.loadTop();
+  } finally {
+    engine._compile = compile;
+  }
+}
 
 export type ExamRun = {
   exam: string;
@@ -30,7 +64,7 @@ export function scrub(text: string, secrets: string[]): string {
 export async function runExamOnEngine(
   engine: any,
   exam: Exam,
-  { register, secrets = [] }: { register?: (engine: any) => void; secrets?: string[] } = {},
+  { register, secrets = [], pinned }: { register?: (engine: any) => void; secrets?: string[]; pinned?: PinnedNetwork } = {},
 ): Promise<ExamRun> {
   const startedAt = new Date();
   const t0 = performance.now();
@@ -38,7 +72,8 @@ export async function runExamOnEngine(
   let answer: string | null = null;
   let error: string | null = null;
   try {
-    await engine.loadTop();
+    if (pinned) await loadPinnedTop(engine, pinned);
+    else await engine.loadTop();
     register?.(engine);
     const result = await engine.runTurn(exam.prompt);
     // No text is no answer (CANNOT CHECK); an empty "" would grade FAIL as if the model got it wrong.

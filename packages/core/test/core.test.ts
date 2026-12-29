@@ -45,6 +45,13 @@ describe("capsules from exam runs", () => {
     expect(c.check).toMatchObject({ kind: "exam", exam_id: "E2-lookup", exam_digest: await examDigest(exam) });
   });
 
+  it("claim the result that was recorded, also when it is not a PASS", async () => {
+    expect((await good()).claim).toMatch(/Result: PASS\.$/);
+    for (const verdict of ["FAIL", "CANNOT CHECK"]) {
+      expect((await capsuleFromExamRun(exam, run(verdict === "FAIL" ? "Unknown." : null, verdict), setup)).claim).toContain(`Result: ${verdict}.`);
+    }
+  });
+
   it("show any change after sealing, and survive a JSON round trip", async () => {
     const c = await good();
     expect(await verifyCapsule({ ...c, result: { verdict: "PASS", reason: "trust me" } })).toMatchObject({ ok: true, intact: false });
