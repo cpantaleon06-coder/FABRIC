@@ -4,10 +4,10 @@
 // shortcut: both parents are cut from this site's network (parts / accounts); teams from two sites need the partner's actions served locally.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
-import { childGate, combineTeams, EXAMS, renameAgent, withNetwork, withoutTools } from "@fabric/core";
+import { childGate, combineTeams, EXAMS, renameAgent, withoutTools } from "@fabric/core";
 import { capsuleForRun, installBrowserShim, modelSetup, ORIGIN, runExam, scrub, type RunRecord } from "./harness.ts";
 
-installBrowserShim(); // before withNetwork, which wraps the shim's fetch
+installBrowserShim();
 const ROOT = new URL("../../", import.meta.url);
 const { values: a } = parseArgs({ options: { model: { type: "string", default: "gemini" }, "delay-ms": { type: "string", default: "3000" } } });
 const setup = modelSetup(a.model!);
@@ -29,11 +29,10 @@ const delay = Number(a["delay-ms"]);
 const rows: string[] = [];
 const results: Record<string, RunRecord[]> = {};
 for (const { label, t } of teams) {
-  // Node imports no site module: the harness registers the actions itself, as its shim does.
-  const m = { ...manifest, actions: { ...manifest.actions, module: undefined }, networks: [{ ...entry, front_man: t.front }] };
+  const pin = { name: entry.name, url: new URL(entry.hocon, ORIGIN + "/").href, document: t.network };
   results[label] = [];
   for (const exam of EXAMS) {
-    const run = () => withNetwork(`${ORIGIN}/agent-manifest.json`, m, () => withNetwork(new URL(entry.hocon, ORIGIN + "/").href, t.network, () => runExam(setup, exam, 1, {})));
+    const run = () => runExam(setup, exam, 1, {}, pin);
     let rec = await run();
     for (let i = 0; rec.verdict === "CANNOT CHECK" && i < 2; i++) { await new Promise((ok) => setTimeout(ok, 60000)); rec = await run(); }
     results[label].push(rec);
@@ -48,7 +47,7 @@ const gates = Object.fromEntries(Object.entries(results).map(([k, r]) => [k, chi
 const out = new URL(`bench/results/team-${new Date().toISOString().replace(/[:.]/g, "-")}/`, ROOT);
 await mkdir(new URL("capsules/", out), { recursive: true });
 for (const [i, rec] of results.child.entries()) {
-  const c = await capsuleForRun(rec, EXAMS[i], setup, { network: child, claim: `The child team of parts and accounts gives a passing answer to exam ${rec.exam} on ${setup.model}.` });
+  const c = await capsuleForRun(rec, EXAMS[i], setup, { network: child, claim: `Child team of parts and accounts on ${setup.model}, exam ${rec.exam}. Result: ${rec.verdict}.` });
   await writeFile(new URL(`capsules/child-${rec.exam}.capsule.json`, out), JSON.stringify(JSON.parse(scrub(JSON.stringify(c), [setup.key])), null, 2) + "\n");
 }
 const GATE = { PASS: "accepted", FAIL: "not accepted", "CANNOT CHECK": "cannot check (no answer to grade)" };

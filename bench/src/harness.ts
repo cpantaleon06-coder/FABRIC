@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { Engine } from "../../vendor/agentic-web/runtime/engine.js";
 // @ts-ignore: plain JavaScript module without types
 import { registerActions } from "../../apps/web/public/site-actions.js";
-import { capsuleFromExamRun, runExamOnEngine, scrub, type Capsule, type Exam, type ExamRun } from "@fabric/core";
+import { capsuleFromExamRun, runExamOnEngine, scrub, type Capsule, type Exam, type ExamRun, type PinnedNetwork } from "@fabric/core";
 export { scrub };
 
 export const ORIGIN = "http://127.0.0.1:8799";
@@ -87,11 +87,12 @@ export function installBrowserShim() {
   };
 }
 
-export async function runExam(setup: ModelSetup, exam: Exam, repeat: number, prices: Prices): Promise<RunRecord> {
+export async function runExam(setup: ModelSetup, exam: Exam, repeat: number, prices: Prices, pinned?: PinnedNetwork): Promise<RunRecord> {
   installBrowserShim();
   // Without a key the runtime takes the router and model from the site's own files.
   const engine = new Engine({ originUrl: ORIGIN, ...(setup.key ? { byokKey: setup.key, routerOverride: setup.baseUrl, modelOverride: setup.model } : {}) });
   const run = await runExamOnEngine(engine, exam, {
+    pinned,
     secrets: [setup.key],
     register: (e) => registerActions({ register: (definition: any) => e.actions.register({ base: e.top.base, network: e.top.network.name }, definition) }),
   });

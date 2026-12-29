@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { buildPassport, capsuleFromExamRun, EXAMS, examDigest, validatePassport } from "../src/index.ts";
+import { buildPassport, capsuleFromExamRun, EXAMS, examDigest, sealCapsule, validatePassport } from "../src/index.ts";
 
 const site = new URL("../../../apps/web/public/", import.meta.url);
 const manifest = JSON.parse(readFileSync(new URL("agent-manifest.json", site), "utf8"));
@@ -28,5 +28,14 @@ describe("passport", () => {
     const busy = await buildPassport({ manifest, network, siteUrl: "https://site.test/", capsules: [await make("CANNOT CHECK", null)] });
     expect(busy.fabric.scores.map((s) => [s.cannot_check, s.score])).toEqual([[1, null]]); // counted as unchecked, not left out
     expect(p.fabric.exams[0].digest).toBe(await examDigest(EXAMS.find((e) => e.id === "E2-lookup")!));
+  });
+  it("leaves out capsules of another version of an exam, unavailable runs included", async () => {
+    const old = await Promise.all([make("PASS", good), make("CANNOT CHECK", null)].map(async (input) => {
+      const c = await input;
+      return sealCapsule({ ...c, check: { ...c.check, exam_digest: "sha256:" + "0".repeat(64) } as typeof c.check });
+    }));
+    const p = await buildPassport({ manifest, network, siteUrl: "https://site.test/", capsules: [...old, await make("PASS", good)] });
+    expect(p.fabric.scores).toMatchObject([{ passed: 1, cannot_check: 0 }]);
+    expect(p.fabric.excluded).toHaveLength(2);
   });
 });

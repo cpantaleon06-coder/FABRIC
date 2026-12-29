@@ -1,6 +1,6 @@
 // Fabric core: the work capsule, its seal and its checks. Runs in the browser and in Node.
 //
-// A capsule says "this work passes this check on my setup". A receiver can test that claim
+// A capsule records the result of a check on the author's setup. A receiver can test that claim
 // three ways, from cheapest to strongest:
 //   1. verifyCapsule: the capsule is well formed and unchanged since it was written;
 //   2. regrade: the check's fixed code, applied here to the author's own output, gives the
@@ -150,7 +150,7 @@ export async function capsuleFromExamRun(exam: Exam, run: ExamRun, setup: ExamSe
     created_at: new Date().toISOString(),
     ...(setup.parent ? { parent: setup.parent } : {}),
     ...(setup.author ? { author: setup.author } : {}),
-    claim: setup.claim ?? `The ${name} network gives a passing answer to exam ${exam.id} (${exam.title}) on ${setup.model}.`,
+    claim: setup.claim ?? `${name} on ${setup.model}, exam ${exam.id} (${exam.title}). Result: ${run.verdict}.`,
     // No answer means no text: regrading then says CANNOT CHECK, as the run did. An empty "" would grade FAIL.
     output: answer == null ? { files: [] } : { text: answer },
     evidence: [

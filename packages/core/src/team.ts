@@ -5,7 +5,6 @@ import { networkDigest } from "./index.ts"; // used only inside functions, so th
 //     only for a few players (2^n coalitions, each measured by real exam runs).
 //   withoutTools / withAgentModel: the network a coalition or a repair runs.
 //   withNetwork: run fn while the network file at url is served as `network`.
-//   networkFirst: a manifest with one network first, the one the official runtime runs.
 
 export async function shapley(players: string[], value: (coalition: string[]) => Promise<number> | number): Promise<Record<string, number>> {
   const n = players.length;
@@ -72,13 +71,6 @@ export async function withNetwork<T>(url: string, network: unknown, fn: () => Pr
     if (!overrides.length) { globalThis.fetch = realFetch!; realFetch = null; }
   }
 }
-
-// The official runtime always runs the first network its manifest names, so a run of another one is
-// served (withNetwork) a manifest that names it first.
-export const networkFirst = (manifest: any, name: string): any => ({
-  ...manifest,
-  networks: [...manifest.networks.filter((n: any) => n.name === name), ...manifest.networks.filter((n: any) => n.name !== name)],
-});
 
 // Rename an agent and every reference to it.
 export function renameAgent(network: any, from: string, to: string): any {

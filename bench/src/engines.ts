@@ -6,7 +6,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { EXAMS, withNetwork, type Exam } from "@fabric/core";
+import { EXAMS, type Exam } from "@fabric/core";
 import { directRuntime, examValidator, referentialIntegrity, RuntimeRegistry, runLifecycle } from "@fabric/exec";
 import { installBrowserShim, modelSetup, ORIGIN, runExam, scrub } from "./harness.ts";
 
@@ -17,8 +17,7 @@ const setup = modelSetup(a.model!);
 installBrowserShim();
 const SITE_DIR = fileURLToPath(new URL("apps/web/public/", ROOT));
 const desk = JSON.parse(await readFile(path.join(SITE_DIR, "fabric_desk.network.json"), "utf8"));
-// The official engine runs the site's first network; fabric_desk is served in its place.
-const officialUrl = `${ORIGIN}/fabric_bench.network.json`;
+const officialPin = { name: "fabric_desk", url: `${ORIGIN}/fabric_desk.network.json`, document: desk };
 // fabric-direct reads the site's files as published, actions module included, from its own origin.
 const DIRECT_SITE = "http://127.0.0.1:8798/";
 const siteFiles = (async (input: any) => {
@@ -34,7 +33,7 @@ type Row = { engine: string; exam: string; repeat: number; verdict: string; reas
 const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 
 async function official(exam: Exam, r: number): Promise<Row> {
-  const rec = await withNetwork(officialUrl, desk, () => runExam(setup, exam, r, {}));
+  const rec = await runExam(setup, exam, r, {}, officialPin);
   return { engine: "oaw official", exam: exam.id, repeat: r, verdict: rec.verdict, reason: rec.reason };
 }
 async function direct(exam: Exam, r: number, receipts: string): Promise<Row> {

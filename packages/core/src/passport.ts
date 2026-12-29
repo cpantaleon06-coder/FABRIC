@@ -21,6 +21,7 @@ export function validatePassport(data: unknown): { ok: true } | { ok: false; err
 export async function scoreCapsules(agent: string, files: unknown[]): Promise<{ scores: Score[]; excluded: { capsule: string; reason: string }[] }> {
   const groups = new Map<string, Score>();
   const excluded: { capsule: string; reason: string }[] = [];
+  const currentExams = new Map(await Promise.all(EXAMS.map(async (exam) => [exam.id, await examDigest(exam)] as const)));
   for (const data of files) {
     const v = await verifyCapsule(data);
     const id = (data as any)?.digest ?? "unknown";
@@ -29,6 +30,7 @@ export async function scoreCapsules(agent: string, files: unknown[]): Promise<{ 
     if (c.check.kind !== "exam") { excluded.push({ capsule: id, reason: "not an exam check" }); continue; }
     if (c.check.network_url.replace(/\/+$/, "").split("/").pop() !== agent) { excluded.push({ capsule: id, reason: "another agent" }); continue; }
     if (!v.intact) { excluded.push({ capsule: id, reason: "changed after it was written" }); continue; }
+    if (currentExams.get(c.check.exam_id) !== c.check.exam_digest) { excluded.push({ capsule: id, reason: "the exam or its version is not available here" }); continue; }
     const g = await regrade(c);
     if (g.verdict !== c.result.verdict) { excluded.push({ capsule: id, reason: `claims ${c.result.verdict}, its own output re-grades ${g.verdict}` }); continue; }
     const key = [c.setup.model, c.check.exam_id, c.setup.agent_fingerprint].join("|");

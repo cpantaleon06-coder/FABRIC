@@ -1,6 +1,6 @@
 // Re-run an exam capsule's check in this browser, with the official runtime and the visitor's own
 // key (or the model the site pays for, when it does), then grade it with the same fixed code.
-import { capsuleFromExamRun, examFor, networkDigest, networkFirst, runExamOnEngine, withAgentModel, withNetwork, type Capsule } from "@fabric/core";
+import { capsuleFromExamRun, examFor, networkDigest, runExamOnEngine, withAgentModel, type Capsule } from "@fabric/core";
 
 export class CannotRerun extends Error {}
 
@@ -47,8 +47,7 @@ export async function rerunOnMyModel(author: Capsule, booted: any, target: SiteN
   // network default instead, then substitutes the one agent.
   const ran = repair ? withAgentModel({ ...network, llm_config: { ...network.llm_config, model_name: myModel } }, repair.agent, repair.model) : network;
   const engine = new Engine({ originUrl: site, byokKey: booted.byokKey, routerOverride: booted.routerOverride, modelOverride: repair ? "" : booted.modelOverride });
-  const run = await withNetwork(site + "agent-manifest.json", networkFirst(manifest, name), () =>
-    withNetwork(url, ran, () => runExamOnEngine(engine, found.exam!, { secrets: [booted.byokKey] })));
+  const run = await runExamOnEngine(engine, found.exam, { secrets: [booted.byokKey], pinned: { name, url, document: ran, manifest } });
   const router = engine.top?.llm?.baseUrl; // the one this run called
   return capsuleFromExamRun(found.exam, run, {
     network: ran,
@@ -57,6 +56,6 @@ export async function rerunOnMyModel(author: Capsule, booted: any, target: SiteN
     provider: router ? new URL(router).host : undefined,
     author: { agent: "fabric-web" },
     parent: repair ? repair.parent.digest : author.digest,
-    ...(repair ? { claim: `Repair: with ${repair.agent} on ${repair.model}, the ${name} network passes exam ${found.exam.id} on ${myModel}.` } : {}),
+    ...(repair ? { claim: `Repair: ${repair.agent} on ${repair.model}, exam ${found.exam.id} on ${myModel}. Result: ${run.verdict}.` } : {}),
   });
 }

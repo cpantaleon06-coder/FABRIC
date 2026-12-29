@@ -1,7 +1,7 @@
 // @fabric/exec on the official runtime, unmodified, run in Node by the bench's browser shim,
 // with a scripted model in place of the provider.
 import { EXAMS } from "@fabric/core";
-import { browserRuntime, examValidator, referentialIntegrity, RuntimeRegistry, runLifecycle, verifyReceipt } from "@fabric/exec";
+import { browserRuntime, examValidator, inspectArtifact, referentialIntegrity, RuntimeRegistry, runLifecycle, verifyReceipt } from "@fabric/exec";
 import { expect, it } from "vitest";
 // @ts-ignore: plain JavaScript module without types
 import { Engine } from "../../vendor/agentic-web/runtime/engine.js";
@@ -66,6 +66,32 @@ it("runs the network it was asked for, not the first one the manifest names", as
   };
   expect(await tools("fabric_bench")).toMatch(/ostrava/i);
   expect(await tools("fabric_desk")).not.toMatch(/ostrava/i); // the same assistant without the partner
+});
+
+it("a run in progress changes nothing that others read", async () => {
+  installBrowserShim();
+  let started!: () => void;
+  const running = new Promise<void>((ok) => { started = ok; });
+  let answer!: () => void;
+  const held = new Promise<void>((ok) => { answer = ok; });
+  setUpstreamFetch(async (_u: any) => {
+    if (!String(_u?.url ?? _u).endsWith("/chat/completions")) return new Response("not found", { status: 404 });
+    started();
+    await held;
+    return sse({ content: "hi" });
+  });
+  const manifestUrl = `${ORIGIN}/agent-manifest.json`;
+  const before = await inspectArtifact(manifestUrl);
+  const registry = new RuntimeRegistry();
+  registry.register(browserRuntime({ version: "t", origin: ORIGIN + "/", createEngine: async (c) => new Engine({ originUrl: c.originUrl, byokKey: c.key, routerOverride: "https://router.test/v1", modelOverride: "scripted" }) }));
+  const run = runLifecycle({ manifestUrl, network: "fabric_desk", input: "hello", registry, runtimeId: "oaw-browser", initiatingOrigin: ORIGIN, hooks: { credentials: { key: KEY } } });
+  await running;
+  const during = await inspectArtifact(manifestUrl);
+  answer();
+  await run;
+  const seen = (i: typeof before) => i.networks.map((n) => [n.name, n.version]);
+  expect(seen(during)).toEqual(seen(before));
+  expect(during.manifest_hash).toBe(before.manifest_hash);
 });
 
 it("without a key, runs only where the site pays, and the receipt names that router and model", async () => {
