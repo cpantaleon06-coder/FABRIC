@@ -21,7 +21,10 @@ it("inspects, pins, runs, verifies and writes a receipt on the official runtime"
     if (!url.endsWith("/chat/completions")) return new Response("not found", { status: 404 }); // the runtime probes the router's own manifest
     const body = JSON.parse(init.body);
     const tool = [...body.messages].reverse().find((m: any) => m.role === "tool");
-    if (tool) return sse({ content: `From the shop: ${tool.content}` });
+    if (tool) {
+      const { sku, unit_price_cents, supplier } = JSON.parse(tool.content).result;
+      return sse({ content: JSON.stringify({ sku, unit_price_cents, supplier }) });
+    }
     const name = body.tools.map((t: any) => t.function.name).find((n: string) => n.includes("lookup_part"));
     return sse({ tool_calls: [{ index: 0, id: "c1", type: "function", function: { name, arguments: JSON.stringify({ sku: "QK-12" }) } }] });
   });

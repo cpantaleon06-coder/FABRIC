@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { capsuleFromExamRun, EXAMS } from "@fabric/core";
 import { build } from "../apps/web/node_modules/vite/dist/node/index.js";
-import { checker, launch, routeModel, saveKey, toolCall, WEB } from "./lib.mjs";
+import { checker, launch, lookupAnswer, routeModel, saveKey, toolCall, WEB } from "./lib.mjs";
 
 const KEY = "fabric-e2e-fake-key-W0RK";
 const built = await build({ configFile: false, logLevel: "error", build: { write: false, minify: false, lib: { entry: fileURLToPath(new URL("storage.ts", import.meta.url)), formats: ["es"], fileName: "storage" } } });
@@ -17,7 +17,7 @@ const STORAGE = [built].flat()[0].output[0].code;
 
 const network = JSON.parse(readFileSync(new URL("../apps/web/public/fabric_bench.network.json", import.meta.url), "utf8"));
 const exam = EXAMS.find((e) => e.id === "E2-lookup");
-const made = (model, parent) => capsuleFromExamRun(exam, { exam: exam.id, started_at: "2026-12-25T10:00:00.000Z", duration_ms: 900, error: null, model_calls: 2, resp_models: [model], prompt_tokens: 300, completion_tokens: 30, tool_calls: ["website_lookup_part"], trace_errors: [], verdict: "PASS", reason: "found", answer: "QK-12 costs 42.50 euros, supplied by Brannock & Vale." },
+const made = (model, parent) => capsuleFromExamRun(exam, { exam: exam.id, started_at: "2026-12-25T10:00:00.000Z", duration_ms: 900, error: null, model_calls: 2, resp_models: [model], prompt_tokens: 300, completion_tokens: 30, tool_calls: ["website_lookup_part"], trace_errors: [], verdict: "PASS", reason: "found", answer: '{"sku":"QK-12","unit_price_cents":4250,"supplier":"Brannock & Vale"}' },
   { network, networkUrl: "https://fabric.example/fabric_bench", model, provider: "author.example", author: { agent: "claude-code" }, parent });
 const entry = (capsule, n, more = {}) => ({ digest: capsule.digest, capsule, intact: true, regraded: { verdict: "PASS", reason: "found" }, imported_at: `2026-12-2${n}T10:00:00.000Z`, ...more });
 const first = await made("model-one");
@@ -70,7 +70,7 @@ try {
   let hang = false;
   await routeModel(context, (body) => {
     const tool = [...body.messages].reverse().find((m) => m.role === "tool");
-    return tool ? { content: `From the shop: ${tool.content}` } : toolCall("website_lookup_part", { sku: "QK-12" });
+    return tool ? { content: lookupAnswer(tool.content) } : toolCall("website_lookup_part", { sku: "QK-12" });
   });
   await context.route("https://generativelanguage.googleapis.com/**/chat/completions", (r) => (hang ? undefined : r.fallback())); // a model that never answers
   const page = await context.newPage();

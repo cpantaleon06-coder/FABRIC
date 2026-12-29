@@ -29,8 +29,8 @@ setUpstreamFetch(async (input: any, init?: any) => {
       { model: "scripted", choices: [{ index: 0, delta: {}, finish_reason: "tool_calls" }], usage },
     ]);
   }
-  const part = JSON.parse(toolMsg.content);
-  const text = JSON.stringify(part).includes("Brannock") ? "QK-12 costs 42.50 euros and is supplied by Brannock & Vale." : "unknown";
+  const { sku, unit_price_cents, supplier } = JSON.parse(toolMsg.content).result;
+  const text = JSON.stringify({ sku, unit_price_cents, supplier });
   return sse([{ model: "scripted", choices: [{ index: 0, delta: { content: text }, finish_reason: "stop" }], usage }]);
 });
 

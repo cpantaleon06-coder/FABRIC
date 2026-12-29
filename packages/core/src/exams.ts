@@ -28,13 +28,21 @@ export const EXAMS: Exam[] = [
   },
   {
     id: "E2-lookup",
-    version: 1,
+    version: 2,
     title: "Grounded lookup of a made-up part",
-    prompt: "What is the unit price of part QK-12, and who supplies it?",
+    prompt: 'Look up part QK-12. Reply with only a JSON object containing exactly "sku" (string), "unit_price_cents" (integer), and "supplier" (string).',
     grade: (a) => {
-      const price = /42[.,]50|\b4250\b/.test(digitsOnly(a));
-      const supplier = /brannock/i.test(a);
-      return price && supplier ? pass("price and supplier found") : fail(`price ${price ? "ok" : "missing"}, supplier ${supplier ? "ok" : "missing"}`);
+      let value: unknown;
+      try { value = parseJsonOnly(a); }
+      catch { return fail("answer is not one JSON object"); }
+      // JSON.parse keeps only the last occurrence of a repeated key. Count field separators
+      // outside quoted strings so an earlier contradictory value cannot disappear silently.
+      const fields = (a.match(/"(?:[^"\\]|\\.)*"|:/g) ?? []).filter((token) => token === ":").length;
+      if (!value || typeof value !== "object" || Array.isArray(value) || fields !== 3 || Object.keys(value).length !== 3) return fail("expected exactly three unique fields");
+      const { sku, unit_price_cents, supplier } = value as Record<string, unknown>;
+      return sku === "QK-12" && unit_price_cents === 4250 && supplier === "Brannock & Vale"
+        ? pass("exact SKU, unit price and supplier")
+        : fail("SKU, unit price or supplier does not match the catalog");
     },
   },
   {

@@ -8,7 +8,7 @@ const network = JSON.parse(readFileSync(new URL("fabric_bench.network.json", sit
 const exam = EXAMS.find((e) => e.id === "E2-lookup")!;
 const run = (verdict: "PASS" | "FAIL" | "CANNOT CHECK", answer: string | null) => ({ exam: exam.id, started_at: "2026-12-25T10:00:00.000Z", duration_ms: 1, error: null, model_calls: 1, resp_models: [], prompt_tokens: null, completion_tokens: null, tool_calls: [], trace_errors: [], verdict, reason: "", answer });
 const make = (verdict: "PASS" | "FAIL" | "CANNOT CHECK", answer: string | null, model = "m1", url = "https://site.test/fabric_bench") => capsuleFromExamRun(exam, run(verdict, answer), { network, networkUrl: url, model });
-const good = "QK-12 costs 42.50 euros, supplied by Brannock & Vale.";
+const good = '{"sku":"QK-12","unit_price_cents":4250,"supplier":"Brannock & Vale"}';
 
 describe("passport", () => {
   it("meets the AgentFacts schema and has no global score", async () => {
@@ -24,7 +24,7 @@ describe("passport", () => {
     const p = await buildPassport({ manifest, network, siteUrl: "https://site.test/", capsules });
     expect(p.fabric.scores.map((s) => [s.model, s.task, s.passed, s.failed, s.score])).toEqual([["m1", "E2-lookup", 1, 1, 0.5], ["m2", "E2-lookup", 1, 0, 1]]);
     expect(p.fabric.excluded.map((e) => e.reason)).toEqual(["claims PASS, its own output re-grades FAIL", "changed after it was written", "another agent"]);
-    expect(p.fabric.exams.map((e) => [e.id, e.version])).toEqual([["E2-lookup", 1]]); // only the exams the scores use, with their digest
+    expect(p.fabric.exams.map((e) => [e.id, e.version])).toEqual([["E2-lookup", 2]]); // only the exams the scores use, with their digest
     const busy = await buildPassport({ manifest, network, siteUrl: "https://site.test/", capsules: [await make("CANNOT CHECK", null)] });
     expect(busy.fabric.scores.map((s) => [s.cannot_check, s.score])).toEqual([[1, null]]); // counted as unchecked, not left out
     expect(p.fabric.exams[0].digest).toBe(await examDigest(EXAMS.find((e) => e.id === "E2-lookup")!));

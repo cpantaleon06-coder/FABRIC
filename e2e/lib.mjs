@@ -50,6 +50,12 @@ export async function routeModel(context, reply) {
 
 export const toolCall = (name, args, n = 1) => ({ tool_calls: [{ index: 0, id: `c${n}`, type: "function", function: { name, arguments: JSON.stringify(args) } }] });
 
+export function lookupAnswer(content) {
+  const receipt = JSON.parse(content);
+  const { sku, unit_price_cents, supplier } = receipt.result ?? receipt;
+  return JSON.stringify({ sku, unit_price_cents, supplier });
+}
+
 export function checker() {
   const results = [];
   const check = (name, ok, detail = "") => {

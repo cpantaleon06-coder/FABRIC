@@ -99,6 +99,10 @@ project. Neither is published to a registry.
 
 On the synthetic Kestrel Parts data, graded by fixed code. Few runs; read them as a first measurement.
 
+- **Exam E2, version 2** (29 Dec 2026, 3 repeats): it now asks for the exact part, price and supplier as
+  JSON, because version 1 also passed an answer that denied the right price. `gemini-3.5-flash-lite`
+  passed 3 of 3 on the local network, and `gpt-oss-20b`, the model the hosted site pays for, 3 of 3 on
+  the hosted network. The results below used version 1 of E2.
 - **Two models** (5 exams, 3 repeats): `gemini-3.5-flash-lite` passed 14 of 15 and
   `gemini-3.1-flash-lite` 15 of 15. The gap is too small to make claims about models.
 - **Two engines** (`fabric_desk`, 5 exams, 3 repeats): the official runtime and Fabric's own

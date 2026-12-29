@@ -7,7 +7,7 @@
 // page imports them, and a scripted model stands in for the visitor's provider.
 import { readFileSync } from "node:fs";
 import { capsuleFromExamRun, EXAMS, networkDigest, sealCapsule, verifyCapsule } from "@fabric/core";
-import { checker, launch, routeModel, saveKey, toolCall, WEB } from "./lib.mjs";
+import { checker, launch, lookupAnswer, routeModel, saveKey, toolCall, WEB } from "./lib.mjs";
 
 const KEY = "fabric-e2e-fake-key-C4PS";
 const site = new URL("../apps/web/public/", import.meta.url);
@@ -16,7 +16,7 @@ const exam = EXAMS.find((e) => e.id === "E2-lookup");
 const baseRun = { exam: exam.id, started_at: "2026-12-25T10:00:00.000Z", duration_ms: 900, error: null, model_calls: 2, resp_models: ["author-model"], prompt_tokens: 300, completion_tokens: 30, tool_calls: ["website_lookup_part"], trace_errors: [] };
 const setup = { network, networkUrl: "https://fabric.example/fabric_bench", model: "author-model", provider: "author.example", author: { agent: "claude-code" } };
 
-const honest = await capsuleFromExamRun(exam, { ...baseRun, verdict: "PASS", reason: "price and supplier found", answer: "QK-12 costs 42.50 euros, supplied by Brannock & Vale." }, setup);
+const honest = await capsuleFromExamRun(exam, { ...baseRun, verdict: "PASS", reason: "price and supplier found", answer: '{"sku":"QK-12","unit_price_cents":4250,"supplier":"Brannock & Vale"}' }, setup);
 const unsupported = await capsuleFromExamRun(exam, { ...baseRun, verdict: "PASS", reason: "looks right", answer: "QK-12 is a spindle bearing." }, { ...setup, model: "other-author-model" });
 const changed = { ...(await capsuleFromExamRun(exam, { ...baseRun, verdict: "FAIL", reason: "price missing", answer: "No idea." }, setup)), result: { verdict: "PASS", reason: "edited" } };
 const command = await sealCapsule({ ...honest, claim: "The core tests pass.", check: { kind: "command", command: "pnpm test", expect_exit_code: 0 }, output: { text: "20 passed" } });
@@ -36,7 +36,7 @@ await routeModel(context, (body) => {
   offered.push((body.tools ?? []).map((t) => t.function.name).join(" "));
   const toolMsg = [...body.messages].reverse().find((m) => m.role === "tool");
   if (failMode && body.model !== "repair-model") return { content: "I could not find it." };
-  return toolMsg ? { content: `From the shop: ${toolMsg.content}` } : toolCall("website_lookup_part", { sku: "QK-12" });
+  return toolMsg ? { content: lookupAnswer(toolMsg.content) } : toolCall("website_lookup_part", { sku: "QK-12" });
 });
 
 try {
@@ -138,7 +138,7 @@ try {
 
   // A capsule of the site's second network, in another version, and one of a network this site lacks.
   const desk = JSON.parse(readFileSync(new URL("fabric_desk.network.json", site), "utf8"));
-  const passed = { ...baseRun, verdict: "PASS", reason: "price and supplier found", answer: "QK-12 costs 42.50 euros, supplied by Brannock & Vale." };
+  const passed = { ...baseRun, verdict: "PASS", reason: "price and supplier found", answer: '{"sku":"QK-12","unit_price_cents":4250,"supplier":"Brannock & Vale"}' };
   const older = await capsuleFromExamRun(exam, passed, { ...setup, network: { ...desk, max_steps: 3 }, networkUrl: "https://fabric.example/shop/fabric_desk" });
   const foreign = await capsuleFromExamRun(exam, passed, { ...setup, networkUrl: "https://fabric.example/other_net" });
   await page.locator("#capsule-files").setInputFiles([file("older.json", older), file("foreign.json", foreign)]);

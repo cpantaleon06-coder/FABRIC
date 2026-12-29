@@ -21,7 +21,7 @@ function scripted(output: string | null, final: "COMPLETED" | "FAILED" = "COMPLE
   };
 }
 const exam = EXAMS.find((e) => e.id === "E2-lookup")!;
-const good = "QK-12 costs 42.50 euros, supplied by Brannock & Vale. See https://site.test/agent-manifest.json";
+const good = '{"sku":"QK-12","unit_price_cents":4250,"supplier":"Brannock & Vale"}';
 const go = (adapter: RuntimeAdapter, extra: any = {}) => {
   const registry = new RuntimeRegistry();
   registry.register(adapter);
@@ -45,6 +45,12 @@ describe("lifecycle", () => {
     expect(run.receipt).not.toBeNull();
     expect(run.result!.sources).toContainEqual({ uri: "partner.example.com/belts", origin: "unknown", declared_by: "runtime" });
   });
+  it("lists a source the answer cites, inspected but never called verified", async () => {
+    const math = EXAMS.find((e) => e.id === "E1-math")!;
+    const run = await go(scripted(`188594812. See ${SITE}agent-manifest.json`), { input: math.prompt, validators: [examValidator(math), referentialIntegrity] });
+    expect(run.verification!.status).toBe("DETERMINISTICALLY_VERIFIED");
+    expect(run.verification!.provenance[0]).toMatchObject({ declared: true, inspected: true, independently_verified: false });
+  });
   it("runs every stage under one execution id and verifies the receipt", async () => {
     const run = await go(scripted(good));
     expect(run.compatibility!.outcome).toBe("COMPATIBLE_WITH_RESTRICTIONS");
@@ -54,7 +60,7 @@ describe("lifecycle", () => {
     expect(v.path).toEqual(["RECEIVED", "STRUCTURALLY_VALID", "EXECUTION_VALIDATED", "PROVENANCE_CHECKED", "DETERMINISTICALLY_VERIFIED"]);
     expect(v.claims[0]).toMatchObject({ deterministic: "passed", independent: "not available", label: "PARTIALLY VERIFIED" });
     expect(v.stages.find((s) => s.stage === "independent")!.detail[0]).toContain("not performed");
-    expect(v.provenance[0]).toMatchObject({ declared: true, inspected: true, independently_verified: false });
+    expect(v.provenance).toEqual([]); // this answer cites no source
     const check = await verifyReceipt(JSON.parse(JSON.stringify(run.receipt)));
     expect(check.valid).toBe(true);
     expect(check.notes.join(" ")).toMatch(/does not show that the result is true.*Unsigned/);
@@ -87,7 +93,7 @@ describe("lifecycle", () => {
   });
   it("counts a code oracle as verification, another model only as agreement, and keeps human review apart", async () => {
     const agent: Oracle = { id: "second-model", version: "1", type: "agent", methodology: "asks another model", examine: async () => ({ verdict: "confirms", evidence: [] }) };
-    const code: Oracle = { id: "price-table", version: "1", type: "authoritative_source", methodology: "compares with the shop's price table", examine: async (r) => ({ verdict: r.payload!.text.includes("42.50") ? "confirms" : "refutes", evidence: ["PARTS[QK-12]"] }) };
+    const code: Oracle = { id: "price-table", version: "1", type: "authoritative_source", methodology: "compares with the shop's price table", examine: async (r) => ({ verdict: JSON.parse(r.payload!.text).unit_price_cents === 4250 ? "confirms" : "refutes", evidence: ["PARTS[QK-12]"] }) };
     const onlyAgent = await go(scripted(good), { oracles: [agent] });
     expect(onlyAgent.verification!.claims[0].independent).toBe("agreement only");
     expect(onlyAgent.verification!.status).toBe("DETERMINISTICALLY_VERIFIED");
@@ -162,7 +168,7 @@ describe("origins", () => {
 describe("adversarial", () => {
   it("a correct answer with forged evidence fails: the cited event is not in the log", async () => {
     const run = await go(scripted(good));
-    const forged = { ...run.result!, evidence: [...run.result!.evidence, "sha256:" + "f".repeat(64)] };
+    const forged = { ...run.result!, evidence: [...run.result!.evidence, "sha256:" + "f".repeat(64)], sources: [{ uri: SITE + "agent-manifest.json", origin: new URL(SITE).origin, declared_by: "agent" as const }] };
     const v = await verifyResult({ result: forged, envelope: run.envelope!, events: run.log.events, validators: [examValidator(exam), referentialIntegrity], fetch: siteFetch() });
     expect(v.status).toBe("VERIFICATION_FAILED");
     expect(v.validations.find((x) => x.validator_id === "fabric.referential-integrity")!.result).toBe("FAIL");

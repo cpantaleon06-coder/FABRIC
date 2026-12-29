@@ -33,7 +33,7 @@ const run = (answer: string | null, verdict = "PASS", reason = "price and suppli
   trace_errors: [],
 });
 const setup = { network, networkUrl: "https://fabric.example/fabric_bench", model: "gemini-3.5-flash-lite", author: { agent: "fabric-bench" } };
-const good = () => capsuleFromExamRun(exam, run("QK-12 costs 42.50 and comes from Brannock & Vale."), setup);
+const good = () => capsuleFromExamRun(exam, run('{"sku":"QK-12","unit_price_cents":4250,"supplier":"Brannock & Vale"}'), setup);
 
 describe("capsules from exam runs", () => {
   it("are valid, sealed and intact", async () => {

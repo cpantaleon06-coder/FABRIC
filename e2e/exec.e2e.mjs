@@ -3,7 +3,7 @@
 //
 //   scripts/vm.sh up && node e2e/exec.e2e.mjs
 import { readFileSync } from "node:fs";
-import { checker, launch, routeModel, saveKey, toolCall, WEB } from "./lib.mjs";
+import { checker, launch, lookupAnswer, routeModel, saveKey, toolCall, WEB } from "./lib.mjs";
 
 const KEY = "fabric-e2e-fake-key-EX3C";
 const { check, finish, fail } = checker();
@@ -11,7 +11,7 @@ const browser = await launch();
 const context = await browser.newContext({ acceptDownloads: true });
 await routeModel(context, (body) => {
   const tool = [...body.messages].reverse().find((m) => m.role === "tool");
-  return tool ? { content: `From the shop: ${tool.content}` } : toolCall("website_lookup_part", { sku: "QK-12" });
+  return tool ? { content: lookupAnswer(tool.content) } : toolCall("website_lookup_part", { sku: "QK-12" });
 });
 
 try {
@@ -79,7 +79,7 @@ try {
   const disc = page.locator("#discovery-table");
   await disc.getByText("graded by Fabric's code").first().waitFor();
   const own = await disc.locator("tbody tr").first().innerText();
-  check("discovery reads this site's passport and its 5 exams as Fabric's own", /valid AgentFacts/.test(own) && /5 of 5 graded by Fabric's code/.test(own) && /fabric_bench/.test(own), own.replace(/\s+/g, " "));
+  check("discovery reads this site's passport and its 5 scored exams as Fabric's own", /valid AgentFacts/.test(own) && /5 of 5 graded by Fabric's code/.test(own) && /fabric_bench/.test(own), own.replace(/\s+/g, " "));
   const asked = [];
   page.once("dialog", (d) => { asked.push(d.message()); d.accept(); });
   await page.locator("#discover-url").fill("http://localhost:4174/");

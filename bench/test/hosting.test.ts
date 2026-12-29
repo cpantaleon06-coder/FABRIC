@@ -39,7 +39,7 @@ it("scores a run made on the prepared network", async () => {
   process.env.FABRIC_SITE_URL = site.web;
   const { capsuleForRun } = await import("../src/harness.ts"); // reads the folder when it loads
   const exam = EXAMS.find((e) => e.id === "E2-lookup")!;
-  const run = { exam: exam.id, started_at: "2026-12-28T10:00:00.000Z", duration_ms: 1, verdict: "PASS" as const, reason: "price and supplier found", answer: "QK-12 costs 42.50 euros, supplied by Brannock & Vale.", error: null, model_calls: 2, resp_models: ["scripted"], prompt_tokens: 1, completion_tokens: 1, tool_calls: ["website_lookup_part"], trace_errors: [] };
+  const run = { exam: exam.id, started_at: "2026-12-28T10:00:00.000Z", duration_ms: 1, verdict: "PASS" as const, reason: "price and supplier found", answer: '{"sku":"QK-12","unit_price_cents":4250,"supplier":"Brannock & Vale"}', error: null, model_calls: 2, resp_models: ["scripted"], prompt_tokens: 1, completion_tokens: 1, tool_calls: ["website_lookup_part"], trace_errors: [] };
   const setup = { id: "scripted", baseUrl: "https://router.test/v1", model: "scripted", key: "sk-test-not-a-real-key" };
   const file = path.join(path.dirname(out), "new.capsule.json");
   writeFileSync(file, JSON.stringify(await capsuleForRun({ ...run, model_id: "scripted", model: "scripted", repeat: 1, cost_usd: null }, exam, setup)));
@@ -53,7 +53,7 @@ it("runs an exam on the prepared site with no key, through the site's own model 
   const { runExam, setUpstreamFetch, siteSetup } = await import("../src/harness.ts"); // on the folder the test above prepared
   vi.stubGlobal("caches", { default: { match: async () => undefined, put: async () => {} } });
   const sse = (delta: object) => new Response(`data: ${JSON.stringify({ model: "scripted", choices: [{ index: 0, delta, finish_reason: "stop" }] })}\n\ndata: [DONE]\n\n`).body;
-  const AI = { run: async (_model: string, { messages }: any) => (messages.at(-1).role === "user" ? sse({ tool_calls: [{ index: 0, id: "c1", type: "function", function: { name: "website_lookup_part", arguments: '{"sku":"QK-12"}' } }] }) : sse({ content: `From the shop: ${messages.at(-1).content}. QK-12 costs 42.50 euros, supplied by Brannock & Vale.` })) };
+  const AI = { run: async (_model: string, { messages }: any) => (messages.at(-1).role === "user" ? sse({ tool_calls: [{ index: 0, id: "c1", type: "function", function: { name: "website_lookup_part", arguments: '{"sku":"QK-12"}' } }] }) : sse({ content: '{"sku":"QK-12","unit_price_cents":4250,"supplier":"Brannock & Vale"}' })) };
   const seen: Request[] = [];
   setUpstreamFetch((async (url: any, init: any) => { const r = new Request(url, init); seen.push(r); return service.fetch(r, { AI, ASSETS: { fetch: async () => new Response("", { status: 404 }) } }); }) as typeof fetch);
   const setup = await siteSetup();
