@@ -47,7 +47,8 @@ async function runCommand(argv: string[], expect: number, base: { claim: string;
   const command = argv.map((a) => (/^[\w@%+=:,./-]+$/.test(a) ? a : JSON.stringify(a))).join(" ");
   const limits = {};
   const result: Grade =
-    code == null ? { verdict: "CANNOT CHECK", reason: r.error ? `did not run: ${r.error.message}` : `stopped by ${r.signal}` }
+    r.error ? { verdict: "CANNOT CHECK", reason: `could not complete the command: ${r.error.message}` }
+    : code == null ? { verdict: "CANNOT CHECK", reason: `stopped by ${r.signal}` }
     : code === expect ? { verdict: "PASS", reason: `exit code ${code}` }
     : { verdict: "FAIL", reason: `exit code ${code}, expected ${expect}` };
   return sealCapsule({

@@ -22,6 +22,13 @@ describe("capsule CLI", () => {
     expect(read(bad).result).toEqual({ verdict: "FAIL", reason: "exit code 4, expected 0" });
   });
 
+  it("writes CANNOT CHECK when the command cannot start", () => {
+    const out = path.join(dir, "missing.json");
+    const attempt = cli("command", "--claim", "missing command", "--out", out, "--", path.join(dir, "missing-executable"));
+    expect(attempt.status).toBe(3);
+    expect(read(out).result).toMatchObject({ verdict: "CANNOT CHECK", reason: expect.stringContaining("ENOENT") });
+  });
+
   it("verify notices a changed capsule", () => {
     const changed = path.join(dir, "changed.json");
     writeFileSync(changed, JSON.stringify({ ...read(first), claim: "something else" }));
