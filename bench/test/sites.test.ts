@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { deskText } from "../../scripts/networks.mjs";
 import { check, differences, digests, publish, VENDORED } from "../../scripts/runtime.mjs";
 
 const APPS = fileURLToPath(new URL("../../apps/", import.meta.url));
@@ -31,6 +32,12 @@ describe("the two sites", () => {
     const [, bytes, sha256] = /agent-runner\.bundle\.js` \(([\d,]+) bytes, sha256\s+`([0-9a-f]{64})`/.exec(readFileSync(path.join(VENDORED, "SOURCE.md"), "utf8"))!;
     expect(readFileSync(path.join(VENDORED, "generated/agent-runner.bundle.js")).length).toBe(Number(bytes.replaceAll(",", "")));
     expect(digests(VENDORED)["generated/agent-runner.bundle.js"]).toBe(sha256);
+  });
+
+  it("fabric_desk is fabric_bench without the partner (run pnpm networks after editing fabric_bench)", () => {
+    const desk = read("web/public/fabric_desk.network.json").toString();
+    expect(desk).toBe(deskText());
+    expect(desk).not.toMatch(/https?:|ostrava|link_labels/i);
   });
 
   it("each manifest's network names its front agent", () => {
