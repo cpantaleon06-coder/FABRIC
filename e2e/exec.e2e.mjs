@@ -48,7 +48,7 @@ try {
   await page.locator("#receipt-check").waitFor();
   const ok = await page.locator("#receipt-check").innerText();
   check("a downloaded receipt checks as consistent, with the note that this is not truth", /Consistent/.test(ok) && /does not show that the result is true/.test(ok));
-  check("the receipt is signed by this browser's key, and the check says the signer is trusted here", /^sha256:/.test(JSON.parse(receiptText).signature?.key_id ?? "") && /Signed by a key you trust/.test(ok), ok.replace(/\n/g, " | "));
+  check("the receipt is signed by this workspace's key, and the check says the signer is trusted here", /^sha256:/.test(JSON.parse(receiptText).signature?.key_id ?? "") && /Signed by a key you trust/.test(ok), ok.replace(/\n/g, " | "));
   const tampered = JSON.parse(receiptText);
   tampered.result.payload.text = "QK-12 costs 1 euro.";
   await page.locator("#receipt-file").setInputFiles({ name: "tampered.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(tampered)) });

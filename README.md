@@ -32,8 +32,9 @@ Execution assurance (`@fabric/exec`, `docs/exec.md`):
 
 | | What you get |
 | --- | --- |
-| **Run and verify** | Inspect a published network (hashes pinned), see which runtime can run it, run it on the official runtime or on Fabric's own engine, verify the result in six separate stages with a label per claim, and export a receipt signed by your browser's key, which anyone can check against the key it names. See `docs/exec.md`. |
+| **Run and verify** | Inspect a published network (hashes pinned), see which runtime can run it, run it on the official runtime or on Fabric's own engine, verify the result in six separate stages with a label per claim, and export a receipt signed by your workspace's key, which anyone can check against the key it names. See `docs/exec.md`. |
 | **Discover** | Find agent sites (one URL or the challenge's public list), read their manifest, networks, partners and passport, and see which of their exams Fabric's fixed code can grade. Each other origin is read only after you allow it. Any site found opens in *Run and verify* for inspection; only a site's own networks run there, others are reached as partners. See `docs/discovery.md`. |
+| **Workspaces** | Keep separate bodies of work in one browser, with no account: capsules, runs with their reports and receipts, picks and a signing key for each. Runs stay after a reload, and one cut short is shown as not finished. Export a workspace as a file and import it as a new one. This is not multi-tenant security. See `docs/local-workspace.md`. |
 
 Work capsules and what is built on them (`@fabric/core`, `docs/capsules.md`):
 
@@ -41,7 +42,7 @@ Work capsules and what is built on them (`@fabric/core`, `docs/capsules.md`):
 | --- | --- |
 | **Check a capsule** | Import a capsule file in the site. See three columns: *Author says*, *Re-graded here* (the check's fixed code applied to the author's own output, no model, no cost) and *Your run* (the check run again on your model, with your key). |
 | **Seal** | Each capsule carries a sha256 digest of its content. A capsule changed after it was written is flagged and not re-run. The seal shows a change; it is not a signature. |
-| **Ledger** | Every capsule in your browser as family trees: a re-run is a child of the author's capsule, a repair a child of your run. Each step says what changed (model, network) and whether the results agree. Costs are summed only where recorded; otherwise the total is marked not known. |
+| **Ledger** | Every capsule in your workspace as family trees: a re-run is a child of the author's capsule, a repair a child of your run. Each step says what changed (model, network) and whether the results agree. Costs are summed only where recorded; otherwise the total is marked not known. |
 | **Repair** | When your run fails, pick an agent and a substitute model. The page says exactly what changes before anything runs. |
 | **Credit** | Shapley values per tool or agent, measured with real exam runs over every coalition. |
 | **Passport** | `agent-facts.json` with NANDA AgentFacts fields. One score per agent, model and task type, built only from capsules whose seal holds and whose output re-grades to the claimed verdict. No global score. |
@@ -151,6 +152,7 @@ and hosted results, the checklist to publish again, and what is still open.
 | `pnpm bench` | Runs the exams on one or more models and writes one capsule per run. |
 | `pnpm credit --model gemini:<model>` | Credit per tool (Shapley). |
 | `pnpm team --model gemini:<model>` | Two parent teams and their child, with the exam gate. |
+| `pnpm perf` | Measures `@fabric/exec` against an earlier commit on scripted workloads, with no model and no network. About a minute. See `docs/performance.md`. |
 | `pnpm discover` | Probes every site on the challenge's public list and writes a report. |
 | `pnpm engines --model gemini:<model>` | The 5 exams on `fabric_desk`, on the official runtime and on Fabric's own engine, graded by the same code. |
 
@@ -184,7 +186,7 @@ first measurement.
 
 | Module | State |
 | --- | --- |
-| Identity and trust | Agent fingerprint, capsule seal, passport with AgentFacts fields and per-task scores, receipts signed with a per-browser key (ECDSA P-256). Capsules and the passport are not signed. |
+| Identity and trust | Agent fingerprint, capsule seal, passport with AgentFacts fields and per-task scores, receipts signed with a per-workspace key (ECDSA P-256). Capsules and the passport are not signed. |
 | Policy | Consent per partner origin (runtime), sensitive fields withheld in code, bounded composition (runtime depth and step limits). |
 | Orchestration | Repair with approval, child teams with an exam gate. |
 | Ledger | Family trees from capsule parents, recorded cost and tokens, Shapley credit (bench). |
@@ -202,7 +204,7 @@ bench           experiments and benchmarks on real models (Node, same runtime an
 e2e             browser checks with Playwright
 scripts         checker runner, static server, simulated machines (Docker), runtime copy and check, judge check
 vendor          the official browser runtime, the one tracked copy (agentic-web, unchanged)
-docs            architecture.md, deployment.md, exec.md, capsules.md, discovery.md, stabilization.md (audit record)
+docs            architecture.md, deployment.md, exec.md, capsules.md, discovery.md, performance.md, stabilization.md (audit record), workspace-*.md, local-workspace.md
 ```
 
 ## Packages

@@ -5,6 +5,7 @@ import { CapsulePanel } from "./CapsulePanel.tsx";
 import { Discovery } from "./Discovery.tsx";
 import { Passport } from "./Passport.tsx";
 import { Workbench } from "./Workbench.tsx";
+import { WorkspaceBar } from "./WorkspaceBar.tsx";
 import "./fabric.css";
 
 let booted = false; // the runtime fills the mount once; React may run effects twice in dev
@@ -51,6 +52,7 @@ function App() {
         <a href="#discovery">Discover</a><a href="#passport">Agent passport</a><a href="#capsules">Check a capsule</a>
         <a href="#ledger">Ledger</a><a href="#workbench">Run and verify</a><a href="#assistant">Assistant</a>
       </nav>
+      <WorkspaceBar engine={engine} />
       <Discovery onInspect={(url) => setTarget({ url, at: Date.now() })} />
       <Passport />
       <CapsulePanel engine={engine} />

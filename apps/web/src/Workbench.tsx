@@ -1,13 +1,16 @@
 // The execution workbench: runtime explorer, artifact inspector, execution monitor, result
 // verification and receipt explorer. All logic lives in @fabric/exec; this file renders it.
-import { EXAMS } from "@fabric/core";
+import { EXAMS, sha256 } from "@fabric/core";
 import {
   browserRuntime, buildReceipt, directRuntime, keyIdOf, publicKeyOf, signReceipt, compatibilityReport, evaluateCompatibility, examValidator, inspectArtifact, referentialIntegrity, requirementsOf, RuntimeRegistry,
   lastStatus, peersOf, runLifecycle, verifyReceipt, verifyResult, type CompatibilityResult, type HumanReview, type Receipt, type Inspection, type LifecycleRun,
 } from "@fabric/exec";
 import { useEffect, useMemo, useState } from "react";
+import { download } from "./download.ts";
+import { fromRecord, toRecord, type ExecutionRecord, type RunMeta, type SavedRun } from "./executions.ts";
 import { gate } from "./gate.ts";
-import { browserSigningKey } from "./store.ts";
+import type { Settings } from "./store.ts";
+import { modelDestination, workspace } from "./workspace.ts";
 
 export const RUNTIME_VERSION = "2775370b5614"; // the agentic-web commit in vendor/agentic-web/runtime/SOURCE.md
 // Lifecycle steps, by the event type that records each one.
@@ -15,13 +18,8 @@ const STEPS: [string, string][] = [["inspected", "inspect"], ["compatibility", "
 const LABEL_CLASS: Record<string, string> = { VERIFIED: "pass", "PARTIALLY VERIFIED": "cannot", UNVERIFIED: "none", INCONCLUSIVE: "cannot", FAILED: "fail" };
 const okClass = (ok: boolean | null) => (ok === true ? "pass" : ok === false ? "fail" : "none");
 const okText = (ran: boolean, ok: boolean | null) => (!ran ? "Not run" : ok === true ? "Passed" : ok === false ? "Failed" : "No verdict");
-const download = (name: string, data: unknown) => {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000); // revoking at once can cancel the download in some browsers
-};
+const save = (run: LifecycleRun, meta: RunMeta) => workspace.putExecution(toRecord(run, meta));
+const remember = (s: Settings) => workspace.saveSettings(s).catch(() => {}); // a pick that cannot be saved still works
 
 // target: a manifest picked in Discover, inspected here when it changes.
 export function Workbench({ engine, target }: { engine: any; target?: { url: string; at: number } | null }) {
@@ -47,15 +45,28 @@ export function Workbench({ engine, target }: { engine: any; target?: { url: str
   const [examId, setExamId] = useState("E2-lookup");
   const [networkName, setNetworkName] = useState("");
   const [runtimeId, setRuntimeId] = useState("oaw-browser");
-  const [run, setRun] = useState<(LifecycleRun & { examId: string }) | null>(null);
+  const [run, setRun] = useState<SavedRun | null>(null);
+  const [history, setHistory] = useState<ExecutionRecord[]>([]);
   const [running, setRunning] = useState(false);
   const [review, setReview] = useState<HumanReview["decision"]>("APPROVED");
   const [why, setWhy] = useState("");
   const [checked, setChecked] = useState<{ name: string; valid: boolean; problems: string[]; notes: string[] } | null>(null);
   const [myKey, setMyKey] = useState<string | null>(null);
-  useEffect(() => { browserSigningKey().then((k) => publicKeyOf(k.publicKey)).then(keyIdOf).then(setMyKey).catch(() => setMyKey(null)); }, []);
+  useEffect(() => { workspace.signingKey().then((k) => publicKeyOf(k.publicKey)).then(keyIdOf).then(setMyKey).catch(() => setMyKey(null)); }, []);
   // A receipt that cannot be signed (no storage in this browser) stays unsigned; the run is kept either way.
-  const sign = async (r: Receipt | null) => (r ? browserSigningKey().then((k) => signReceipt(r, k)).catch(() => r) : r);
+  const sign = async (r: Receipt | null) => (r ? workspace.signingKey().then((k) => signReceipt(r, k)).catch(() => r) : r);
+
+  const refresh = () => workspace.listExecutions().then(setHistory).catch(() => setHistory([]));
+  useEffect(() => {
+    refresh();
+    workspace.info().then((w) => {
+      const s = w?.settings ?? {};
+      if (s.manifest_url && !target) setManifestUrl(s.manifest_url);
+      if (s.network) setNetworkName(s.network);
+      if (s.runtime_id && registry.get(s.runtime_id)) setRuntimeId(s.runtime_id);
+      if (EXAMS.some((e) => e.id === s.exam_id)) setExamId(s.exam_id!);
+    }).catch(() => {});
+  }, []);
 
   useEffect(() => {
     for (const r of runtimes) registry.get(r.id)!.health().then((h) => setHealth((x) => ({ ...x, [r.id]: (h.ok ? "Healthy: " : "Unhealthy: ") + h.detail })));
@@ -76,6 +87,7 @@ export function Workbench({ engine, target }: { engine: any; target?: { url: str
       setInspection(i);
       const name = i.networks.some((n) => n.name === networkName) ? networkName : i.networks[0]?.name ?? "";
       setNetworkName(name);
+      remember({ manifest_url: url, network: name });
       setCompat(evaluateCompatibility(requirementsOf(i, name), runtimes.find((r) => r.id === runtimeId)!, i.artifact_hash, peersOf(i)));
     } catch (err) {
       setInspection(null);
@@ -89,6 +101,18 @@ export function Workbench({ engine, target }: { engine: any; target?: { url: str
     setRunning(true);
     setChecked(null);
     setProblem(null);
+    const meta: RunMeta = { exam_id: exam.id, manifest_url: manifestUrl, network: networkName, created_at: new Date().toISOString(), completed_at: null };
+    // Saved as it goes, one write after another: if the page closes, the record stays without an end, never as completed.
+    let live: LifecycleRun | null = null;
+    let events = 0;
+    let writes: Promise<unknown> = Promise.resolve();
+    const snapshot = () => {
+      if (!live || live.log.events.length === events) return;
+      events = live.log.events.length;
+      const r = toRecord(live, meta);
+      writes = writes.then(() => workspace.putExecution(r)).catch(() => {});
+    };
+    const timer = setInterval(snapshot, 500); // the log also grows while the model works
     try {
       const r = await runLifecycle({
         manifestUrl, network: networkName || undefined, input: exam.prompt, registry, runtimeId, initiatingOrigin: location.origin, fetch: gate.fetch,
@@ -97,27 +121,46 @@ export function Workbench({ engine, target }: { engine: any; target?: { url: str
           onConsent: async ({ origin, text }) => (window.confirm(`Allow this page to contact ${origin}? It will receive only: "${text.slice(0, 140)}"`) ? "allow" : "decline"),
         },
         validators: [examValidator(exam), referentialIntegrity],
-        onEvent: (x) => setRun({ ...x, examId: exam.id }),
+        onEvent: (x) => { live = x; snapshot(); setRun({ ...x, meta }); },
       });
-      setRun({ ...r, receipt: await sign(r.receipt), examId: exam.id });
+      clearInterval(timer);
+      const ended: SavedRun = { ...r, receipt: await sign(r.receipt), meta: { ...meta, completed_at: new Date().toISOString() } };
+      setRun(ended);
       if (r.inspection) setInspection(r.inspection);
       if (r.compatibility) setCompat(r.compatibility);
+      await writes;
+      await save(ended, ended.meta).catch((err) => setProblem(`This run is not saved in the workspace: ${err.message}. Download its receipt to keep it.`));
     } catch (err) {
       setProblem(`The run stopped before it could be recorded: ${(err as Error).message}`);
     } finally {
+      clearInterval(timer);
       setRunning(false);
+      refresh();
     }
   }
 
   async function recordReview(e: React.FormEvent) {
     e.preventDefault();
-    if (!run?.result || !run.envelope) return;
+    if (!run?.result || !run.envelope || !run.receipt) return;
+    const exam = EXAMS.find((x) => x.id === run.meta.exam_id); // the exam that ran, not the one picked since
+    // A saved run can be older than this page's exams: never re-check it against another prompt.
+    if (!exam || (await sha256(exam.prompt)) !== run.receipt.requested.input_hash) return setProblem(`This page no longer has the exam this run used (${run.meta.exam_id}), so it cannot record a review of it.`);
     const human: HumanReview = { decision: review, reviewer: "this visitor", at: new Date().toISOString(), justification: why.trim() || null };
-    const exam = EXAMS.find((x) => x.id === run.examId)!; // the exam that ran, not the one picked since
-    const verification = await verifyResult({ result: run.result, envelope: run.envelope, events: run.log.events, validators: [examValidator(exam), referentialIntegrity], review: human });
+    const verification = await verifyResult({ result: run.result, envelope: run.envelope, events: run.log.events, validators: [examValidator(exam), referentialIntegrity], review: human, fetch: gate.fetch });
     await run.log.append("review", "visitor", { decision: human.decision });
     const receipt = await sign(await buildReceipt({ envelope: run.envelope, input: exam.prompt, result: run.result, events: run.log.events, report: verification }));
-    setRun({ ...run, verification, receipt });
+    const reviewed = { ...run, verification, receipt };
+    setRun(reviewed);
+    await save(reviewed, run.meta).catch((err) => setProblem(`This review is not saved in the workspace: ${err.message}. Download the receipt to keep it.`));
+    refresh();
+  }
+
+  // A saved run, shown as when it ended. Its receipt is checked again, not trusted because it was saved.
+  async function openSaved(r: ExecutionRecord) {
+    setProblem(null);
+    setRun(fromRecord(r));
+    setChecked(r.receipt && { name: `saved receipt ${r.execution_id.slice(0, 8)}`, ...(await verifyReceipt(r.receipt, { trustedKeys: myKey ? [myKey] : [] })) });
+    document.getElementById("monitor")?.scrollIntoView({ block: "center" });
   }
 
   async function checkReceipt(file: File) {
@@ -131,7 +174,7 @@ export function Workbench({ engine, target }: { engine: any; target?: { url: str
   }
 
   const net = inspection?.networks.find((n) => n.name === networkName) ?? inspection?.networks[0];
-  const pick = (name: string, rid: string) => { setNetworkName(name); setRuntimeId(rid); if (inspection) setCompat(evaluateCompatibility(requirementsOf(inspection, name), runtimes.find((r) => r.id === rid)!, inspection.artifact_hash, peersOf(inspection))); };
+  const pick = (name: string, rid: string) => { setNetworkName(name); setRuntimeId(rid); remember({ network: name, runtime_id: rid }); if (inspection) setCompat(evaluateCompatibility(requirementsOf(inspection, name), runtimes.find((r) => r.id === rid)!, inspection.artifact_hash, peersOf(inspection))); };
   const types = new Set<string>(run?.log.events.filter((e) => e.data.ran !== false).map((e) => e.type) ?? []); // a stage that did not run is also logged
   const state = run && lastStatus(run.log.events);
   const v = run?.verification;
@@ -200,14 +243,17 @@ export function Workbench({ engine, target }: { engine: any; target?: { url: str
       <h3>Execution</h3>
       <div className="actions">
         <label htmlFor="exam-pick">Exam</label>
-        <select id="exam-pick" value={examId} onChange={(e) => setExamId(e.target.value)}>{EXAMS.map((e) => <option key={e.id} value={e.id}>{e.id}: {e.title}</option>)}</select>
+        <select id="exam-pick" value={examId} onChange={(e) => { setExamId(e.target.value); remember({ exam_id: e.target.value }); }}>{EXAMS.map((e) => <option key={e.id} value={e.id}>{e.id}: {e.title}</option>)}</select>
         <button onClick={execute} disabled={running || !engine}>{running ? "Running…" : "Inspect, run and verify"}</button>
       </div>
+      <p className="note" id="model-destination">The exam's text and the data its tools return go to {modelDestination(engine)}. The record of the run stays in this workspace.</p>
       {!canRun && <p className="note">Add your AI provider key in AI model settings to run. Without it the run is recorded as failed, with the reason.</p>}
       {run && (
         <div className="cell" id="monitor" aria-live="polite">
           <p>Execution <code>{run.execution_id}</code> on {run.envelope?.runtime.id ?? "no runtime"}. Status: <strong>{state ?? "NOT_STARTED"}</strong></p>
           <p>Done: {STEPS.filter(([t]) => types.has(t)).map(([, l]) => l).join(", ") || "none"}. Not done: {STEPS.filter(([t]) => !types.has(t)).map(([, l]) => l).join(", ") || "none"}.</p>
+          {!running && !run.meta.completed_at && <p className="warn">Not finished: this record stops before the run ended, because its page closed or it is still running in another tab. Nothing here was verified.</p>}
+          {run.meta.imported && <p>From a backup file: this page did not see it run.</p>}
           <p>Retries: none (this runtime does not retry a turn). Recovery: not available (this runtime cannot resume).</p>
           {run.errors.length > 0 && <ul className="warn">{run.errors.map((e, i) => <li key={i}><code>{e.code}</code>: {e.description} Next: {e.recovery.suggestion}</li>)}</ul>}
         </div>
@@ -241,14 +287,30 @@ export function Workbench({ engine, target }: { engine: any; target?: { url: str
         </>
       )}
 
-      <h3>Receipts</h3>
+      <h3>Saved runs and receipts</h3>
       {run?.receipt && (
         <div className="actions">
-          <span>Receipt <code>{run.receipt.receipt_hash.slice(0, 19)}</code>, {run.receipt.events.length} events, {run.receipt.signature ? <>signed by this browser's key <code>{run.receipt.signature.key_id.slice(0, 19)}</code></> : "unsigned"}.</span>
+          <span>Receipt <code>{run.receipt.receipt_hash.slice(0, 19)}</code>, {run.receipt.events.length} events, {run.receipt.signature ? <>signed by key <code>{run.receipt.signature.key_id.slice(0, 19)}</code></> : "unsigned"}.</span>
           <button className="ghost" onClick={() => download(`receipt-${run.execution_id}.json`, run.receipt)}>Download receipt</button>
         </div>
       )}
       {run?.receipt && run.receipt.uncertain.length > 0 && <ul className="note">{run.receipt.uncertain.map((u) => <li key={u}>Uncertain: {u}</li>)}</ul>}
+      {history.length > 0 && (
+        <div className="table-scroll"><table className="scores" id="history">
+          <caption>Runs saved in this workspace, newest first. Only a finished run has a verification status and a receipt.</caption>
+          <thead><tr><th scope="col">Started</th><th scope="col">Exam</th><th scope="col">Network</th><th scope="col">Runtime</th><th scope="col">Execution</th><th scope="col">Verification</th><th scope="col"></th></tr></thead>
+          <tbody>{history.map((r) => (
+            <tr key={r.execution_id}>
+              <td>{new Date(r.created_at).toLocaleString()}{r.imported && <div className="note">from a backup</div>}</td><td>{r.exam_id}</td><td>{r.network || "none"}</td><td className="nowrap">{r.runtime?.id ?? "none"}</td>
+              <td>{r.completed_at ? r.status : <span className="verdict cannot">Not finished</span>}</td><td>{r.verification?.status ?? "not verified"}</td>
+              <td><div className="actions">
+                <button className="ghost" disabled={running} onClick={() => openSaved(r)} aria-label={`Open run ${r.execution_id.slice(0, 8)}`}>Open</button>
+                <button className="ghost" disabled={running} onClick={async () => { await workspace.deleteExecution(r.execution_id).catch((err) => setProblem(err.message)); refresh(); }} aria-label={`Remove run ${r.execution_id.slice(0, 8)}`}>Remove</button>
+              </div></td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+      )}
       <div className="actions">
         <label htmlFor="receipt-file">Check a receipt file</label>
         <input id="receipt-file" type="file" accept="application/json,.json" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) checkReceipt(file); }} />

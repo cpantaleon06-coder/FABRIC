@@ -40,7 +40,14 @@ body { margin: 0; }
 .sections a { display: inline-flex; align-items: center; min-height: 48px; color: var(--ink); text-decoration: none; font-weight: 500; }
 .sections a:hover { color: var(--blue); text-decoration: underline; text-underline-offset: 6px; }
 
-.note { color: var(--muted); font-size: 0.9rem; margin: 0; }
+.fabric > .workspace { padding-block: 12px; }
+.fabric > .workspace + section { border-top: 1px solid var(--line); }
+.workspace .actions { margin: 0 0 8px; }
+.workspace label { font-weight: 600; }
+.workspace ul { max-width: 72ch; padding-left: 20px; margin: 0 0 16px; }
+.scores .actions { margin: 0; flex-wrap: nowrap; }
+
+.note { color: var(--muted); font-size: 0.9rem; margin: 0; overflow-wrap: anywhere; }
 .messages { margin: 12px 0; padding-left: 20px; overflow-wrap: anywhere; }
 .warn { color: var(--fail); }
 
@@ -121,5 +128,6 @@ body { margin: 0; }
   .capsule .cell { padding-inline: 12px; }
   .capsule .cell + .cell { border-top: 1px solid var(--line); }
   .actions > :is(input, select, button) { flex: 1 1 100%; }
+  .scores .actions > button { flex: none; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

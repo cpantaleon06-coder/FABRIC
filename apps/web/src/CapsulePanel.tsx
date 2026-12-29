@@ -2,7 +2,9 @@ import { agentsOf, compareRuns, regrade, verifyCapsule, type Capsule, type Grade
 import { useEffect, useRef, useState } from "react";
 import { Ledger } from "./Ledger.tsx";
 import { CannotRerun, rerunOnMyModel } from "./rerun.ts";
-import { deleteEntry, getEntry, listEntries, putEntry, type Entry } from "./store.ts";
+import { download as save } from "./download.ts";
+import type { Entry } from "./store.ts";
+import { workspace } from "./workspace.ts";
 
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
 const short = (digest: string) => digest.replace("sha256:", "").slice(0, 12);
@@ -23,12 +25,7 @@ function Cell({ title, grade, note }: { title: string; grade: Grade | null; note
   );
 }
 
-function download(capsule: Capsule) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(capsule, null, 2) + "\n"], { type: "application/json" }));
-  const a = Object.assign(document.createElement("a"), { href: url, download: `${capsule.id}.capsule.json` });
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000); // revoking at once can cancel the download in some browsers
-}
+const download = (capsule: Capsule) => save(`${capsule.id}.capsule.json`, capsule);
 
 // Substitute one agent's model after your run fails. Nothing runs until the visitor approves
 // exactly what changes.
@@ -43,7 +40,7 @@ function RepairForm({ entry, engine, agents, onChange }: { entry: Entry; engine:
     setRunning(true);
     setProblem(null);
     try {
-      await putEntry({ ...entry, repaired: await rerunOnMyModel(entry.capsule, engine, { agent, model: model.trim(), parent: mine }) });
+      await workspace.putCapsule({ ...entry, repaired: await rerunOnMyModel(entry.capsule, engine, { agent, model: model.trim(), parent: mine }) });
       onChange();
     } catch (err) {
       setProblem((err as Error).message);
@@ -76,7 +73,7 @@ function CapsuleCard({ entry, engine, agents, onChange }: { entry: Entry; engine
     try {
       // A new run replaces the old one, so a repair of the old run no longer belongs to this card.
       const { repaired: _old, ...rest } = entry;
-      await putEntry({ ...rest, mine: await rerunOnMyModel(capsule, engine) });
+      await workspace.putCapsule({ ...rest, mine: await rerunOnMyModel(capsule, engine) });
       onChange();
     } catch (err) {
       setProblem(err instanceof CannotRerun ? err.message : `the run failed: ${(err as Error).message}`);
@@ -120,7 +117,7 @@ function CapsuleCard({ entry, engine, agents, onChange }: { entry: Entry; engine
           <code className="cmd">pnpm capsule rerun {capsule.id}.capsule.json --yes</code>
         )}
         {mine && <button className="ghost" onClick={() => download(mine)}>Download my capsule</button>}
-        <button className="ghost" onClick={async () => { await deleteEntry(entry.digest); onChange(); }}>Remove</button>
+        <button className="ghost" onClick={async () => { await workspace.deleteCapsule(entry.digest); onChange(); }}>Remove</button>
       </div>
       {mine && mine.result.verdict !== "PASS" && agents.length > 0 && <RepairForm entry={entry} engine={engine} agents={agents} onChange={onChange} />}
       {entry.repaired && <button className="ghost" onClick={() => download(entry.repaired!)}>Download the repair capsule</button>}
@@ -154,7 +151,7 @@ export function CapsulePanel({ engine }: { engine: any }) {
       .then((m) => fetch(new URL(m.networks[0].hocon, base))).then((r) => r.json())
       .then((n) => setAgents(agentsOf(n))).catch(() => setAgents([]));
   }, []);
-  const refresh = () => listEntries().then(setEntries).catch((e) => setMessages([`Could not read saved capsules: ${e.message}`]));
+  const refresh = () => workspace.listCapsules().then(setEntries).catch((e) => setMessages([`Could not read saved capsules: ${e.message}`]));
   useEffect(() => void refresh(), []);
 
   // Each file is untrusted: size limit, JSON parse, schema, then the seal.
@@ -168,10 +165,12 @@ export function CapsulePanel({ engine }: { engine: any }) {
       if (!v.ok) { notes.push(`${file.name}: not a valid capsule (${v.errors.slice(0, 3).join("; ")}).`); continue; }
       // The same capsule again keeps the visitor's run and repair of it. A changed copy that names an
       // intact capsule's digest never replaces it.
-      const known = await getEntry(v.capsule.digest);
+      const known = await workspace.getCapsule(v.capsule.digest);
       if (known?.intact && !v.intact) { notes.push(`${file.name}: a changed copy of a capsule already here; the intact one is kept.`); continue; }
       const same = known?.intact && v.intact;
-      await putEntry({ ...(same ? known : {}), digest: v.capsule.digest, capsule: v.capsule, intact: v.intact, regraded: await regrade(v.capsule), imported_at: same ? known!.imported_at : new Date().toISOString() });
+      try {
+        await workspace.putCapsule({ ...(same ? known : {}), digest: v.capsule.digest, capsule: v.capsule, intact: v.intact, regraded: await regrade(v.capsule), imported_at: same ? known!.imported_at : new Date().toISOString() });
+      } catch (err) { notes.push(`${file.name}: not saved (${(err as Error).message}).`); continue; }
       notes.push(`${file.name}: ${same ? "already here; your runs of it are kept" : "imported"}${v.intact ? "" : ", but it changed after it was written"}.`);
     }
     setMessages(notes);
@@ -194,7 +193,7 @@ export function CapsulePanel({ engine }: { engine: any }) {
       >
         <label htmlFor="capsule-files">Import capsule files</label>
         <input id="capsule-files" ref={input} type="file" accept=".json,application/json" multiple onChange={(e) => { const files = e.target.files ? [...e.target.files] : []; e.target.value = ""; if (files.length) importFiles(files); }} />
-        <p className="note">or drop them here. They stay in this browser.</p>
+        <p className="note">or drop them here. They stay in this workspace, in this browser.</p>
       </div>
       {messages.length > 0 && <ul className="messages" role="status">{messages.map((m, i) => <li key={i}>{m}</li>)}</ul>}
       {entries.map((e) => <CapsuleCard key={e.digest} entry={e} engine={engine} agents={agents} onChange={refresh} />)}

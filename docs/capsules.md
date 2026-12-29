@@ -63,7 +63,7 @@ from the file. Exit codes: 0 PASS, 1 FAIL, 3 CANNOT CHECK or a changed capsule.
 
 The bench (`pnpm bench`) writes one exam capsule per run to
 `bench/results/<time>/capsules/`. Import them in the site under "Check a capsule".
-Importing a capsule that is already in the browser keeps your run and repair of it, and a
+Importing a capsule that is already in the workspace keeps your run and repair of it, and a
 changed copy never replaces an intact capsule with the same digest. Running a capsule again
 replaces your earlier run and drops the repair of that run.
 
@@ -80,11 +80,11 @@ replaces your earlier run and drops the repair of that run.
 
 ## Ledger
 
-The site's Ledger section shows every capsule in the browser (imported, re-run or repaired)
+The site's Ledger section shows every capsule in the active workspace (imported, re-run or repaired)
 as family trees (`familyTree` in `packages/core/src/ledger.ts`). The `parent` field is inside
 each capsule's seal, so the tree needs no other record. Each child says how it differs from
 its parent (model, network digest) and whether the two verdicts agree. A capsule whose parent
-is not in the browser is shown as a root with that parent's digest. `ledgerTotals` sums only
+is not in the workspace is shown as a root with that parent's digest. `ledgerTotals` sums only
 recorded costs and counts the capsules without one, so an unknown cost is never shown as zero.
 
 ## Passport

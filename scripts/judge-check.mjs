@@ -3,7 +3,7 @@
 //   pnpm install && pnpm judge:check        (CHROME=<path> picks another Chrome)
 //
 // It only orchestrates what the repository already has: pnpm test, typecheck, build and check,
-// scripts/vm.sh and the three e2e scripts. Its own checks are the preflight and what the two
+// scripts/vm.sh and the e2e scripts. Its own checks are the preflight and what the two
 // simulated machines really serve over HTTP. No API key is needed or read: in the browser checks
 // a SCRIPTED model answers in the provider's place, so no live model runs.
 //
@@ -36,9 +36,10 @@ const E2E = {
     ["Verification", /verifies the answer|claim|stage|human approval/],
     ["Browser execution", /./],
   ],
+  "workspace.e2e.mjs": [["Storage migration", /^migration/], ["Workspace isolation", /^isolation/], ["Saved executions", /./]],
 };
 const ORDER = ["Environment", "Unit tests", "Type checking", "Build", "Official conformance", "Simulated machines", "Public files", "Runtime files", "CORS",
-  "Discovery", "Browser execution", "Verification", "Receipt checks", "Partner interaction", "Capsules", "No key in logs", "Cleanup"];
+  "Discovery", "Browser execution", "Verification", "Receipt checks", "Partner interaction", "Capsules", "Saved executions", "Storage migration", "Workspace isolation", "No key in logs", "Cleanup"];
 
 const count = (n, what) => `${n} ${what}${n === 1 ? "" : "s"}`;
 const summary = (checks) => {
@@ -245,15 +246,14 @@ async function main() {
 
     const noBrowser = down ?? blocked("chrome");
     if (!noBrowser) {
-      for (const script of Object.keys(E2E)) {
-        if (interrupted) break;
-        console.log(`...         Browser checks (e2e/${script}, scripted model)`);
+      console.log("...         Browser checks (e2e/, scripted model), each in its own browser");
+      await Promise.all(Object.keys(E2E).map(async (script) => {
         const { code, out } = await run(script.replace(".mjs", ""), process.execPath, [`e2e/${script}`]);
-        if (interrupted) break;
+        if (interrupted) return;
         const lines = browserRows(script, code, out);
         for (const [line, row] of Object.entries(lines)) put(line, row);
         if (Object.values(lines).some((r) => r.status !== "PASS")) tail(script.replace(".mjs", ""), out);
-      }
+      }));
       const logs = [LOGS, path.join(ROOT, ".cache/vm-logs")].flatMap((d) => readdirSync(d).map((f) => path.join(d, f)));
       if (!interrupted) put("No key in logs", summary(logs.map((f) => ({ ok: !readFileSync(f, "utf8").includes(FAKE_KEY), name: `${path.relative(ROOT, f)}${readFileSync(f, "utf8").includes(FAKE_KEY) ? " holds the test key" : ""}` }))));
     }

@@ -23,7 +23,7 @@ function Node({ node, parent }: { node: LedgerNode; parent?: Capsule }) {
         {" · "}{c.author?.agent ?? "unnamed agent"} · {new Date(c.created_at).toLocaleString()} · capsule <code>{short(c.digest)}</code>
         {" · "}{c.cost.usd == null ? "cost not recorded" : usd(c.cost.usd)}
         {parent && <p className="note">{linkText(node, parent)}</p>}
-        {node.missingParent && <p className="note">Its parent, capsule <code>{short(node.missingParent)}</code>, is not in this browser.</p>}
+        {node.missingParent && <p className="note">Its parent, capsule <code>{short(node.missingParent)}</code>, is not in this workspace.</p>}
       </div>
       {node.children.length > 0 && <ul>{node.children.map((n) => <Node key={n.capsule.digest} node={n} parent={c} />)}</ul>}
     </li>
@@ -37,7 +37,7 @@ export function Ledger({ capsules }: { capsules: Capsule[] }) {
     <section id="ledger" aria-labelledby="ledger-heading">
       <h2 id="ledger-heading">Ledger</h2>
       <p>
-        Every capsule in this browser, as family trees. A re-run is a child of the capsule it re-runs, and a repair is a child of
+        Every capsule in this workspace, as family trees. A re-run is a child of the capsule it re-runs, and a repair is a child of
         the run it repairs. The link is part of each capsule's seal, so the tree is read from the capsules alone.
       </p>
       {t.capsules === 0 ? (

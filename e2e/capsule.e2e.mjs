@@ -125,7 +125,7 @@ try {
   failMode = false;
   await u.locator("button:enabled", { hasText: "Run again on my model" }).click();
   await cell(u, "Your run").filter({ hasText: "PASS" }).waitFor({ timeout: 60000 });
-  check("running again drops the repair of the replaced run, and leaves no orphan in the ledger", (await u.locator(".cell", { hasText: "Repaired run" }).count()) === 0 && (await page.locator("#ledger", { hasText: "is not in this browser" }).count()) === 0);
+  check("running again drops the repair of the replaced run, and leaves no orphan in the ledger", (await u.locator(".cell", { hasText: "Repaired run" }).count()) === 0 && (await page.locator("#ledger", { hasText: "is not in this workspace" }).count()) === 0);
 } catch (error) {
   console.log("ERROR", error.message.split("\n")[0]);
   console.log((await context.pages()[0]?.locator("article.capsule").allInnerTexts().catch(() => [])).join("\n---\n").replace(/\n+/g, " | ").slice(0, 2500));

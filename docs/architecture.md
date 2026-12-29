@@ -24,7 +24,7 @@ actually performed. FABRIC answers each of these with a separate, recorded resul
 | Execution-assurance component | `packages/exec` (`@fabric/exec`) | The product. Inspection, requirements, compatibility, envelopes, runtime contract and registry, lifecycle, event log, verification, provenance, receipts and their signatures, discovery. |
 | Capsule system | `packages/core` (`@fabric/core`) | Complementary. Work capsules and their seal, exams graded by fixed code, the run loop, passports, teams, credit and the ledger. `@fabric/exec` uses its hashing, canonical JSON and exams. |
 | Browser runtime | `vendor/agentic-web/runtime/` (copied to each site's `/runtime/` at build) | The official Open Agentic Web runtime, vendored once and unchanged (commit and provenance in `SOURCE.md`). It runs networks in a site's page and asks for consent before each partner call. FABRIC never edits it. |
-| Applications | `apps/web/src`, `apps/partner`, `bench`, `e2e` | Demonstrations and checks. The web app renders what the packages return (*Run and verify*, *Discover*, capsules, ledger, passport); it holds the page's consent gate (`gate.ts`), the browser's signing key and IndexedDB storage. The partner is a second site on its own origin. |
+| Applications | `apps/web/src`, `apps/partner`, `bench`, `e2e` | Demonstrations and checks. The web app renders what the packages return (*Run and verify*, *Discover*, capsules, ledger, passport); it holds the page's consent gate (`gate.ts`), and the workspaces, with their signing keys and saved runs, in IndexedDB. The partner is a second site on its own origin. |
 
 ### `@fabric/exec`
 
@@ -50,8 +50,10 @@ actually performed. FABRIC answers each of these with a separate, recorded resul
   FABRIC's own small engine for a site's own networks.
 - Policy decisions that belong to a person: the consent card (runtime), the page's origin
   gate (app), and the human review recorded in a receipt (app form, package record).
-- Keys. The visitor's model key stays in the browser; the signing key lives in the app's
-  IndexedDB and is not exportable.
+- Keys. The visitor's model key stays in the browser, in the runtime's own storage; each
+  workspace's signing key lives in the app's IndexedDB and is not exportable.
+- Workspaces and saved runs. The packages store nothing and do not know about them
+  (`workspace-architecture.md`).
 
 ## Applications
 
@@ -181,7 +183,8 @@ Both packages build to JavaScript with type declarations and install from the ta
   engine. Any other runtime needs an adapter written for it. Neither runtime offers MCP
   tools, resumes a run, or runs another origin's network.
 - **Cancellation.** The official runtime cannot cancel a turn, so a timeout there is
-  `OUTCOME_UNKNOWN`, not `CANCELLED`.
+  `OUTCOME_UNKNOWN`, not `CANCELLED`. On FABRIC's own engine it is `CANCELLED` only when the
+  turn is known to have ended.
 - **Delivery.** Operations are at-least-once for reads and at-most-once or idempotent for
   writes. Exactly-once execution is never claimed.
 - **Truth.** No part of FABRIC decides that a result is true. Fixed code checks what it was
@@ -190,6 +193,6 @@ Both packages build to JavaScript with type declarations and install from the ta
   registry. TypeScript callers need the `DOM` library for the `fetch` and `Response` types.
   There is no service or command line for `@fabric/exec`; the bench scripts are the Node
   entry points in this repo.
-- **Signing.** The site signs receipts with one key per browser. There is no key directory,
+- **Signing.** The site signs receipts with one key per workspace. There is no key directory,
   so trusting a key is the reader's decision. Capsules and passports are not signed.
 - **Measurements.** Results in the README come from made-up shop data and few runs.
