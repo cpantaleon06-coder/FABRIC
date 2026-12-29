@@ -5,7 +5,7 @@ import { verifyChain, type ExecEvent } from "./evidence.ts";
 import { checkProvenance, type SourceRecord } from "./provenance.ts";
 import { validateResultShape, type ResultContract } from "./result.ts";
 import { canTransition, type ExecutionStatus } from "./state.ts";
-import { runOracles, runValidators, type Oracle, type OracleRecord, type ValidationRecord, type Validator } from "./validators.ts";
+import { runOracles, runValidators, type Oracle, type OracleRecord, type ValidationRecord, type Validator, type VerifierLimits } from "./validators.ts";
 import { sha256 } from "@fabric/core";
 
 export const VERIFICATION_STATUSES = ["RECEIVED", "STRUCTURALLY_VALID", "EXECUTION_VALIDATED", "PROVENANCE_CHECKED", "DETERMINISTICALLY_VERIFIED", "INDEPENDENTLY_VERIFIED", "HUMAN_APPROVED", "PARTIALLY_VERIFIED", "VERIFICATION_FAILED", "VERIFICATION_UNAVAILABLE", "INCONCLUSIVE"] as const;
@@ -75,7 +75,7 @@ export async function validateExecution(result: ResultContract, envelope: Envelo
   return p;
 }
 
-export async function verifyResult(o: { result: unknown; envelope: Envelope; events: ExecEvent[]; validators?: Validator[]; oracles?: Oracle[]; review?: HumanReview; fetch?: typeof fetch }): Promise<VerificationReport> {
+export async function verifyResult(o: { result: unknown; envelope: Envelope; events: ExecEvent[]; validators?: Validator[]; oracles?: Oracle[]; review?: HumanReview; fetch?: typeof fetch; limits?: VerifierLimits }): Promise<VerificationReport> {
   const path = new Path();
   const r = o.result as ResultContract;
   const stages: StageResult[] = [];
@@ -99,14 +99,14 @@ export async function verifyResult(o: { result: unknown; envelope: Envelope; eve
   path.to("EXECUTION_VALIDATED");
 
   // 3. Provenance: recorded, not fatal; an unreachable source is never called confirmed.
-  report.provenance = await checkProvenance(r, o.events, o.fetch);
+  report.provenance = await checkProvenance(r, o.events, o.fetch, o.limits);
   stages.push({ stage: "provenance", ran: true, ok: report.provenance.every((s) => s.accessible !== false), detail: report.provenance.length ? report.provenance.map((s) => `${s.uri}: ${s.retrieval_status}`) : ["no sources"] });
   path.to("PROVENANCE_CHECKED");
 
   // 4. Deterministic
-  report.validations = await runValidators(r, o.events, o.validators ?? []);
+  report.validations = await runValidators(r, o.events, o.validators ?? [], o.limits);
   // 5. Independent
-  report.oracles = await runOracles(r, o.oracles ?? []);
+  report.oracles = await runOracles(r, o.oracles ?? [], o.limits);
 
   report.claims = r.claims.map((c) => {
     const vs = report.validations.filter((v) => v.claims.includes(c.id));

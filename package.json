@@ -18,6 +18,7 @@
     "credit": "node bench/src/credit.ts",
     "engines": "node bench/src/engines.ts",
     "team": "node bench/src/team.ts",
+    "perf": "node bench/src/perf.ts",
     "discover": "node bench/src/discover.ts"
   }
 }

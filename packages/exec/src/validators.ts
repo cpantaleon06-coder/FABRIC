@@ -4,35 +4,49 @@
 import Ajv from "ajv";
 import type { Exam } from "@fabric/core";
 import type { ExecEvent } from "./evidence.ts";
+import { LIMITS, pooled, withDeadline } from "./limits.ts";
 import type { ResultContract } from "./result.ts";
 
 export type Check = { pass: boolean | null; reason: string }; // null: the validator cannot decide
-export type Validator = { id: string; version: string; claims?: string[]; run(result: ResultContract, ctx: { events: ExecEvent[] }): Check | Promise<Check> };
+// provider: verifiers that name the same one run one at a time, in order, so its rate limit holds.
+// signal: aborted when Fabric stops waiting, at the deadline or when the run is cancelled.
+export type Validator = { id: string; version: string; claims?: string[]; provider?: string; run(result: ResultContract, ctx: { events: ExecEvent[]; signal?: AbortSignal }): Check | Promise<Check> };
 export type ValidationRecord = { validator_id: string; version: string; input_ref: string | null; claims: string[]; result: "PASS" | "FAIL" | "CANNOT CHECK"; reason: string; timestamp: string };
 
 export type OracleType = "code" | "authoritative_source" | "agent" | "human" | "domain";
-export type Oracle = { id: string; version: string; type: OracleType; methodology: string; claims?: string[]; examine(result: ResultContract): Promise<{ verdict: "confirms" | "refutes" | "inconclusive"; evidence: string[] }> };
+export type Oracle = { id: string; version: string; type: OracleType; methodology: string; claims?: string[]; provider?: string; examine(result: ResultContract, ctx?: { signal?: AbortSignal }): Promise<{ verdict: "confirms" | "refutes" | "inconclusive"; evidence: string[] }> };
 export type OracleRecord = { oracle_id: string; version: string; type: OracleType; methodology: string; claims: string[]; verdict: "confirms" | "refutes" | "inconclusive" | "failed"; counts_as_verification: boolean; evidence: string[]; timestamp: string };
 
-export async function runValidators(result: ResultContract, events: ExecEvent[], validators: Validator[]): Promise<ValidationRecord[]> {
-  const out: ValidationRecord[] = [];
-  for (const v of validators) {
-    let c: Check;
-    try { c = await v.run(result, { events }); } catch (err: any) { c = { pass: null, reason: `validator error: ${err?.message ?? err}` }; }
-    out.push({ validator_id: v.id, version: v.version, input_ref: result.payload_hash, claims: v.claims ?? result.claims.map((x) => x.id), result: c.pass === true ? "PASS" : c.pass === false ? "FAIL" : "CANNOT CHECK", reason: c.reason, timestamp: new Date().toISOString() });
-  }
+// How verifiers are run: how many at once, how long each may take, and what cancels them all.
+export type VerifierLimits = { concurrency?: number; timeoutMs?: number; signal?: AbortSignal };
+
+// Verifiers are independent, so they run a few at a time. Each one's failure is its own record, and
+// the records keep the order the verifiers were given in, whichever answers first.
+async function runEach<V extends { provider?: string }, R>(verifiers: V[], concurrency: number, one: (v: V) => Promise<R>): Promise<R[]> {
+  const lines = new Map<string | number, number[]>();
+  verifiers.forEach((v, i) => { const k = v.provider ?? i; lines.set(k, [...(lines.get(k) ?? []), i]); });
+  const out: R[] = new Array(verifiers.length);
+  await pooled([...lines.values()], concurrency, async (line) => { for (const i of line) out[i] = await one(verifiers[i]); });
   return out;
 }
 
-export async function runOracles(result: ResultContract, oracles: Oracle[]): Promise<OracleRecord[]> {
-  const out: OracleRecord[] = [];
-  for (const o of oracles) {
+export async function runValidators(result: ResultContract, events: ExecEvent[], validators: Validator[], o: VerifierLimits = {}): Promise<ValidationRecord[]> {
+  return runEach(validators, o.concurrency ?? LIMITS.at_once, async (v) => {
+    let c: Check;
+    try { c = await withDeadline(async (signal) => v.run(result, { events, signal }), o.timeoutMs, o.signal); } catch (err: any) { c = { pass: null, reason: `validator error: ${err?.message ?? err}` }; }
+    return { validator_id: v.id, version: v.version, input_ref: result.payload_hash, claims: v.claims ?? result.claims.map((x) => x.id), result: c.pass === true ? "PASS" : c.pass === false ? "FAIL" : "CANNOT CHECK", reason: c.reason, timestamp: new Date().toISOString() };
+  });
+}
+
+export async function runOracles(result: ResultContract, oracles: Oracle[], limits: VerifierLimits = {}): Promise<OracleRecord[]> {
+  return runEach(oracles, limits.concurrency ?? LIMITS.at_once, async (o) => {
     let verdict: OracleRecord["verdict"] = "failed";
     let evidence: string[] = [];
-    try { ({ verdict, evidence } = await o.examine(result)); } catch (err: any) { evidence = [`oracle error: ${err?.message ?? err}`]; }
-    out.push({ oracle_id: o.id, version: o.version, type: o.type, methodology: o.methodology, claims: o.claims ?? result.claims.map((x) => x.id), verdict, counts_as_verification: o.type !== "agent", evidence, timestamp: new Date().toISOString() });
-  }
-  return out;
+    // A person may take as long as they need; anything else has a deadline.
+    const ms = o.type === "human" ? 2 ** 31 - 1 : limits.timeoutMs;
+    try { ({ verdict, evidence } = await withDeadline(async (signal) => o.examine(result, { signal }), ms, limits.signal)); } catch (err: any) { evidence = [`oracle error: ${err?.message ?? err}`]; }
+    return { oracle_id: o.id, version: o.version, type: o.type, methodology: o.methodology, claims: o.claims ?? result.claims.map((x) => x.id), verdict, counts_as_verification: o.type !== "agent", evidence, timestamp: new Date().toISOString() };
+  });
 }
 
 // Built-in validators.

@@ -25,6 +25,10 @@ hash-chained event log, and a failure at any step still produces a result and a 
    (usual for another origin), it says so, and both adapters refuse to run. A manifest that
    is not an object, or a network the runtime's validator cannot read, is reported as that
    document's validation error; the other networks are still inspected.
+   Every file is fetched again each time, with a conditional request where the browser has
+   a stored copy. When all of them are byte for byte the same as last time, the earlier
+   parsing, validation and hashes are reused; a single different byte works everything out
+   again. Nothing runs from the cache alone.
 3. `requirementsOf()` turns the network into structured capability requirements:
    `network.execute` always, for the network's own origin (each runtime runs only the
    networks of its own site, so another origin's network is `INCOMPATIBLE` and its run
@@ -63,7 +67,8 @@ Two runtimes are registered, with different engines:
 | `site.actions` | Loaded by the runtime from the site. Fabric checks the module hash before and after the run | Imported from the exact bytes whose hash the inspection recorded |
 | `http.origin` | Restricted to `allowed_peers`, with consent before each call | Not offered |
 | `mcp.tool` | Not offered (untested) | Not offered |
-| Cancellation | No: a timed out turn is `OUTCOME_UNKNOWN` | Yes: it aborts the model call in flight, and the run is `CANCELLED` |
+| Cancellation | No: a turn that times out or is cancelled is `OUTCOME_UNKNOWN`. It gets no consent afterwards | Yes: it aborts the model call in flight and starts nothing more. `CANCELLED` once the turn has ended; `OUTCOME_UNKNOWN` when it has not within 250 ms, such as a site action that ignores the signal |
+| Model call limit | Not offered: an envelope with `max_model_calls` is refused | The envelope's `max_model_calls` |
 
 Compatibility decides which runtime can run which network. The site publishes
 `fabric_bench`, which calls a partner, and `fabric_desk`, the same assistant without the
@@ -87,8 +92,30 @@ not imported into the page: it runs on its own site, reached as a partner.
     recorded as an unknown outcome, because the failure may have come after its effect.
   - Each result names its semantics: at-least-once for reads, idempotent effect, or
     at-most-once. Fabric never claims exactly-once.
-- **Timeout:** on `oaw-browser` a turn that times out is `OUTCOME_UNKNOWN`, since the
-  runtime cannot cancel it. On `fabric-direct` it is aborted and `CANCELLED`.
+- **Timeout and cancellation:** reaching a timeout shows only that Fabric stopped waiting.
+  The run is `CANCELLED` when the turn is known to have ended, and `OUTCOME_UNKNOWN`
+  otherwise; the operation left running is recorded with outcome `unknown`. What a turn does
+  after its run was recorded cannot change the result, the log or the receipt.
+- `runLifecycle({ signal })` cancels a run at any stage. It reaches the reads, the runtime
+  and the verifiers, and the run still ends with a record.
+
+## Limits
+
+`LIMITS` in `limits.ts` holds the defaults. A limit that is reached is always written in the
+record.
+
+| Limit | Default | When it is reached |
+| --- | --- | --- |
+| Run time | 120 s (`timeoutMs`) | `TIMEOUT` error; status as above |
+| Model calls per run | None (`maxModelCalls`, on `fabric-direct`) | `BUDGET_EXCEEDED`, run `FAILED` |
+| Steps per agent, agent depth | 12 or the network's `max_steps`; 5 | `BUDGET_EXCEEDED`, run `FAILED` |
+| One response (manifest, network, module, model reply, cited source) | 16 MB | The read fails and says so. A cited source is recorded as answered and not inspected |
+| One read, one verifier | 120 s (`verifierLimits.timeoutMs` for verifiers; none for a `human` oracle) | The read fails; a validator is `CANNOT CHECK`, an oracle `failed` |
+| Verifiers or cited sources at once | 4 (`verifierLimits.concurrency` for verifiers) | The rest wait |
+
+The size limit covers what Fabric reads. The official runtime reads its own model replies and
+files, with no limit from Fabric. A read's 120 s include the time a visitor takes to answer
+the page's question about that origin; the answer is kept, so inspecting again works.
 
 ## Verification
 
@@ -100,6 +127,11 @@ not imported into the page: it runs on its own site, reached as a partner.
 | 4. Deterministic | Pluggable validators: JSON Schema, required fields, numeric ranges, invariants and cross-field rules, referential integrity, execution conditions, and Fabric's exam grading. Each record has an id, version, input reference, result, reason and time. The stage passes only when every validator passed; a FAIL fails it, and a CANNOT CHECK gives no verdict. With a CANNOT CHECK next to passes, the status is PARTIALLY_VERIFIED, never DETERMINISTICALLY_VERIFIED. |
 | 5. Independent | Pluggable oracles: code, authoritative source, agent, human, domain. An `agent` oracle's agreement is recorded as agreement only, never as proof. With no oracle, the stage says verification was not performed. The stage passes only when every claim is confirmed; a refutation fails it, and anything else (inconclusive, contested) gives no verdict. |
 | 6. Human | `APPROVED`, `REJECTED`, `NEEDS_REVISION` or `NOT_REVIEWED`, kept apart from the technical status. |
+
+Validators run up to four at a time, and so do oracles; the stages themselves stay in order.
+Records keep the order the verifiers were given in, and one that throws or hangs is only its
+own record. Verifiers must not depend on each other. Those that share a rate limit name the
+same `provider` and run one at a time, in order.
 
 The status follows `VERIFICATION_TRANSITIONS` and cannot skip a stage. Each claim gets
 its own label:
@@ -114,14 +146,18 @@ its own label:
 ## Evidence and receipts
 
 The event log is a SHA-256 hash chain over canonical events. It detects edits, removals
-and reordering. It is **not** tamper-proof: whoever holds the log can rebuild the chain.
+and reordering. Writing it is sequential, because each event needs the hash before it.
+Checking it hashes events together, because each one stores that hash. It is **not**
+tamper-proof: whoever holds the log can rebuild the chain.
 Hashes alone do not stop an editor who recomputes them, so receipts can be signed
 (`signReceipt`, ECDSA P-256 with SHA-256, WebCrypto). The signature covers `receipt_hash`,
 which covers the whole receipt, and carries the public key and its id (SHA-256 of the
 key). `verifyReceipt(receipt, { trustedKeys })` checks the signature and names the signer's
 key, and says whether it is one you trust. A valid signature names a key, not a person.
-The site signs each receipt with its browser's own key, created on first use, kept in
-IndexedDB and not exportable, and trusts that key when it checks a receipt. Receipts from
+The site signs each receipt with the active workspace's own key, created on first use, kept
+in IndexedDB and not exportable, and trusts only that key when it checks a receipt. It also
+saves each run in the workspace as it goes (`docs/workspace-architecture.md`); this package
+stores nothing. Receipts from
 `pnpm engines` are unsigned.
 
 `verifyReceipt()` finds:
@@ -149,10 +185,17 @@ All twenty codes from the spec are defined in `ERROR_CODES`.
   reports a status its log does not show, an operation left pending, a dropped connection,
   a verifier that contradicts the agent, two verifiers that disagree, and an inconclusive
   verifier.
+- `packages/exec/test/limits.test.ts`: limits, cancellation at each stage, runs at the same
+  time, the order and limit of parallel verifiers, the inspection cache, and canonical JSON
+  that is byte for byte what it was.
 - `bench/test/exec.test.ts`: the whole lifecycle on the official runtime in Node.
 - `e2e/exec.e2e.mjs`: the workbench in a real browser, on both runtimes.
 
-## Limits
+`pnpm perf` measures the engine against an earlier commit (`docs/performance.md`), and
+`runLifecycle()` returns the milliseconds each stage took in `timings`, which are in no
+result or receipt.
+
+## Known limitations
 
 - MCP tools are detected but neither runtime offers them: the official runtime's MCP path
   has no test here, and `fabric-direct` does not implement MCP.

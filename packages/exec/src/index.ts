@@ -2,6 +2,7 @@
 // results can legitimately claim. The web app only renders what these functions return.
 export * from "./errors.ts";
 export * from "./capabilities.ts";
+export * from "./limits.ts";
 export * from "./runtime.ts";
 export * from "./inspect.ts";
 export * from "./envelope.ts";

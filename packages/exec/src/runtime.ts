@@ -6,6 +6,7 @@ import type { Inspection } from "./inspect.ts";
 import type { ExecutionStatus } from "./state.ts";
 import type { EventLog } from "./evidence.ts";
 import { fabricError, type FabricError } from "./errors.ts";
+import { waitFor } from "./limits.ts";
 
 export type RuntimeInfo = {
   id: string;
@@ -20,7 +21,7 @@ export type RuntimeInfo = {
 export type ValidationResult = { ok: boolean; errors: string[]; warnings: string[] };
 export type Prepared = { envelope: Envelope; inspection: Inspection; network: string };
 // Secrets and consent stay with the initiating environment: they are passed per call, never stored in the envelope.
-export type ExecuteHooks = { credentials?: { key: string; router?: string; model?: string }; onConsent?: (request: { origin: string; text: string }) => Promise<"allow" | "decline">; log: EventLog; register?: (engine: any) => void };
+export type ExecuteHooks = { credentials?: { key: string; router?: string; model?: string }; onConsent?: (request: { origin: string; text: string }) => Promise<"allow" | "decline">; log: EventLog; register?: (engine: any) => void; signal?: AbortSignal }; // signal: the caller no longer wants the run
 export type RawOutcome = { status: ExecutionStatus; output: string | null; errors: FabricError[]; operations: { id: string; kind: string; target: string; outcome: string }[]; model?: string };
 
 export interface RuntimeAdapter {
@@ -47,11 +48,11 @@ export class RuntimeRegistry {
 
 type Operation = RawOutcome["operations"][number];
 
-// Race a turn against the envelope's timeout. "timeout" means the turn did not answer in time.
+// Race a turn against a timeout. "timeout" means the turn did not answer in time, not that it stopped.
+// A turn whose own answer can be the word "timeout" needs waitFor (limits.ts), which tells them apart.
 export async function withTimeout<T>(turn: Promise<T>, ms: number): Promise<T | "timeout"> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<"timeout">((ok) => (timer = setTimeout(() => ok("timeout"), ms)));
-  try { return await Promise.race([turn, timeout]); } finally { clearTimeout(timer); }
+  const r = await waitFor(turn, ms);
+  return "value" in r ? r.value : "timeout";
 }
 
 // How every adapter closes a turn: log its operations, errors and output, call it partial when an

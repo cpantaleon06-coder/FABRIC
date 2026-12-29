@@ -63,7 +63,7 @@ export function fabricError(code: ErrorCode, description: string, o: { origin: s
 export function classifyRuntimeError(message: string): ErrorCode {
   if (/HTTP (429|5\d\d)|busy|unavailable|failed to fetch|network/i.test(message)) return "NETWORK_UNAVAILABLE";
   if (/declined|consent/i.test(message)) return "CONSENT_REQUIRED";
-  if (/used all \d+ of its steps|depth limit/i.test(message)) return "BUDGET_EXCEEDED";
+  if (/used all \d+ of its steps|depth limit|model call limit|larger than \d+ MB/i.test(message)) return "BUDGET_EXCEEDED";
   if (/timed? ?out/i.test(message)) return "TIMEOUT";
   if (/tool|action/i.test(message)) return "TOOL_FAILURE";
   return "EXECUTION_ERROR";

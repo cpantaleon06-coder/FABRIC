@@ -11,10 +11,12 @@ import { urlsIn } from "./provenance.ts";
 import { buildReceipt, type Receipt } from "./receipt.ts";
 import type { Claim, CompletionStatus, ResultContract } from "./result.ts";
 import type { ExecuteHooks, RawOutcome, RuntimeRegistry } from "./runtime.ts";
-import type { Oracle, Validator } from "./validators.ts";
+import type { Oracle, Validator, VerifierLimits } from "./validators.ts";
 import { verifyResult, type HumanReview, type VerificationReport } from "./verify.ts";
 
-export type LifecycleRun = { execution_id: string; inspection: Inspection | null; compatibility: CompatibilityResult | null; report_text: string; envelope: Envelope | null; log: EventLog; result: ResultContract | null; verification: VerificationReport | null; receipt: Receipt | null; errors: FabricError[] };
+// Milliseconds per stage of this run, for profiling. Not evidence: it is in no result or receipt.
+export type Stage = "inspection" | "compatibility" | "envelope" | "preparation" | "execution" | "verification" | "receipt";
+export type LifecycleRun = { execution_id: string; inspection: Inspection | null; compatibility: CompatibilityResult | null; report_text: string; envelope: Envelope | null; log: EventLog; result: ResultContract | null; verification: VerificationReport | null; receipt: Receipt | null; errors: FabricError[]; timings?: Partial<Record<Stage, number>> };
 
 // A source the runtime or the answer names may not parse as a URL; that must not lose the run.
 const originOf = (u: string) => { try { return new URL(u).origin; } catch { return null; } };
@@ -23,12 +25,16 @@ const done = new Set<CompletionStatus>(["COMPLETED", "PARTIALLY_COMPLETED", "FAI
 export async function runLifecycle(o: {
   manifestUrl: string; network?: string; input: string; registry: RuntimeRegistry; runtimeId: string; initiatingOrigin: string;
   hooks: Omit<ExecuteHooks, "log">; validators?: Validator[]; oracles?: Oracle[]; review?: HumanReview; claims?: (text: string) => Claim[];
-  outputSchema?: string; extraRequirements?: Requirement[]; timeoutMs?: number; fetch?: typeof fetch; onEvent?: (run: LifecycleRun) => void;
+  outputSchema?: string; extraRequirements?: Requirement[]; timeoutMs?: number; maxModelCalls?: number; verifierLimits?: Omit<VerifierLimits, "signal">; signal?: AbortSignal; fetch?: typeof fetch; onEvent?: (run: LifecycleRun) => void;
 }): Promise<LifecycleRun> {
-  const f = o.fetch ?? ((...a: Parameters<typeof fetch>) => fetch(...a));
+  const base = o.fetch ?? ((...a: Parameters<typeof fetch>) => fetch(...a));
+  // signal: the caller cancels the run. It reaches every read, the runtime and the verifiers.
+  const f: typeof fetch = o.signal ? (input, init) => base(input, { ...init, signal: init?.signal ? AbortSignal.any([o.signal!, init.signal]) : o.signal }) : base;
   const execution_id = crypto.randomUUID();
   const log = new EventLog(execution_id);
-  const run: LifecycleRun = { execution_id, inspection: null, compatibility: null, report_text: "", envelope: null, log, result: null, verification: null, receipt: null, errors: [] };
+  const run: LifecycleRun = { execution_id, inspection: null, compatibility: null, report_text: "", envelope: null, log, result: null, verification: null, receipt: null, errors: [], timings: {} };
+  let mark = performance.now();
+  const lap = (stage: Stage) => { const now = performance.now(); run.timings![stage] = now - mark; mark = now; };
   const secrets = o.hooks.credentials?.key ? [o.hooks.credentials.key] : [];
   const tick = () => o.onEvent?.(run);
   const error = async (code: ErrorCode, msg: string) => { const e = fabricError(code, msg, { origin: "fabric.lifecycle", execution_id, secrets }); run.errors.push(e); await log.append("error", "fabric", { code, description: e.description }); };
@@ -40,8 +46,10 @@ export async function runLifecycle(o: {
     const rt = adapter.inspect();
     // 2-4: retrieve, inspect, pin.
     run.inspection = await inspectArtifact(o.manifestUrl, f);
+    o.signal?.throwIfAborted();
     const network = o.network ?? run.inspection.networks[0]?.name;
     await log.append("inspected", "fabric", { manifest_url: o.manifestUrl, artifact_hash: run.inspection.artifact_hash, networks: run.inspection.networks.map((n) => ({ name: n.name, hash: n.hash, ok: n.validation.ok })) });
+    lap("inspection");
     tick();
     // 5: compatibility.
     const reqs = requirementsOf(run.inspection, network);
@@ -50,11 +58,13 @@ export async function runLifecycle(o: {
     const n = run.inspection.networks.find((x) => x.name === network);
     run.report_text = compatibilityReport(run.compatibility, n && { name: n.name, version: n.version, hash: n.hash });
     await log.append("compatibility", "fabric", { outcome: run.compatibility.outcome, missing: run.compatibility.missing, restricted: run.compatibility.restricted });
+    lap("compatibility");
     // 6: envelope.
-    run.envelope = createEnvelope({ inspection: run.inspection, network, runtime: { id: rt.id, version: rt.version }, capabilities: all ?? [], initiating_origin: o.initiatingOrigin, output_schema: o.outputSchema, timeout_ms: o.timeoutMs, id: execution_id });
+    run.envelope = createEnvelope({ inspection: run.inspection, network, runtime: { id: rt.id, version: rt.version }, capabilities: all ?? [], initiating_origin: o.initiatingOrigin, output_schema: o.outputSchema, timeout_ms: o.timeoutMs, max_model_calls: o.maxModelCalls, id: execution_id });
     const ev = validateEnvelope(run.envelope, { secrets });
     if (!ev.ok) throw Object.assign(new Error(ev.errors.join("; ")), { code: "POLICY_DENIED" });
     await log.append("envelope", "fabric", run.envelope as any);
+    lap("envelope");
     tick();
     // 7: capabilities.
     if (!run.compatibility.feasible) {
@@ -65,7 +75,8 @@ export async function runLifecycle(o: {
     } else {
       // 8-9: execute and capture events.
       const prepared = await adapter.prepare(run.envelope, run.inspection);
-      raw = await adapter.execute(prepared, o.input, { ...o.hooks, log });
+      lap("preparation");
+      raw = await adapter.execute(prepared, o.input, { signal: o.signal, ...o.hooks, log });
       run.errors.push(...raw.errors);
       // The log decides, not the runtime's word. A turn the log never closes has an unknown outcome.
       const logged = lastStatus(log.events);
@@ -75,10 +86,12 @@ export async function runLifecycle(o: {
       }
     }
   } catch (err: any) {
-    await error((err?.code as ErrorCode) ?? "EXECUTION_ERROR", String(err?.message ?? err));
     const last = lastStatus(log.events);
-    if (!last || !done.has(last as CompletionStatus)) await log.append("state", "fabric", { status: "FAILED" });
+    const cancelled = !last && o.signal?.aborted; // before anything ran, so nothing can still be running
+    await error(cancelled ? "CANCELLED" : (err?.code as ErrorCode) ?? "EXECUTION_ERROR", cancelled ? "cancelled before the run started" : String(err?.message ?? err));
+    if (!last || !done.has(last as CompletionStatus)) await log.append("state", "fabric", { status: cancelled ? "CANCELLED" : "FAILED" });
   }
+  if (run.timings!.preparation != null) lap("execution");
   tick();
 
   // The result, also for a failure. Without an envelope there is nothing to bind it to.
@@ -98,12 +111,14 @@ export async function runLifecycle(o: {
         ...raw.operations.filter((x) => x.kind === "remote_agent").map((x) => ({ uri: x.target, origin: originOf(x.target) ?? "unknown", declared_by: "runtime" as const })),
       ],
       evidence: log.events.filter((e) => ["operation", "output", "state", "error"].includes(e.type)).map((e) => e.hash),
-      errors: run.errors, provenance: { model: raw.model ?? o.hooks.credentials?.model ?? null, operations: raw.operations },
+      errors: run.errors, provenance: { model: raw.model ?? o.hooks.credentials?.model ?? null, operations: [...raw.operations] },
     };
     // 10-15: verification. 16: receipt.
-    run.verification = await verifyResult({ result: run.result, envelope: env, events: log.events, validators: o.validators, oracles: o.oracles, review: o.review, fetch: f });
+    run.verification = await verifyResult({ result: run.result, envelope: env, events: log.events, validators: o.validators, oracles: o.oracles, review: o.review, fetch: f, limits: { ...o.verifierLimits, signal: o.signal } });
     for (const s of run.verification.stages) await log.append(s.stage === "independent" ? "oracle" : s.stage === "human" ? "review" : "validation", "fabric", { stage: s.stage, ran: s.ran, ok: s.ok });
+    lap("verification");
     run.receipt = await buildReceipt({ envelope: env, input: o.input, result: run.result, events: log.events, report: run.verification });
+    lap("receipt");
   }
   tick();
   return run;

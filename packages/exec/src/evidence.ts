@@ -2,6 +2,7 @@
 // This detects a change, a removal or a reordering. It is not tamper-proof: whoever holds the log
 // can rebuild the chain. Authenticated signing and independent audit are separate steps.
 import { canonicalJson, sha256 } from "@fabric/core";
+import { pooled } from "./limits.ts";
 
 export type EventType = "inspected" | "compatibility" | "envelope" | "state" | "operation" | "consent" | "error" | "retry" | "cancel" | "output" | "validation" | "oracle" | "review" | "receipt";
 export type ExecEvent = { seq: number; execution_id: string; type: EventType; actor: string; at: string; data: Record<string, unknown>; prev_hash: string | null; hash: string };
@@ -30,16 +31,20 @@ export class EventLog {
 
 export async function verifyChain(events: ExecEvent[], executionId?: string): Promise<string[]> {
   const problems: string[] = [];
+  // Writing the chain is sequential: each event needs the hash before it. Checking is not: each event
+  // stores that hash, so the contents are hashed together and the links compared in order below.
+  const actual = await pooled(events, 32, ({ hash: _, ...rest }) => hashOf(rest));
   for (const [i, e] of events.entries()) {
     if (e.seq !== i) problems.push(`event ${i}: sequence ${e.seq}, so an event is missing or out of order`);
     if (executionId && e.execution_id !== executionId) problems.push(`event ${i}: belongs to execution ${e.execution_id}`);
     if (i > 0 && Date.parse(e.at) < Date.parse(events[i - 1].at)) problems.push(`event ${i}: earlier than the event before it`);
     if (e.prev_hash !== (i ? events[i - 1].hash : null)) problems.push(`event ${i}: previous hash does not match`);
-    const { hash, ...rest } = e;
-    if ((await hashOf(rest)) !== hash) problems.push(`event ${i}: hash does not match its content`);
+    if (actual[i] !== e.hash) problems.push(`event ${i}: hash does not match its content`);
   }
   return problems;
 }
 
 // The execution status the log ends in, or undefined before any state event.
-export const lastStatus = (events: ExecEvent[]) => events.filter((e) => e.type === "state").at(-1)?.data.status as string | undefined;
+export function lastStatus(events: ExecEvent[]): string | undefined {
+  for (let i = events.length - 1; i >= 0; i--) if (events[i].type === "state") return events[i].data.status as string;
+}

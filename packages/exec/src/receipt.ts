@@ -28,6 +28,7 @@ export type Receipt = {
 
 const hashBody = (r: Omit<Receipt, "receipt_hash" | "signature">) => sha256(canonicalJson(r));
 
+// The receipt keeps the events there were: what the log adds later belongs to another receipt.
 export async function buildReceipt(o: { envelope: Envelope; input: string; result: ResultContract; events: ExecEvent[]; report: VerificationReport }): Promise<Receipt> {
   const { envelope: env, result, report } = o;
   const uncertain: string[] = [];
@@ -46,7 +47,7 @@ export async function buildReceipt(o: { envelope: Envelope; input: string; resul
       passed: report.stages.filter((s) => s.ran && s.ok === true).map((s) => s.stage), not_available: report.stages.filter((s) => !s.ran).map((s) => s.stage), failed: report.stages.filter((s) => s.ok === false).map((s) => s.stage),
       claims: report.claims.map((c) => ({ id: c.id, label: c.label })), human_review: report.human_review.decision,
     },
-    errors: result.errors.map((e) => e.code), uncertain, envelope: env, result, events: o.events, chain_head: o.events.at(-1)?.hash ?? null,
+    errors: result.errors.map((e) => e.code), uncertain, envelope: env, result, events: [...o.events], chain_head: o.events.at(-1)?.hash ?? null,
   };
   return { ...body, signature: null, receipt_hash: await hashBody(body) };
 }

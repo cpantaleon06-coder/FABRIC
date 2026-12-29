@@ -56,17 +56,25 @@ export function validateCapsule(data: unknown): { ok: true; capsule: Capsule } |
 
 // JSON with sorted object keys, so equal values hash the same whatever their key order.
 export function canonicalJson(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  let out = "";
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i++) out += (i ? "," : "") + (canonicalJson(value[i]) ?? "");
+    return `[${out}]`;
+  }
   if (value && typeof value === "object") {
-    const entries = Object.entries(value as Record<string, unknown>).filter(([, v]) => v !== undefined);
-    return `{${entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`).join(",")}}`;
+    const o = value as Record<string, unknown>;
+    for (const k of Object.keys(o).sort()) if (o[k] !== undefined) out += `${out ? "," : ""}${JSON.stringify(k)}:${canonicalJson(o[k])}`;
+    return `{${out}}`;
   }
   return JSON.stringify(value);
 }
 
+const HEX = Array.from({ length: 256 }, (_, i) => i.toString(16).padStart(2, "0"));
 export async function sha256(text: string): Promise<Sha256> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
-  return "sha256:" + [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  let hex = "sha256:";
+  for (const b of new Uint8Array(digest)) hex += HEX[b];
+  return hex as Sha256;
 }
 
 // The agent fingerprint: a hash of what decides how the agent behaves. Tool order does not

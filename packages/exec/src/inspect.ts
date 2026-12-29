@@ -4,6 +4,7 @@
 import Ajv from "ajv";
 import { canonicalJson, sha256 } from "@fabric/core";
 import type { Requirement } from "./capabilities.ts";
+import { LIMITS, readText, withDeadline } from "./limits.ts";
 // The official runtime's own parser and validator, unchanged: a network is judged by the rules
 // that will run it. The runtime ships plain JavaScript without type declarations.
 // @ts-ignore
@@ -57,13 +58,29 @@ const isLoopback = (u: URL) => ["localhost", "127.0.0.1", "[::1]"].includes(u.ho
 // Production endpoints must use HTTPS; loopback and .test hosts are development.
 export const secureOrigin = (url: string) => { const u = new URL(url); return u.protocol === "https:" || isLoopback(u); };
 
-async function getText(url: string, f: typeof fetch): Promise<string> {
-  const res = await f(url);
-  if (!res.ok) throw new Error(`GET ${url}: HTTP ${res.status}`);
-  return res.text();
-}
+// A public file as it is now. "no-cache" makes the browser ask the site about its stored copy with a
+// conditional request (a 304 sends no body), so a file with a long max-age cannot hide a change.
+export const getText = (url: string, f: typeof fetch, signal?: AbortSignal): Promise<string> =>
+  withDeadline(async (s) => {
+    const res = await f(url, { cache: "no-cache", signal: s });
+    if (!res.ok) throw new Error(`GET ${url}: HTTP ${res.status}`);
+    return readText(res);
+  }, LIMITS.wait_ms, signal);
+
+// What was worked out from each artifact's exact bytes. An entry never replaces a read: every file is
+// fetched each time, and the entry is used only when all of them are byte for byte the same.
+type Seen = { urls: string[]; texts: (string | null)[]; inspection: Inspection };
+const seen = new Map<string, Seen>();
+const SEEN_MAX = 16; // artifacts
+const SEEN_CHARS = 2 ** 20; // larger ones are worked out again
 
 export async function inspectArtifact(manifestUrl: string, f: typeof fetch = fetch): Promise<Inspection> {
+  const before = seen.get(manifestUrl);
+  // The files this artifact had last time are read together with its manifest, which saves a round trip.
+  // Only from the manifest's own origin: another one is contacted only if today's manifest names it.
+  const early = new Map<string, Promise<string>>();
+  for (const u of before?.urls ?? []) if (new URL(u).origin === new URL(manifestUrl).origin) { const p = getText(u, f); p.catch(() => {}); early.set(u, p); }
+  const read = (u: string) => early.get(u) ?? getText(u, f);
   const manifestText = await getText(manifestUrl, f);
   let parsed: unknown;
   try { parsed = JSON.parse(manifestText); } catch (err: any) { throw new Error(`${manifestUrl} is not JSON: ${err.message}`); }
@@ -87,12 +104,17 @@ export async function inspectArtifact(manifestUrl: string, f: typeof fetch = fet
   // owner's normal browser policy): record that, rather than fail the whole inspection.
   let moduleError: string | null = null;
   const linksUrl = resolveUrl(base, "/links.json");
-  const [moduleText, linksDoc, ...texts] = await Promise.all([
-    moduleUrl ? getText(moduleUrl, f).catch((err: Error) => ((moduleError = err.message), null)) : null,
+  const [moduleText, linksText, ...texts] = await Promise.all([
+    moduleUrl ? read(moduleUrl).catch((err: Error) => ((moduleError = err.message), null)) : null,
     // As the runtime does: a missing or unreadable links.json means no published links.
-    f(linksUrl).then((r) => (r.ok ? r.json() : null)).catch(() => null),
-    ...entries.map((e) => getText(resolveUrl(base, e.hocon), f).then((t) => ({ t }), (err: Error) => ({ err }))),
+    read(linksUrl).catch(() => null),
+    ...entries.map((e) => read(resolveUrl(base, e.hocon)).then((t) => ({ t }), (err: Error) => ({ err }))),
   ]);
+  const got = [manifestText, moduleText, linksText, ...texts.map((x) => (x as { t?: string }).t ?? null)];
+  const whole = !moduleError && texts.every((x) => "t" in (x as object));
+  if (whole && before?.texts.length === got.length && before.texts.every((t, i) => t === got[i])) return { ...structuredClone(before.inspection), retrieved_at: new Date().toISOString() };
+  let linksDoc: any = null;
+  try { linksDoc = linksText && JSON.parse(linksText); } catch { /* unreadable: no published links */ }
   if (linksDoc) documents[linksUrl] = linksDoc;
   for (const [i, entry] of entries.entries()) {
     const url = resolveUrl(base, entry.hocon);
@@ -100,9 +122,9 @@ export async function inspectArtifact(manifestUrl: string, f: typeof fetch = fet
     const warnings: string[] = [];
     let net: any = null;
     try {
-      const got = texts[i] as { t?: string; err?: Error };
-      if (got.err) throw got.err;
-      net = parseHocon(got.t!);
+      const file = texts[i] as { t?: string; err?: Error };
+      if (file.err) throw file.err;
+      net = parseHocon(file.t!);
     } catch (err: any) {
       errors.push(`cannot read the definition: ${err.message}`);
     }
@@ -141,13 +163,20 @@ export async function inspectArtifact(manifestUrl: string, f: typeof fetch = fet
   const moduleHash = moduleText == null ? null : await sha256(moduleText);
   const manifestHash = await sha256(canonicalJson(parsed));
   const router = manifest.llm_router?.byok_router ?? manifest.llm_router?.base_url;
-  return {
+  const inspection: Inspection = {
     schema: "fabric.inspection/1", manifest_url: manifestUrl, origin: new URL(manifestUrl).origin, retrieved_at: new Date().toISOString(),
     protocol: "open-agentic-web/agent-manifest", manifest_hash: manifestHash, manifest_validation, allowed_peers: allowed, provider_origin: urlOrNull(router)?.protocol.startsWith("http") ? urlOrNull(router)!.origin : null,
     actions: { module_url: moduleUrl, module_hash: moduleHash, module_error: moduleError, tools: Array.isArray(manifest.actions?.agentTools) ? manifest.actions.agentTools.map((t: any) => (typeof t === "string" ? t : String(t?.name ?? ""))) : [] }, networks,
     artifact_hash: await sha256(canonicalJson({ manifest: manifestHash, networks: networks.map((n) => [n.name, n.hash]), module: moduleHash, links: linksDoc ? await sha256(canonicalJson(linksDoc)) : null })),
     documents,
   };
+  seen.delete(manifestUrl);
+  if (whole && got.reduce((n, t) => n + (t?.length ?? 0), 0) <= SEEN_CHARS) {
+    // A copy, so nothing a caller does to its inspection can reach the next one.
+    seen.set(manifestUrl, { urls: [...(moduleUrl ? [moduleUrl] : []), linksUrl, ...entries.map((e) => resolveUrl(base, e.hocon))], texts: got, inspection: structuredClone(inspection) });
+    if (seen.size > SEEN_MAX) seen.delete(seen.keys().next().value!);
+  }
+  return inspection;
 }
 
 // The model router the site pays for, which takes no key (spec section 4), or null.

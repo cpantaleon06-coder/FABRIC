@@ -3,6 +3,7 @@
 // Every origin outside the page goes through one OriginGate, which asks once per origin.
 import { EXAMS, examDigest, validatePassport } from "@fabric/core";
 import { inspectArtifact, secureOrigin } from "./inspect.ts";
+import { LIMITS, pooled } from "./limits.ts";
 
 // The challenge's public list of sites that follow the Open Agentic Web principles.
 export const SITE_LIST_URL = "https://raw.githubusercontent.com/cognizant-ai-labs/agentic-web/main/docs/agentic_websites.md";
@@ -105,9 +106,5 @@ export async function probeSite(siteUrl: string, f: typeof fetch): Promise<SiteP
 
 // Probe several sites, a few at a time, in the order given.
 export async function probeSites(urls: string[], f: typeof fetch, o: { concurrency?: number; onProbe?: (p: SiteProbe) => void } = {}): Promise<SiteProbe[]> {
-  const out: SiteProbe[] = new Array(urls.length);
-  let next = 0;
-  const worker = async () => { while (next < urls.length) { const i = next++; out[i] = await probeSite(urls[i], f); o.onProbe?.(out[i]); } };
-  await Promise.all(Array.from({ length: Math.min(o.concurrency ?? 4, urls.length) }, worker));
-  return out;
+  return pooled(urls, o.concurrency ?? LIMITS.at_once, async (url) => { const p = await probeSite(url, f); o.onProbe?.(p); return p; });
 }

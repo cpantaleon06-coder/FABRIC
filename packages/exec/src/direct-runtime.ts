@@ -10,14 +10,16 @@
 // runtime's, so only the site's own module is loaded.
 import { sha256 } from "@fabric/core";
 import { classifyRuntimeError, fabricError, type FabricError } from "./errors.ts";
-import { sitePaidRouter, type Inspection } from "./inspect.ts";
-import { closeTurn, withTimeout, type ExecuteHooks, type Prepared, type RawOutcome, type RuntimeAdapter, type RuntimeInfo, type ValidationResult } from "./runtime.ts";
+import { getText, sitePaidRouter, type Inspection } from "./inspect.ts";
+import { readText, waitFor } from "./limits.ts";
+import { closeTurn, type ExecuteHooks, type Prepared, type RawOutcome, type RuntimeAdapter, type RuntimeInfo, type ValidationResult } from "./runtime.ts";
 import type { Envelope } from "./envelope.ts";
 import type { ExecutionStatus } from "./state.ts";
 
 export const DIRECT_VERSION = "1";
 const MAX_DEPTH = 5;
 const DEFAULT_STEPS = 12;
+const STOP_MS = 250; // how long to wait, after an abort, for the turn to show that it stopped
 
 type Action = { name: string; description?: string; inputSchema?: object; execute: (args: any, ctx?: any) => unknown };
 type Op = { id: string; kind: string; target: string; effect: string; outcome: string };
@@ -26,13 +28,11 @@ type Msg = { role: string; content: string | null; tool_calls?: any[]; tool_call
 export const argsToText = (a: any) => (a == null ? "" : typeof a === "string" ? a : String(a.request ?? a.input ?? a.input_string ?? JSON.stringify(a)));
 
 // Import the actions module from the bytes that were hashed, never from its URL again.
-export async function loadVerifiedActions(inspection: Inspection, f: typeof fetch): Promise<Map<string, Action>> {
+export async function loadVerifiedActions(inspection: Inspection, f: typeof fetch, signal?: AbortSignal): Promise<Map<string, Action>> {
   const actions = new Map<string, Action>();
   const url = inspection.actions.module_url;
   if (!url) return actions;
-  const res = await f(url);
-  if (!res.ok) throw Object.assign(new Error(`actions module: HTTP ${res.status}`), { code: "ARTIFACT_CHANGED" });
-  const text = await res.text();
+  const text = await getText(url, f, signal).catch((err: Error) => { throw Object.assign(new Error(`actions module: ${err.message}`), { code: "ARTIFACT_CHANGED" }); });
   if ((await sha256(text)) !== inspection.actions.module_hash) throw Object.assign(new Error("the actions module changed since inspection"), { code: "ARTIFACT_CHANGED" });
   const mod = await import(/* @vite-ignore */ "data:text/javascript;charset=utf-8," + encodeURIComponent(text));
   if (typeof mod.registerActions !== "function") throw Object.assign(new Error("the actions module does not export registerActions"), { code: "SCHEMA_VIOLATION" });
@@ -58,7 +58,7 @@ export function directRuntime(o: { origin: string; fetch?: typeof fetch; modelFe
     ],
     restrictions: {
       environment: ["runs wherever JavaScript runs: in a page or in Node", "does not contact other origins or MCP servers"],
-      resources: ["steps per agent: the agent's or network's max_steps (12 by default)", `agent depth: ${MAX_DEPTH}`, "cancellation: aborts the model call in flight"],
+      resources: ["steps per agent: the agent's or network's max_steps (12 by default)", `agent depth: ${MAX_DEPTH}`, "model calls: the envelope's max_model_calls (no limit by default)", "cancellation: aborts the model call in flight and starts nothing more; a site action that ignores the signal leaves the outcome unknown"],
       network: ["model calls go only to the provider given with the credentials, or the manifest's router", "without credentials, only to a router the site pays for", "credentials are sent only to that provider, never to a router the site pays for"],
     },
     features: { validation: true, execution: true, cancellation: true, resume: false },
@@ -110,18 +110,27 @@ export function directRuntime(o: { origin: string; fetch?: typeof fetch; modelFe
       const router = key ? own.find((r) => r && r !== paid) ?? "" : paid!;
       if (!/^https?:\/\//.test(router)) return fail("POLICY_DENIED", "no model provider: give a router with the credentials");
       const net: any = inspection.documents[env.network.url]; // the network as inspected, never fetched again
-      let actions: Map<string, Action>;
-      try { actions = await loadVerifiedActions(inspection, f); }
-      catch (err: any) { return fail(err.code ?? "ARTIFACT_CHANGED", String(err.message ?? err)); }
-
       const abort = new AbortController();
-      aborts.set(id, abort);
+      const signal = hooks.signal ? AbortSignal.any([abort.signal, hooks.signal]) : abort.signal;
+      aborts.set(id, abort); // from here on, so a cancel while the actions load is not lost
+      let actions: Map<string, Action>;
+      try { actions = await loadVerifiedActions(inspection, f, signal); signal.throwIfAborted(); }
+      catch (err: any) {
+        aborts.delete(id);
+        return signal.aborted ? fail("CANCELLED", "cancelled before the run started", "CANCELLED") : fail(err.code ?? "ARTIFACT_CHANGED", String(err.message ?? err));
+      }
       await set("RUNNING");
       const provider = new URL(router).origin;
       const specs = new Map<string, any>((net.tools ?? []).map((t: any) => [t.name, t]));
       const modelOf = (spec: any) => (key && hooks.credentials?.model) || spec?.llm_config?.model_name || net.llm_config?.model_name;
-      let n = 0;
-      const op = (kind: string, target: string, effect: string, outcome: string) => operations.push({ id: `op-${++n}`, kind, target, effect, outcome });
+      const maxCalls = env.limits?.max_model_calls ?? Infinity;
+      let modelCalls = 0;
+      let open = true; // false once the turn is recorded: what a late call does cannot change the record
+      let running: { kind: string; target: string } | null = null; // the turn does one thing at a time
+      const op = (kind: string, target: string, effect: string, outcome: string) => {
+        running = null;
+        if (open) operations.push({ id: `op-${operations.length + 1}`, kind, target, effect, outcome });
+      };
 
       const toolDef = (name: string) => {
         const a = actions.get(name);
@@ -131,19 +140,23 @@ export function directRuntime(o: { origin: string; fetch?: typeof fetch; modelFe
         return null;
       };
       const callModel = async (model: string, messages: Msg[], tools: any[]) => {
+        signal.throwIfAborted();
+        if (++modelCalls > maxCalls) throw new Error(`model call limit ${maxCalls} reached`);
+        running = { kind: "model_call", target: provider };
         const res = await mf(`${router}/chat/completions`, {
-          method: "POST", signal: abort.signal,
+          method: "POST", signal,
           headers: { "Content-Type": "application/json", ...(key ? { Authorization: `Bearer ${key}` } : {}) },
           body: JSON.stringify({ model, messages, ...(tools.length ? { tools } : {}) }),
         }).catch((err) => { op("model_call", provider, "read", "failed"); throw err; });
         if (!res.ok) {
           op("model_call", provider, "read", "failed");
           // A site that pays says in plain text why it stopped, for the visitor to read.
-          const why = !key && res.headers.get("Content-Type")?.startsWith("text/plain") ? `: ${(await res.text()).slice(0, 300)}` : "";
+          const why = !key && res.headers.get("Content-Type")?.startsWith("text/plain") ? `: ${(await readText(res)).slice(0, 300)}` : "";
           throw new Error(`model provider: HTTP ${res.status}${why}`);
         }
         op("model_call", provider, "read", "confirmed");
-        const body = await res.json();
+        const body = JSON.parse(await readText(res));
+        signal.throwIfAborted();
         return body?.choices?.[0]?.message ?? { content: "" };
       };
       // One agent: its instructions, its tools, a loop until it answers or runs out of steps.
@@ -161,13 +174,15 @@ export function directRuntime(o: { origin: string; fetch?: typeof fetch; modelFe
           if (!calls.length) { if (reply.content == null) throw new Error(`${name} got a model reply with no answer`); return String(reply.content); }
           messages.push({ role: "assistant", content: reply.content ?? null, tool_calls: calls });
           for (const c of calls) {
+            signal.throwIfAborted();
             const tool = String(c.function?.name ?? "");
             let args: any = {};
             try { args = JSON.parse(c.function?.arguments || "{}"); } catch { args = c.function?.arguments; }
             let out: string;
             const action = actions.get(tool);
             if (action && (spec.tools ?? []).includes(tool)) {
-              try { out = JSON.stringify(await action.execute(args, { signal: abort.signal })); op("site_action", `site-action:${tool.replace(/^website_/, "")}`, "read", "confirmed"); }
+              running = { kind: "site_action", target: `site-action:${tool.replace(/^website_/, "")}` };
+              try { out = JSON.stringify(await action.execute(args, { signal })); op("site_action", `site-action:${tool.replace(/^website_/, "")}`, "read", "confirmed"); }
               catch (err: any) { out = `Error: ${err?.message ?? err}`; op("site_action", `site-action:${tool.replace(/^website_/, "")}`, "read", "failed"); }
             } else if (specs.get(tool)?.instructions && (spec.tools ?? []).includes(tool)) {
               out = await runAgent(tool, argsToText(args), depth + 1);
@@ -181,17 +196,26 @@ export function directRuntime(o: { origin: string; fetch?: typeof fetch; modelFe
       let output: string | null = null;
       let to: ExecutionStatus = "COMPLETED";
       try {
-        const r = await withTimeout(runAgent(inspection.networks.find((x) => x.name === env.network.name)!.front_man, input, 1), env.timeout_ms);
-        if (r === "timeout") {
+        const turn = runAgent(inspection.networks.find((x) => x.name === env.network.name)!.front_man, input, 1);
+        const r = await waitFor(turn, env.timeout_ms, signal);
+        if ("value" in r) output = r.value;
+        else {
           abort.abort();
-          to = "CANCELLED";
-          errors.push(fabricError("TIMEOUT", `no answer within ${env.timeout_ms} ms; the model call in flight was aborted`, { origin: info.id, execution_id: id }));
-        } else output = r;
+          // Asking is not stopping: only a turn that has ended is CANCELLED. One that has not may still act.
+          const ended = "value" in (await waitFor(turn.then(() => true, () => true), STOP_MS));
+          open = false;
+          to = ended ? "CANCELLED" : "OUTCOME_UNKNOWN";
+          const left = running as { kind: string; target: string } | null;
+          if (!ended && left) operations.push({ id: `op-${operations.length + 1}`, ...left, effect: "read", outcome: "unknown" });
+          const now = ended ? "the run was stopped" : `${left?.target ?? "the turn"} did not stop when asked, so it may still be running`;
+          errors.push(fabricError(r.stopped === "timeout" ? "TIMEOUT" : "CANCELLED", r.stopped === "timeout" ? `no answer within ${env.timeout_ms} ms; ${now}` : `cancelled while running; ${now}`, { origin: info.id, execution_id: id }));
+        }
       } catch (err: any) {
         const msg = String(err?.message ?? err);
-        if (abort.signal.aborted) { to = "CANCELLED"; errors.push(fabricError("CANCELLED", "cancelled while running", { origin: info.id, execution_id: id })); }
+        if (signal.aborted) { to = "CANCELLED"; errors.push(fabricError("CANCELLED", "cancelled while running; the run was stopped", { origin: info.id, execution_id: id })); }
         else { to = "FAILED"; errors.push(fabricError(classifyRuntimeError(msg), msg, { origin: info.id, execution_id: id, secrets })); }
       } finally {
+        open = false;
         aborts.delete(id);
       }
       to = await closeTurn({ log, source: info.id, id, operations, errors, output, status: to });
