@@ -292,6 +292,10 @@ describe("signed receipts", () => {
     const id = signed.signature!.key_id;
     expect((await verifyReceipt(signed, { trustedKeys: [id] })).signer!.trusted).toBe(true);
     expect((await verifyReceipt(await signReceipt(run.receipt!, other), { trustedKeys: [id] })).signer!.trusted).toBe(false);
+    const edited = await verifyReceipt({ ...signed, issued_at: "2020-01-01T00:00:00.000Z" }, { trustedKeys: [id] });
+    expect(edited.valid).toBe(false);
+    expect(edited.signer).toBeNull(); // the key signed another content
+    expect(edited.notes.join(" ")).not.toContain("a key you trust");
     const swapped = { ...signed, signature: { ...signed.signature!, public_key: (await signReceipt(run.receipt!, other)).signature!.public_key } };
     expect((await verifyReceipt(swapped)).problems).toContain("the key id does not match the public key");
     const relabelled = { ...swapped, signature: { ...swapped.signature, key_id: (await signReceipt(run.receipt!, other)).signature!.key_id } };

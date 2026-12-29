@@ -64,7 +64,8 @@ export async function verifyReceipt(data: unknown, o: { trustedKeys?: string[] }
   const notes = ["A valid receipt shows the record is consistent. It does not show that the result is true."];
   if (r?.schema !== "fabric.receipt/1" || !Array.isArray(r.events) || !r.result?.artifact || !Array.isArray(r.result.evidence) || !r.envelope || !r.executed || !r.outcome) return { valid: false, problems: ["not a fabric.receipt/1 document"], notes, signer: null };
   const { receipt_hash, signature, ...body } = r;
-  if ((await hashBody(body)) !== receipt_hash) problems.push("the receipt hash does not match its content");
+  const intact = (await hashBody(body)) === receipt_hash;
+  if (!intact) problems.push("the receipt hash does not match its content");
   problems.push(...(await verifyChain(r.events, r.execution_id)));
   if (r.chain_head !== (r.events.at(-1)?.hash ?? null)) problems.push("events are missing after the recorded chain head");
   const env = r.events.find((e) => e.type === "envelope");
@@ -80,6 +81,8 @@ export async function verifyReceipt(data: unknown, o: { trustedKeys?: string[] }
   else {
     const s = await checkSignature(receipt_hash, signature);
     if (!s.valid) problems.push(s.problem!);
+    // The signature covers the recorded hash, so once the content differs from it nobody signed this content.
+    else if (!intact) notes.push(`The signature by key ${signature.key_id.slice(0, 19)} is for the original content, not for this one.`);
     else {
       signer = { key_id: signature.key_id, trusted: o.trustedKeys ? o.trustedKeys.includes(signature.key_id) : null };
       notes.push(signer.trusted ? `Signed by a key you trust (${signature.key_id.slice(0, 19)}).` : `Signed by key ${signature.key_id.slice(0, 19)}${signer.trusted === false ? ", which is not one you trust" : ""}: the signature holds, but who owns the key is not known here.`);

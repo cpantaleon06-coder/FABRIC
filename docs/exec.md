@@ -154,9 +154,10 @@ Hashes alone do not stop an editor who recomputes them, so receipts can be signe
 which covers the whole receipt, and carries the public key and its id (SHA-256 of the
 key). `verifyReceipt(receipt, { trustedKeys })` checks the signature and names the signer's
 key, and says whether it is one you trust. A valid signature names a key, not a person.
+When the content no longer matches its hash, no signer is named: the key signed the original.
 The site signs each receipt with the active workspace's own key, created on first use, kept
 in IndexedDB and not exportable, and trusts only that key when it checks a receipt. It also
-saves each run in the workspace as it goes (`docs/workspace-architecture.md`); this package
+saves each run in the workspace as it goes (`docs/workspaces.md`); this package
 stores nothing. Receipts from
 `pnpm engines` are unsigned.
 
