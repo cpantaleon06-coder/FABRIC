@@ -117,7 +117,7 @@ the same execution-assurance layer.
 | Network | Site | What it shows |
 | --- | --- | --- |
 | `fabric_bench` | Kestrel Parts (`apps/web`) | The main network. Inspection finds its site actions and its partner, so it needs `http.origin` on top of `network.execute` and `site.actions`. On the official runtime it runs with restrictions: the partner must be in `allowed_peers`, and the visitor agrees on a consent card (once, or always for that partner) before it is contacted. Fabric's own engine reports it as `INCOMPATIBLE` instead of running it. The exams run on this network. |
-| `fabric_desk` | Kestrel Parts (`apps/web`) | The same assistant without the partner call: a second capability profile. Both runtimes can run it, so the compatibility matrix shows the difference between the two networks and between the two runtimes. |
+| `fabric_desk` | Kestrel Parts (`apps/web`) | The same assistant without the partner call: a second capability profile. `pnpm networks` makes its file from `fabric_bench`, and a test fails if the two drift apart. Both runtimes can run it, so the compatibility matrix shows the difference between the two networks and between the two runtimes. |
 | `ostrava_belts` | Ostrava Belts (`apps/partner`) | The independent partner. It supplies the lead-time capability through its own action, which runs in its own bridge frame on its own origin. It never sees the visitor's chat, the main site's instructions or the key. Seen from Kestrel Parts, its network is another origin's, so both runtimes refuse to run it there (`ORIGIN_BLOCKED`): it is reached as a partner. |
 
 The story, in the order the page shows it:

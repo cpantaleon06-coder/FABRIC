@@ -133,6 +133,7 @@ docs            architecture, exec, capsules, discovery, workspaces, performance
 | `scripts/vm.sh up`, `pnpm --filter @fabric/e2e e2e`, `scripts/vm.sh down` | The browser checks alone, on two containers |
 | `pnpm capsule command\|verify\|rerun\|passport` | The capsule CLI for coding agents |
 | `pnpm bench`, `credit`, `team`, `engines` | Experiments with a real model. They read keys from a local `.env` (see `.env.example`), and never write them to results or capsules |
+| `pnpm networks` | Make `fabric_desk` again from `fabric_bench`, after editing it |
 | `pnpm discover`, `pnpm perf` | Probe the public site list; measure the engine against an earlier commit |
 
 ## Credits and license
