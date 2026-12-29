@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import "./assistant.css";
+import "../../partner/assistant.css"; // the challenge's own stylesheet, unchanged; fabric.css sets its colors
 import { CapsulePanel } from "./CapsulePanel.tsx";
 import { Discovery } from "./Discovery.tsx";
 import { Passport } from "./Passport.tsx";

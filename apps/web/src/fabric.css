@@ -11,6 +11,15 @@
   --cannot: #8a5a00;
   --edge: max(16px, (100% - 1120px) / 2);
 }
+/* The assistant's colors: the runtime and assistant.css read these variables. */
+#agent-app {
+  --ns-fg: var(--ink);
+  --ns-primary: var(--blue);
+  --ns-accent: var(--blue);
+  --ns-border: var(--line);
+  --ns-msgbg: var(--wash);
+  --ns-muted: var(--muted);
+}
 html { scroll-behavior: smooth; }
 body { margin: 0; }
 ::selection { background: #cbd8fb; color: var(--ink); }
