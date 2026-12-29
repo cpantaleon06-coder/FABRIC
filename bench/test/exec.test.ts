@@ -49,6 +49,25 @@ it("inspects, pins, runs, verifies and writes a receipt on the official runtime"
   expect(adapter.cancel(run.execution_id).supported).toBe(false);
 });
 
+it("runs the network it was asked for, not the first one the manifest names", async () => {
+  installBrowserShim();
+  const offered: string[][] = [];
+  setUpstreamFetch(async (_u: any, init?: any) => {
+    if (!String(_u?.url ?? _u).endsWith("/chat/completions")) return new Response("not found", { status: 404 });
+    offered.push(JSON.parse(init.body).tools.map((t: any) => t.function.name));
+    return sse({ content: "hi" });
+  });
+  const tools = async (network: string) => {
+    const registry = new RuntimeRegistry();
+    registry.register(browserRuntime({ version: "t", origin: ORIGIN + "/", createEngine: async (c) => new Engine({ originUrl: c.originUrl, byokKey: c.key, routerOverride: "https://router.test/v1", modelOverride: "scripted" }) }));
+    const run = await runLifecycle({ manifestUrl: `${ORIGIN}/agent-manifest.json`, network, input: "hello", registry, runtimeId: "oaw-browser", initiatingOrigin: ORIGIN, hooks: { credentials: { key: KEY } } });
+    expect(run.result!.status).toBe("COMPLETED");
+    return offered.pop()!.join(" ");
+  };
+  expect(await tools("fabric_bench")).toMatch(/ostrava/i);
+  expect(await tools("fabric_desk")).not.toMatch(/ostrava/i); // the same assistant without the partner
+});
+
 it("without a key, runs only where the site pays, and the receipt names that router and model", async () => {
   installBrowserShim();
   const real = globalThis.fetch;
