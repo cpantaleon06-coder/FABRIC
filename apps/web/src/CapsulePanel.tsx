@@ -1,13 +1,14 @@
 import { agentsOf, compareRuns, regrade, verifyCapsule, type Capsule, type Grade, type Verdict } from "@fabric/core";
 import { useEffect, useRef, useState } from "react";
 import { Ledger } from "./Ledger.tsx";
-import { CannotRerun, rerunOnMyModel } from "./rerun.ts";
+import { CannotRerun, networkRef, rerunOnMyModel, siteNetworks, type SiteNetwork } from "./rerun.ts";
 import { download as save } from "./download.ts";
 import type { Entry } from "./store.ts";
-import { workspace } from "./workspace.ts";
+import { modelDestination, workspace } from "./workspace.ts";
 
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
 const short = (digest: string) => digest.replace("sha256:", "").slice(0, 12);
+const version = (digest: string) => digest.slice(0, 19); // as Run and verify shows a network's version
 
 function VerdictBadge({ verdict }: { verdict: Verdict }) {
   const cls = verdict === "PASS" ? "pass" : verdict === "FAIL" ? "fail" : "cannot";
@@ -29,7 +30,8 @@ const download = (capsule: Capsule) => save(`${capsule.id}.capsule.json`, capsul
 
 // Substitute one agent's model after your run fails. Nothing runs until the visitor approves
 // exactly what changes.
-function RepairForm({ entry, engine, agents, onChange }: { entry: Entry; engine: any; agents: string[]; onChange: () => void }) {
+function RepairForm({ entry, engine, target, onChange }: { entry: Entry; engine: any; target: SiteNetwork; onChange: () => void }) {
+  const agents = agentsOf(target.network);
   const [agent, setAgent] = useState(agents[0] ?? "");
   const [model, setModel] = useState("");
   const [running, setRunning] = useState(false);
@@ -40,7 +42,7 @@ function RepairForm({ entry, engine, agents, onChange }: { entry: Entry; engine:
     setRunning(true);
     setProblem(null);
     try {
-      await workspace.putCapsule({ ...entry, repaired: await rerunOnMyModel(entry.capsule, engine, { agent, model: model.trim(), parent: mine }) });
+      await workspace.putCapsule({ ...entry, repaired: await rerunOnMyModel(entry.capsule, engine, target, { agent, model: model.trim(), parent: mine }) });
       onChange();
     } catch (err) {
       setProblem((err as Error).message);
@@ -53,27 +55,54 @@ function RepairForm({ entry, engine, agents, onChange }: { entry: Entry; engine:
       <h4>Repair</h4>
       <label>Agent <select value={agent} onChange={(e) => setAgent(e.target.value)}>{agents.map((a) => <option key={a}>{a}</option>)}</select></label>
       <label>Substitute model <input value={model} onChange={(e) => setModel(e.target.value)} required placeholder={engine?.publisherFundedLLM ? "@cf/openai/gpt-oss-120b" : "a model your provider offers"} /></label>
-      <p className="note">For this run only, {agent || "the agent"} uses {model.trim() || "the substitute model"} instead of {mine.setup.model}. The other agents, the exam and its grading stay the same.</p>
+      <p className="note">For this run only, {agent || "the agent"} uses {model.trim() || "the substitute model"} instead of {mine.setup.model}. The other agents, the exam and its grading stay the same.{mine.setup.network_digest !== target.digest && " This site's network changed since that run: the repair uses the version shown above."}</p>
       <button disabled={running || !model.trim() || !engine}>{running ? "Running the repair…" : "Approve and run the repair"}</button>
       {problem && <p className="warn">{problem}</p>}
     </form>
   );
 }
 
-function CapsuleCard({ entry, engine, agents, onChange }: { entry: Entry; engine: any; agents: string[]; onChange: () => void }) {
+// What a re-run uses, shown before it runs. A capsule's network runs only as this site publishes it,
+// found by name, so its origin and version can differ from the author's.
+function RerunTarget({ capsule, engine, target }: { capsule: Capsule; engine: any; target: SiteNetwork | string }) {
+  if (capsule.check.kind !== "exam") return null;
+  const asked = networkRef(capsule.check.network_url);
+  const theirs = capsule.setup.network_digest;
+  return (
+    <div className="rerun">
+      <h4>What a re-run uses</h4>
+      <ul>
+        <li>The author ran <code>{asked.name}</code> from <code>{asked.site}</code>, version {theirs ? <code>{version(theirs)}</code> : "not recorded"}.</li>
+        {typeof target === "string" ? <li>{target}</li> : <li>A re-run here uses <code>{target.name}</code> from <code>{target.site}</code>, version <code>{version(target.digest)}</code>.</li>}
+      </ul>
+      {typeof target !== "string" && (
+        <p>
+          <strong>{!theirs ? "The versions cannot be compared." : theirs === target.digest ? "Same version of the network." : "Different version of the network: a different result may come from the network, not only from the model."}</strong>{" "}
+          The tools and their data are this site's.{engine && ` The exam's text and that data go to ${modelDestination(engine)}.`}
+        </p>
+      )}
+    </div>
+  );
+}
+
+// networks: the ones this site publishes; a string says why they are not known.
+function CapsuleCard({ entry, engine, startupFailed, networks, onChange }: { entry: Entry; engine: any; startupFailed: boolean; networks: SiteNetwork[] | string; onChange: () => void }) {
   const { capsule, mine } = entry;
   const [running, setRunning] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const cmp = mine ? compareRuns(capsule, mine) : null;
   const isExam = capsule.check.kind === "exam";
+  const name = capsule.check.kind === "exam" ? networkRef(capsule.check.network_url).name : "";
+  const target = typeof networks === "string" ? networks : networks.find((n) => n.name === name) ?? `This site publishes no network named ${name}, so it cannot re-run this check.`;
 
   async function run() {
+    if (typeof target === "string") return;
     setRunning(true);
     setProblem(null);
     try {
       // A new run replaces the old one, so a repair of the old run no longer belongs to this card.
       const { repaired: _old, ...rest } = entry;
-      await workspace.putCapsule({ ...rest, mine: await rerunOnMyModel(capsule, engine) });
+      await workspace.putCapsule({ ...rest, mine: await rerunOnMyModel(capsule, engine, target) });
       onChange();
     } catch (err) {
       setProblem(err instanceof CannotRerun ? err.message : `the run failed: ${(err as Error).message}`);
@@ -96,7 +125,7 @@ function CapsuleCard({ entry, engine, agents, onChange }: { entry: Entry; engine
       <div className="cells">
         <Cell title="Author says" grade={capsule.result} note={`on ${capsule.setup.model}${capsule.setup.provider ? ` via ${capsule.setup.provider}` : ""}`} />
         <Cell title="Re-graded here" grade={entry.regraded} note="the check's fixed code on the author's own output, no model" />
-        <Cell title="Your run" grade={yours} note={mine ? `on ${mine.setup.model}${mine.setup.provider ? ` via ${mine.setup.provider}` : ""}` : isExam ? (engine?.publisherFundedLLM ? "on the model this site pays for, or yours with your key" : "on your model, with your key") : "a command check runs where code can run"} />
+        <Cell title="Your run" grade={yours} note={mine ? `on ${mine.setup.model}${mine.setup.provider ? ` via ${mine.setup.provider}` : ""}` : isExam ? "the same check, run in this browser" : "a command check runs where code can run"} />
         {entry.repaired && <Cell title="Repaired run" grade={entry.repaired.result} note={entry.repaired.claim.split(",")[0]} />}
       </div>
 
@@ -108,10 +137,11 @@ function CapsuleCard({ entry, engine, agents, onChange }: { entry: Entry; engine
         </p>
       )}
 
+      {entry.intact && <RerunTarget capsule={capsule} engine={engine} target={target} />}
       <div className="actions">
         {isExam ? (
-          <button onClick={run} disabled={running || !entry.intact || !engine}>
-            {!engine ? "Starting the assistant…" : running ? "Running on your model…" : mine ? "Run again on my model" : "Run on my model"}
+          <button onClick={run} disabled={running || !entry.intact || !engine || typeof target === "string"}>
+            {running ? "Running the check…" : mine ? "Run the check here again" : "Run the check here"}
           </button>
         ) : (
           <code className="cmd">pnpm capsule rerun {capsule.id}.capsule.json --yes</code>
@@ -119,7 +149,8 @@ function CapsuleCard({ entry, engine, agents, onChange }: { entry: Entry; engine
         {mine && <button className="ghost" onClick={() => download(mine)}>Download my capsule</button>}
         <button className="ghost" onClick={async () => { await workspace.deleteCapsule(entry.digest); onChange(); }}>Remove</button>
       </div>
-      {mine && mine.result.verdict !== "PASS" && agents.length > 0 && <RepairForm entry={entry} engine={engine} agents={agents} onChange={onChange} />}
+      {isExam && entry.intact && !engine && <p className="note" role="status">{startupFailed ? "The assistant could not load, so nothing can run. Reload this page to try again." : "Connecting to the assistant before running checks…"}</p>}
+      {mine && mine.result.verdict !== "PASS" && typeof target !== "string" && <RepairForm entry={entry} engine={engine} target={target} onChange={onChange} />}
       {entry.repaired && <button className="ghost" onClick={() => download(entry.repaired!)}>Download the repair capsule</button>}
       {!entry.intact && <p className="warn">This capsule changed after it was written, so Fabric does not re-run it.</p>}
 
@@ -139,18 +170,13 @@ function CapsuleCard({ entry, engine, agents, onChange }: { entry: Entry; engine
   );
 }
 
-export function CapsulePanel({ engine }: { engine: any }) {
+export function CapsulePanel({ engine, startupFailed }: { engine: any; startupFailed: boolean }) {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [messages, setMessages] = useState<string[]>([]);
   const [dragging, setDragging] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const [agents, setAgents] = useState<string[]>([]);
-  useEffect(() => {
-    const base = new URL("./", document.baseURI);
-    fetch(new URL("agent-manifest.json", base)).then((r) => r.json())
-      .then((m) => fetch(new URL(m.networks[0].hocon, base))).then((r) => r.json())
-      .then((n) => setAgents(agentsOf(n))).catch(() => setAgents([]));
-  }, []);
+  const [networks, setNetworks] = useState<SiteNetwork[] | string>("Reading this site's networks…");
+  useEffect(() => { siteNetworks().then(setNetworks).catch((e) => setNetworks(`This site's networks could not be read (${e.message}). Reload this page to try again.`)); }, []);
   const refresh = () => workspace.listCapsules().then(setEntries).catch((e) => setMessages([`Could not read saved capsules: ${e.message}`]));
   useEffect(() => void refresh(), []);
 
@@ -182,8 +208,8 @@ export function CapsulePanel({ engine }: { engine: any }) {
     <section id="capsules" className="capsules" aria-labelledby="capsules-heading">
       <h2 id="capsules-heading">Check a capsule</h2>
       <p>
-        A capsule is a piece of agent work with the check that proves it. Import one to see what its author claims, what the check's
-        fixed code says about the author's own output, and what you get when you run the check on your own model.
+        A capsule is a piece of agent work with the check it must pass. Import one to see what its author claims, what the check's
+        fixed code says about the author's own output, and what you get when you run the check here.
       </p>
       <div
         className={`drop ${dragging ? "over" : ""}`}
@@ -196,7 +222,7 @@ export function CapsulePanel({ engine }: { engine: any }) {
         <p className="note">or drop them here. They stay in this workspace, in this browser.</p>
       </div>
       {messages.length > 0 && <ul className="messages" role="status">{messages.map((m, i) => <li key={i}>{m}</li>)}</ul>}
-      {entries.map((e) => <CapsuleCard key={e.digest} entry={e} engine={engine} agents={agents} onChange={refresh} />)}
+      {entries.map((e) => <CapsuleCard key={e.digest} entry={e} engine={engine} startupFailed={startupFailed} networks={networks} onChange={refresh} />)}
     </section>
     <Ledger capsules={entries.flatMap((e) => [e.capsule, e.mine, e.repaired].filter((c): c is Capsule => !!c))} />
     </>

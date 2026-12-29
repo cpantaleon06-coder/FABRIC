@@ -126,7 +126,7 @@ The story, in the order the page shows it:
 2. **Inspect** a network in *Run and verify*: hashes, agents, site tools, partners.
 3. **Check compatibility**: `fabric_bench` needs the partner, so one runtime runs it under
    restrictions and the other reports that it cannot; `fabric_desk` runs on both.
-4. **Run** supported work on your own model. A partner call waits for your consent on a card.
+4. **Run** supported work, on the model the site pays for or on yours. A partner call waits for your consent on a card.
 5. **Verify** the result in six stages, each claim with its own label, and keep a signed
    receipt that someone else can check.
 6. **Exchange work** as capsules: re-grade, re-run, repair, ledger and passport.

@@ -22,7 +22,7 @@ const save = (run: LifecycleRun, meta: RunMeta) => workspace.putExecution(toReco
 const remember = (s: Settings) => workspace.saveSettings(s).catch(() => {}); // a pick that cannot be saved still works
 
 // target: a manifest picked in Discover, inspected here when it changes.
-export function Workbench({ engine, target }: { engine: any; target?: { url: string; at: number } | null }) {
+export function Workbench({ engine, startupFailed, target }: { engine: any; startupFailed: boolean; target?: { url: string; at: number } | null }) {
   const base = new URL("./", document.baseURI).href;
   const registry = useMemo(() => {
     const r = new RuntimeRegistry();
@@ -183,7 +183,7 @@ export function Workbench({ engine, target }: { engine: any; target?: { url: str
   return (
     <section id="workbench" className="capsules" aria-labelledby="workbench-heading">
       <h2 id="workbench-heading">Run and verify</h2>
-      <p>Inspect a published agent network, check that a runtime can run it, run one exam on your model, and see exactly what the result shows and what it does not.</p>
+      <p>Inspect a published agent network, check that a runtime can run it, run one exam, and see exactly what the result shows and what it does not.</p>
 
       <h3>Runtimes</h3>
       <div className="table-scroll"><table className="scores">
@@ -246,8 +246,12 @@ export function Workbench({ engine, target }: { engine: any; target?: { url: str
         <select id="exam-pick" value={examId} onChange={(e) => { setExamId(e.target.value); remember({ exam_id: e.target.value }); }}>{EXAMS.map((e) => <option key={e.id} value={e.id}>{e.id}: {e.title}</option>)}</select>
         <button onClick={execute} disabled={running || !engine}>{running ? "Running…" : "Inspect, run and verify"}</button>
       </div>
-      <p className="note" id="model-destination">The exam's text and the data its tools return go to {modelDestination(engine)}. The record of the run stays in this workspace.</p>
-      {!canRun && <p className="note">Add your AI provider key in AI model settings to run. Without it the run is recorded as failed, with the reason.</p>}
+      {engine ? (
+        <>
+          <p className="note" id="model-destination">The exam's text and the data its tools return go to {modelDestination(engine)}. The record of the run stays in this workspace.</p>
+          {!canRun && <p className="note">Add your AI provider key in AI model settings to run. Without it the run is recorded as failed, with the reason.</p>}
+        </>
+      ) : <p className="note" role="status">{startupFailed ? "The assistant could not load. Reload this page to try again." : "Connecting to the assistant before running exams…"}</p>}
       {run && (
         <div className="cell" id="monitor" aria-live="polite">
           <p>Execution <code>{run.execution_id}</code> on {run.envelope?.runtime.id ?? "no runtime"}. Status: <strong>{state ?? "NOT_STARTED"}</strong></p>
@@ -261,7 +265,7 @@ export function Workbench({ engine, target }: { engine: any; target?: { url: str
 
       {v && (
         <>
-          <h3>What the result proves</h3>
+          <h3>What the result shows</h3>
           <p>Status: <strong id="verification-status">{v.status}</strong>{v.status !== v.technical_status ? ` (technical: ${v.technical_status})` : ""}. A valid run is not a true answer: each check below is separate.</p>
           <div className="cells" id="stages">
             {v.stages.map((s) => (

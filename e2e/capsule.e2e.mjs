@@ -2,11 +2,11 @@
 //
 //   scripts/vm.sh up && node e2e/capsule.e2e.mjs
 //
-// Four capsules are made here with Fabric's own code: an honest one, one whose claimed PASS
+// The first capsules are made here with Fabric's own code: an honest one, one whose claimed PASS
 // its own output does not support, one changed after sealing, and a command capsule. The
 // page imports them, and a scripted model stands in for the visitor's provider.
 import { readFileSync } from "node:fs";
-import { capsuleFromExamRun, EXAMS, sealCapsule, verifyCapsule } from "@fabric/core";
+import { capsuleFromExamRun, EXAMS, networkDigest, sealCapsule, verifyCapsule } from "@fabric/core";
 import { checker, launch, routeModel, saveKey, toolCall, WEB } from "./lib.mjs";
 
 const KEY = "fabric-e2e-fake-key-C4PS";
@@ -27,11 +27,13 @@ const browser = await launch();
 const context = await browser.newContext({ acceptDownloads: true });
 const seenByModel = [];
 const models = [];
+const offered = []; // the tools each model call could use
 let failMode = false; // later: the visitor's model answers badly, unless an agent runs on repair-model
 // The visitor's model: look the part up, then answer with what the tool returned.
 await routeModel(context, (body) => {
   seenByModel.push(JSON.stringify(body.messages));
   models.push(body.model);
+  offered.push((body.tools ?? []).map((t) => t.function.name).join(" "));
   const toolMsg = [...body.messages].reverse().find((m) => m.role === "tool");
   if (failMode && body.model !== "repair-model") return { content: "I could not find it." };
   return toolMsg ? { content: `From the shop: ${toolMsg.content}` } : toolCall("website_lookup_part", { sku: "QK-12" });
@@ -59,14 +61,20 @@ try {
   check("a claimed PASS that its own output does not support re-grades as FAIL, with no model", (await cell(u, "Author says").innerText()) === "PASS" && (await cell(u, "Re-graded here").innerText()) === "FAIL", await u.locator(".cell", { hasText: "Re-graded here" }).innerText());
 
   const c = card(changed);
-  check("a capsule changed after sealing is flagged, and cannot be re-run", (await c.locator(".seal").innerText()) === "Changed after it was written" && (await c.locator("button", { hasText: "Run on my model" }).isDisabled()));
+  check("a capsule changed after sealing is flagged, and cannot be re-run", (await c.locator(".seal").innerText()) === "Changed after it was written" && (await c.locator("button", { hasText: "Run the check here" }).isDisabled()));
 
   const cmd = card(command);
   check("a command capsule points to the CLI instead of running code in the browser", (await cmd.locator("code.cmd").innerText()).includes("pnpm capsule rerun") && (await cell(cmd, "Re-graded here").innerText()) === "CANNOT CHECK");
   check("no model was called by importing", seenByModel.length === 0, `${seenByModel.length} calls`);
 
+  // Before anything runs: whose network, from where, in which version.
+  const before1 = await h.locator(".rerun").innerText();
+  check("before a re-run the card names both networks with their origin and version", before1.includes(`fabric_bench from https://fabric.example/, version ${honest.setup.network_digest.slice(0, 19)}`) && before1.includes(`fabric_bench from ${WEB}, version`) && /Same version of the network/.test(before1), before1.replace(/\n/g, " | "));
+  check("and where the exam's text goes", /go to generativelanguage\.googleapis\.com/.test(before1));
+  check("a changed capsule and a command show no re-run target", (await c.locator(".rerun").count()) === 0 && (await cmd.locator(".rerun").count()) === 0);
+
   // Re-run the honest capsule on the visitor's (scripted) model.
-  await h.locator("button", { hasText: "Run on my model" }).click();
+  await h.locator("button", { hasText: "Run the check here" }).click();
   await h.locator(".compare").waitFor({ timeout: 60000 });
   check("your run grades PASS with the same fixed code", (await cell(h, "Your run").innerText()) === "PASS", await h.locator(".cell", { hasText: "Your run" }).innerText());
   const compare = await h.locator(".compare").innerText();
@@ -87,7 +95,7 @@ try {
   // Repair: your run fails, you approve one substitution, the repaired run passes.
   failMode = true;
   check("no repair is offered while your run passes", (await h.locator("form.repair").count()) === 0);
-  await u.locator("button:enabled", { hasText: "Run on my model" }).click();
+  await u.locator("button:enabled", { hasText: "Run the check here" }).click();
   await u.locator(".compare").waitFor({ timeout: 60000 });
   check("your run fails on the weak model", (await cell(u, "Your run").innerText()) === "FAIL");
   const form = u.locator("form.repair");
@@ -123,9 +131,26 @@ try {
   check("a changed copy with an intact capsule's digest does not replace it", /forged\.json: a changed copy/.test(again) && (await h.locator(".seal").innerText()) === "Seal intact" && !(await h.locator("h3").innerText()).includes("Edited"));
   // A new run replaces the old one, so the repair of the old run goes with it.
   failMode = false;
-  await u.locator("button:enabled", { hasText: "Run again on my model" }).click();
+  await u.locator("button:enabled", { hasText: "Run the check here again" }).click();
   await cell(u, "Your run").filter({ hasText: "PASS" }).waitFor({ timeout: 60000 });
   check("running again drops the repair of the replaced run, and leaves no orphan in the ledger", (await u.locator(".cell", { hasText: "Repaired run" }).count()) === 0 && (await page.locator("#ledger", { hasText: "is not in this workspace" }).count()) === 0);
+
+  // A capsule of the site's second network, in another version, and one of a network this site lacks.
+  const desk = JSON.parse(readFileSync(new URL("fabric_desk.network.json", site), "utf8"));
+  const passed = { ...baseRun, verdict: "PASS", reason: "price and supplier found", answer: "QK-12 costs 42.50 euros, supplied by Brannock & Vale." };
+  const older = await capsuleFromExamRun(exam, passed, { ...setup, network: { ...desk, max_steps: 3 }, networkUrl: "https://fabric.example/shop/fabric_desk" });
+  const foreign = await capsuleFromExamRun(exam, passed, { ...setup, networkUrl: "https://fabric.example/other_net" });
+  await page.locator("#capsule-files").setInputFiles([file("older.json", older), file("foreign.json", foreign)]);
+  const o = card(older);
+  const target = await o.locator(".rerun").innerText();
+  check("another version of the network is announced before the run", target.includes("fabric_desk from https://fabric.example/shop/") && /Different version of the network/.test(target), target.replace(/\n/g, " | "));
+  check("a network this site does not publish cannot be re-run, and the card says so", /publishes no network named other_net/.test(await card(foreign).locator(".rerun").innerText()) && (await card(foreign).locator("button", { hasText: "Run the check here" }).isDisabled()));
+  const from = offered.length;
+  await o.locator("button:enabled", { hasText: "Run the check here" }).click();
+  await o.locator(".compare").waitFor({ timeout: 60000 });
+  const [od] = await Promise.all([page.waitForEvent("download"), o.locator("button", { hasText: "Download my capsule" }).click()]);
+  const ranDesk = JSON.parse(readFileSync(await od.path(), "utf8"));
+  check("the network shown is the one that runs, not the first of the manifest", offered.length > from && !offered.slice(from).some((t) => /ostrava/i.test(t)) && offered.slice(0, from).some((t) => /ostrava/i.test(t)) && ranDesk.check.network_url === `${WEB}fabric_desk` && ranDesk.setup.network_digest === (await networkDigest(desk)));
 } catch (error) {
   console.log("ERROR", error.message.split("\n")[0]);
   console.log((await context.pages()[0]?.locator("article.capsule").allInnerTexts().catch(() => [])).join("\n---\n").replace(/\n+/g, " | ").slice(0, 2500));

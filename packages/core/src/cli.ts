@@ -47,7 +47,8 @@ async function runCommand(argv: string[], expect: number, base: { claim: string;
   const command = argv.map((a) => (/^[\w@%+=:,./-]+$/.test(a) ? a : JSON.stringify(a))).join(" ");
   const limits = {};
   const result: Grade =
-    code == null ? { verdict: "CANNOT CHECK", reason: r.error ? `did not run: ${r.error.message}` : `stopped by ${r.signal}` }
+    r.error ? { verdict: "CANNOT CHECK", reason: `could not complete the command: ${r.error.message}` }
+    : code == null ? { verdict: "CANNOT CHECK", reason: `stopped by ${r.signal}` }
     : code === expect ? { verdict: "PASS", reason: `exit code ${code}` }
     : { verdict: "FAIL", reason: `exit code ${code}, expected ${expect}` };
   return sealCapsule({
@@ -110,7 +111,7 @@ if (verb === "command") {
     process.exit(3);
   }
   if (capsule.check.kind !== "command") {
-    console.error("This is an exam capsule: re-run it on the site, in Check a capsule, with your own model.");
+    console.error("This is an exam capsule: re-run it on the site, in Check a capsule.");
     process.exit(3);
   }
   // The file names the command: show it, and run it only when the person says so.

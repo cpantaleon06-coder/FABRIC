@@ -13,6 +13,7 @@ let booted = false; // the runtime fills the mount once; React may run effects t
 function App() {
   const [status, setStatus] = useState("Connecting the assistant…");
   const [engine, setEngine] = useState<any>(null);
+  const [startupFailed, setStartupFailed] = useState(false);
   const [target, setTarget] = useState<{ url: string; at: number } | null>(null);
 
   useEffect(() => {
@@ -29,6 +30,7 @@ function App() {
       })
       .catch((error) => {
         console.error("Assistant startup failed", error);
+        setStartupFailed(true);
         setStatus("The assistant could not load.");
       });
   }, []);
@@ -55,8 +57,8 @@ function App() {
       <WorkspaceBar engine={engine} />
       <Discovery onInspect={(url) => setTarget({ url, at: Date.now() })} />
       <Passport />
-      <CapsulePanel engine={engine} />
-      <Workbench engine={engine} target={target} />
+      <CapsulePanel engine={engine} startupFailed={startupFailed} />
+      <Workbench engine={engine} startupFailed={startupFailed} target={target} />
       <section id="assistant" className="assistant" aria-labelledby="assistant-heading">
         <h2 id="assistant-heading">Ask the Kestrel Parts assistant</h2>
         <p>
@@ -64,11 +66,11 @@ function App() {
           synthetic data, so a right answer shows the model used the tools. Ask about LM-330 and it asks Ostrava Belts, after
           you agree on a consent card.
         </p>
-        <p className="assistant-note">
+        {engine && <p className="assistant-note">
           {engine?.publisherFundedLLM
             ? "No key needed: this site pays for the model. Your messages and this page's data go through this site's own service to Cloudflare Workers AI. With your own key, they go to the AI provider you choose in the settings below."
             : "Your messages and this page's data go to the AI provider you choose in the settings below, with your own key."}
-        </p>
+        </p>}
         <p id="assistant-status" role="status">{status}</p>
         <div id="agent-app">
           <div data-ns-slot="header"></div>

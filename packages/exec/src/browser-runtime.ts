@@ -1,8 +1,8 @@
 // The browser runtime adapter: Fabric's contract on top of the official Open Agentic Web runtime,
-// unmodified. The adapter pins what it inspected (the network document is served to the runtime
-// as inspected, and the actions module hash is checked again just before the run), records the
+// unmodified. The adapter pins what it inspected (the manifest and the network are served to the runtime
+// as inspected, with the network that was asked for named first, and the actions module hash is checked again just before the run), records the
 // runtime's own trace as operations, and keeps keys and consent with the page that started it.
-import { withNetwork } from "@fabric/core";
+import { networkFirst, withNetwork } from "@fabric/core";
 import { classifyRuntimeError, fabricError, type FabricError } from "./errors.ts";
 import { recheckArtifact, sitePaidRouter, type Inspection } from "./inspect.ts";
 import { LIMITS, waitFor, withDeadline } from "./limits.ts";
@@ -91,19 +91,21 @@ export function browserRuntime(o: { version: string; origin: string; createEngin
         return decision;
       };
       const pinned = inspection.documents[env.network.url];
+      const originUrl = new URL("./", inspection.manifest_url).href;
+      const manifest = networkFirst(inspection.documents[inspection.manifest_url], env.network.name);
       let output: string | null = null;
       let to: ExecutionStatus = "COMPLETED";
       const run = async () => {
-        engine = await o.createEngine({ originUrl: new URL("./", inspection.manifest_url).href, key: hooks.credentials?.key ?? "", router: hooks.credentials?.router, model: hooks.credentials?.model });
+        engine = await o.createEngine({ originUrl, key: hooks.credentials?.key ?? "", router: hooks.credentials?.router, model: hooks.credentials?.model });
         engine.onConsent = consent;
         const wanted = () => { if (!open) throw new Error("Fabric stopped waiting before the turn began"); };
         wanted();
-        return withNetwork(env.network.url, pinned, async () => {
+        return withNetwork(originUrl + "agent-manifest.json", manifest, () => withNetwork(env.network.url, pinned, async () => {
           await engine.loadTop();
           wanted();
           hooks.register?.(engine);
           return engine.runTurn(input);
-        });
+        }));
       };
       try {
         const r = await waitFor(run(), env.timeout_ms, hooks.signal);

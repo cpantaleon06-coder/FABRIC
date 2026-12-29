@@ -29,8 +29,14 @@ Schema: `packages/core/src/capsule.schema.json`. Fields:
 2. **Re-grade**: the check's fixed code, applied to the author's own output, gives the
    verdict the author claims. No model, no cost.
 3. **Re-run**: the check runs on your setup. The result is a child capsule whose `parent`
-   is the author's capsule. Exam checks run in the site, on your model and key. Command
-   checks run where code can run, with the CLI.
+   is the author's capsule. Exam checks run in the site, on the model it pays for or on yours
+   with your key. Command checks run where code can run, with the CLI.
+
+An exam re-run uses the network this site publishes under the name in `network_url`, never the
+author's file. So the card shows, before anything runs, the network, origin and version (the
+first 12 hex digits of `network_digest`) of both sides, says whether the versions match, and
+names where the exam's text goes. What it shows is what runs. If this site has no network with
+that name, the re-run is off and the card says why.
 
 An exam's `exam_digest` names its version. A site with another version of the exam answers
 CANNOT CHECK instead of comparing answers graded two ways. A run that gave no answer (the
