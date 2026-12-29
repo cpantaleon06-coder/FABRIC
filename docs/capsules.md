@@ -99,8 +99,9 @@ recorded costs and counts the capsules without one, so an unknown cost is never 
 (`fabric_bench`). Its fields follow NANDA
 AgentFacts (schema copied unchanged to `packages/core/src/vendor/`). Fabric adds
 `fabric.scores`: one score per agent, model and task type (exam), with the agent
-fingerprint and the capsule digests behind it. A capsule counts only if its seal holds
-and its own output re-grades to the verdict it claims (a run with no answer counts as
+fingerprint and the capsule digests behind it. The passport counts each sealed capsule once,
+only for the specified site, network URL and network digest. Its seal must hold
+and its own output must re-grade to the verdict it claims (a run with no answer counts as
 *cannot check*); the others are listed in
 `fabric.excluded` with the reason. There is no global score, so `performanceScore` is
 left out. Regenerate it when the network or the capsules change (a test fails if the

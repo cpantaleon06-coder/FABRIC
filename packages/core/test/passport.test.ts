@@ -29,6 +29,17 @@ describe("passport", () => {
     expect(busy.fabric.scores.map((s) => [s.cannot_check, s.score])).toEqual([[1, null]]); // counted as unchecked, not left out
     expect(p.fabric.exams[0].digest).toBe(await examDigest(EXAMS.find((e) => e.id === "E2-lookup")!));
   });
+  it("counts a sealed run once and only for the published site and network", async () => {
+    const valid = await make("PASS", good);
+    const elsewhere = await make("PASS", good, "m1", "https://elsewhere.test/fabric_bench");
+    const previous = await capsuleFromExamRun(exam, run("PASS", good), {
+      network: { ...network, version: "previous" }, networkUrl: "https://site.test/fabric_bench", model: "m1",
+    });
+    const p = await buildPassport({ manifest, network, siteUrl: "https://site.test/",
+      capsules: [valid, structuredClone(valid), elsewhere, previous, await make("FAIL", "wrong")] });
+    expect(p.fabric.scores).toMatchObject([{ passed: 1, failed: 1, score: 0.5 }]);
+    expect(p.fabric.excluded.map(e => e.reason)).toEqual(["duplicate capsule", "another site or path", "network digest does not match"]);
+  });
   it("leaves out capsules of another version of an exam, unavailable runs included", async () => {
     const old = await Promise.all([make("PASS", good), make("CANNOT CHECK", null)].map(async (input) => {
       const c = await input;
