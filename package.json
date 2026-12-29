@@ -7,6 +7,9 @@
     "node": ">=22.18"
   },
   "scripts": {
+    "start": "pnpm build && pnpm run \"/^serve:/\"",
+    "serve:web": "node scripts/serve_site.mjs apps/web/dist --port 4173",
+    "serve:partner": "node scripts/serve_site.mjs apps/partner --port 4174 --open-as localhost",
     "test": "pnpm -r test",
     "build": "pnpm --dir apps/web run build",
     "typecheck": "pnpm --dir apps/web exec tsc -p . && pnpm --dir apps/web exec tsc -p ../../packages/exec",

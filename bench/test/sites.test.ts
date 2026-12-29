@@ -27,6 +27,12 @@ describe("the two sites", () => {
     }
   });
 
+  it("the generated bundle is the one SOURCE.md names", () => {
+    const [, bytes, sha256] = /agent-runner\.bundle\.js` \(([\d,]+) bytes, sha256\s+`([0-9a-f]{64})`/.exec(readFileSync(path.join(VENDORED, "SOURCE.md"), "utf8"))!;
+    expect(readFileSync(path.join(VENDORED, "generated/agent-runner.bundle.js")).length).toBe(Number(bytes.replaceAll(",", "")));
+    expect(digests(VENDORED)["generated/agent-runner.bundle.js"]).toBe(sha256);
+  });
+
   it("each manifest's network names its front agent", () => {
     for (const site of ["web/public", "partner"]) {
       for (const n of json(`${site}/agent-manifest.json`).networks) {

@@ -53,7 +53,7 @@ actually performed. FABRIC answers each of these with a separate, recorded resul
 - Keys. The visitor's model key stays in the browser, in the runtime's own storage; each
   workspace's signing key lives in the app's IndexedDB and is not exportable.
 - Workspaces and saved runs. The packages store nothing and do not know about them
-  (`workspace-architecture.md`).
+  (`docs/workspaces.md`).
 
 ## Applications
 
@@ -173,7 +173,7 @@ interfaces that exist today, another system can:
    re-run an exam capsule on its own model.
 
 Both packages build to JavaScript with type declarations and install from the tarball
-`pnpm pack` makes (README, *Packages*); `pnpm pack-check` proves this in an empty project.
+`pnpm pack` makes (README, *What it does*); `pnpm pack-check` proves this in an empty project.
 
 ## Limitations
 
@@ -189,10 +189,13 @@ Both packages build to JavaScript with type declarations and install from the ta
   writes. Exactly-once execution is never claimed.
 - **Truth.** No part of FABRIC decides that a result is true. Fixed code checks what it was
   written to check; anything else needs an independent oracle or a person.
-- **Distribution.** The packages are JavaScript only, `private`, and not published to a
-  registry. TypeScript callers need the `DOM` library for the `fetch` and `Response` types.
+- **Distribution.** The packages are JavaScript with type declarations, `private`, and not
+  published to a registry. TypeScript callers need the `DOM` library for the `fetch` and `Response` types.
   There is no service or command line for `@fabric/exec`; the bench scripts are the Node
   entry points in this repo.
 - **Signing.** The site signs receipts with one key per workspace. There is no key directory,
   so trusting a key is the reader's decision. Capsules and passports are not signed.
+- **Reviews.** A person's rejection is shown in the human stage and in the receipt's `failed`
+  list, but it does not change the status.
+- **Type checks** cover the site and the two packages, not the capsule CLI or `bench/`.
 - **Measurements.** Results in the README come from made-up shop data and few runs.

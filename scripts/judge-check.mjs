@@ -1,4 +1,5 @@
-// One command that validates FABRIC and runs the whole demonstration, for judges and developers.
+// FABRIC's own regression run, in one command. It is not a certification: the official checker is
+// one of its steps, and anyone can run that checker alone on the public sites (README, "Check it yourself").
 //
 //   pnpm install && pnpm judge:check        (CHROME=<path> picks another Chrome)
 //

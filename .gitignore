@@ -21,3 +21,7 @@ CC-Session-Logs/
 # Build output: each site's copy of vendor/agentic-web/runtime (scripts/runtime.mjs)
 apps/web/public/runtime/
 apps/partner/runtime/
+# A Spanish explainer of the project, for its author; not part of the entry
+docs/paper/
+# Texts and screenshots for the submission form
+submission/

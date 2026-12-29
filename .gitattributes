@@ -1,0 +1,4 @@
+# Third-party files, kept byte for byte as upstream publishes them (see vendor/agentic-web/runtime/SOURCE.md).
+vendor/** linguist-vendored -text
+packages/core/src/vendor/** linguist-vendored -text
+vendor/agentic-web/runtime/generated/** linguist-generated -diff
