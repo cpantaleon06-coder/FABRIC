@@ -111,7 +111,7 @@ if (verb === "command") {
     process.exit(3);
   }
   if (capsule.check.kind !== "command") {
-    console.error("This is an exam capsule: re-run it on the site, in Check a capsule, with your own model.");
+    console.error("This is an exam capsule: re-run it on the site, in Check a capsule.");
     process.exit(3);
   }
   // The file names the command: show it, and run it only when the person says so.

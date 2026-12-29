@@ -57,7 +57,7 @@ function App() {
       <WorkspaceBar engine={engine} />
       <Discovery onInspect={(url) => setTarget({ url, at: Date.now() })} />
       <Passport />
-      <CapsulePanel engine={engine} />
+      <CapsulePanel engine={engine} startupFailed={startupFailed} />
       <Workbench engine={engine} startupFailed={startupFailed} target={target} />
       <section id="assistant" className="assistant" aria-labelledby="assistant-heading">
         <h2 id="assistant-heading">Ask the Kestrel Parts assistant</h2>

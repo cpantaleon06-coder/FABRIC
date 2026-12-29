@@ -183,7 +183,7 @@ export function Workbench({ engine, startupFailed, target }: { engine: any; star
   return (
     <section id="workbench" className="capsules" aria-labelledby="workbench-heading">
       <h2 id="workbench-heading">Run and verify</h2>
-      <p>Inspect a published agent network, check that a runtime can run it, run one exam on your model, and see exactly what the result shows and what it does not.</p>
+      <p>Inspect a published agent network, check that a runtime can run it, run one exam, and see exactly what the result shows and what it does not.</p>
 
       <h3>Runtimes</h3>
       <div className="table-scroll"><table className="scores">
@@ -265,7 +265,7 @@ export function Workbench({ engine, startupFailed, target }: { engine: any; star
 
       {v && (
         <>
-          <h3>What the result proves</h3>
+          <h3>What the result shows</h3>
           <p>Status: <strong id="verification-status">{v.status}</strong>{v.status !== v.technical_status ? ` (technical: ${v.technical_status})` : ""}. A valid run is not a true answer: each check below is separate.</p>
           <div className="cells" id="stages">
             {v.stages.map((s) => (

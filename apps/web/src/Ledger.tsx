@@ -41,7 +41,7 @@ export function Ledger({ capsules }: { capsules: Capsule[] }) {
         the run it repairs. The link is part of each capsule's seal, so the tree is read from the capsules alone.
       </p>
       {t.capsules === 0 ? (
-        <p className="note">No capsules yet. Import one above, or run one on your model.</p>
+        <p className="note">No capsules yet. Import one above; your runs and repairs of it appear here too.</p>
       ) : (
         <>
           <p id="ledger-summary" role="status">

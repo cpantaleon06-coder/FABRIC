@@ -95,6 +95,10 @@ body { margin: 0; }
 .capsule .cell h4 { color: var(--muted); font-weight: 600; }
 .capsule .cell .verdict { font-size: 1.75rem; line-height: 1.2; letter-spacing: -0.01em; padding: 0; border: 0; background: none; }
 .reason { margin: 6px 0 4px; }
+.rerun { margin: 20px 0 0; padding: 16px 20px; background: var(--wash); border-radius: 8px; overflow-wrap: anywhere; }
+.rerun :is(h4, ul) { margin: 0 0 8px; }
+.rerun ul { padding-left: 18px; }
+.rerun p { margin: 0; }
 .compare { margin: 16px 0 0; font-weight: 600; overflow-wrap: anywhere; }
 
 .cmd { background: var(--wash); padding: 10px 12px; border-radius: 6px; }
