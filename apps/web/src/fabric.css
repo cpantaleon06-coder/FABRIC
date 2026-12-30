@@ -72,7 +72,7 @@ body { margin: 0; }
 .fabric section:not(#assistant) summary { cursor: pointer; padding-block: 10px; font-weight: 500; }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 8px; align-items: center; }
 
-.drop { border: 2px dashed #8a95ad; border-radius: 8px; padding: 20px; display: grid; gap: 10px; justify-items: start; }
+.drop { border: 2px dashed #8a95ad; border-radius: 8px; padding: 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; justify-items: start; }
 .drop.over { border-color: var(--blue); background: var(--wash); }
 .drop label { font-weight: 600; }
 
