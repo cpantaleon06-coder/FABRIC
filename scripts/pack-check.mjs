@@ -3,8 +3,10 @@
 // plain Node and type-checks a TypeScript caller against the published types.
 //
 //   node scripts/pack-check.mjs
-import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { copyFileSync, readFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,10 +17,41 @@ const run = (cmd, args, cwd) => execFileSync(cmd, args, { cwd, stdio: ["ignore",
 try {
   const pkgs = join(tmp, "pkgs");
   for (const p of ["core", "exec"]) run("pnpm", ["pack", "--pack-destination", pkgs], join(root, "packages", p));
+  const archives = readdirSync(pkgs).filter(f => f.endsWith(".tgz")).sort();
+  assert.equal(archives.length, 2);
   const app = join(tmp, "app");
   mkdirSync(app);
   writeFileSync(join(app, "package.json"), JSON.stringify({ name: "outside", private: true, type: "module" }));
-  run("npm", ["install", "--no-audit", "--no-fund", "--ignore-scripts", ...readdirSync(pkgs).map((f) => join(pkgs, f))], app);
+  run("npm", ["install", "--no-audit", "--no-fund", "--ignore-scripts", ...archives.map((f) => join(pkgs, f))], app);
+
+  const read = file => readFileSync(file, "utf8");
+  const version = JSON.parse(read(join(root, "packages/core/package.json"))).version;
+  for (const pkg of ["core", "exec"]) {
+    const dir = join(app, "node_modules/@fabric", pkg);
+    const meta = JSON.parse(read(join(dir, "package.json")));
+    assert.equal(meta.version, version);
+    assert.ok(archives.includes(`fabric-${pkg}-${version}.tgz`));
+    if (pkg === "exec") assert.equal(meta.dependencies["@fabric/core"], version);
+    assert.equal(meta.exports["."].types, "./dist/index.d.ts");
+    assert.equal(meta.exports["."].default, "./dist/index.js");
+    assert.equal(read(join(dir, "dist/LICENSE")), read(join(root, "LICENSE")));
+    const docs = read(join(dir, "README.md"));
+    assert.ok(docs.includes(`fabric-${pkg}-${version}.tgz`));
+    const notice = pkg === "core" ? "vendor/SOURCE.md" : "runtime/SOURCE.md";
+    assert.ok(read(join(dir, "dist", notice)).length);
+  }
+  const examples = ["quickstart.mjs", "verify-receipt.mjs", "check-capsule.ts"];
+  for (const name of examples) {
+    copyFileSync(join(root, "examples/sdk", name), join(app, name));
+  }
+  process.stdout.write(run("node", ["quickstart.mjs"], app));
+  writeFileSync(join(app, "invalid.json"), "{}");
+  const rejected = spawnSync(process.execPath, ["verify-receipt.mjs", "invalid.json"], { cwd: app, encoding: "utf8" });
+  assert.equal(rejected.status, 1, rejected.stderr);
+  assert.equal(JSON.parse(rejected.stdout).valid, false);
+  const guide = read(join(root, "docs/sdk.md"));
+  for (const f of [...archives, ...examples]) assert.ok(guide.includes(f), "Missing from SDK guide: " + f);
+  run("node", ["--input-type=module", "-e", 'import schema from "@fabric/core/capsule.schema.json" with { type: "json" }; if (!schema.properties.digest) process.exit(1)'], app);
 
   // The site's own files, served at https://site.test/ without a server.
   writeFileSync(join(app, "use.mjs"), `
@@ -60,9 +93,22 @@ export async function check(url: string): Promise<CompatibilityResult[]> {
 export const first: string = EXAMS[0].id;
 export type Kept = Capsule["digest"];
 `);
-  writeFileSync(join(app, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "ES2022", module: "NodeNext", moduleResolution: "NodeNext", strict: true, noEmit: true, lib: ["ES2022", "DOM"] }, files: ["use.ts"] }));
+  writeFileSync(join(app, "tsconfig.json"), JSON.stringify({ compilerOptions: { target: "ES2022", module: "NodeNext", moduleResolution: "NodeNext", strict: true, noEmit: true, lib: ["ES2022", "DOM"] }, files: ["use.ts", "check-capsule.ts"] }));
   run(join(root, "apps/web/node_modules/.bin/tsc"), ["-p", "."], app);
   console.log("typed outside the repo: a TypeScript caller type-checks against the published declarations");
+  // Copy the exact bytes tested above. Never publish from this script.
+  if (process.argv.includes("--save")) {
+    const out = join(root, "dist/sdk", version);
+    mkdirSync(out, { recursive: true });
+    const files = [...archives, ...examples, "README.md"];
+    for (const f of files) {
+      const source = f === "README.md" ? join(root, "docs/sdk.md") : join(f.endsWith(".tgz") ? pkgs : app, f);
+      copyFileSync(source, join(out, f));
+    }
+    const sums = files.map(f => createHash("sha256").update(readFileSync(join(out, f))).digest("hex") + "  " + f);
+    writeFileSync(join(out, "SHA256SUMS"), sums.join("\n") + "\n");
+    console.log("Verified SDK:", out);
+  }
 } finally {
   rmSync(tmp, { recursive: true, force: true });
 }

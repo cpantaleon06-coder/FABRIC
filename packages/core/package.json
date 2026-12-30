@@ -1,12 +1,13 @@
 {
   "name": "@fabric/core",
-  "version": "0.1.0",
+  "version": "0.1.0-alpha.1",
   "description": "Work capsules, exams graded by fixed code, passports, teams and the ledger for Open Agentic Web agents.",
   "license": "Apache-2.0",
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./capsule.schema.json": "./src/capsule.schema.json"
   },
   "scripts": {
     "test": "vitest run",
@@ -26,7 +27,21 @@
       ".": {
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
-      }
-    }
+      },
+      "./capsule.schema.json": "./dist/capsule.schema.json"
+    },
+    "types": "./dist/index.d.ts",
+    "main": "./dist/index.js"
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cpantaleon06-coder/FABRIC.git",
+    "directory": "packages/core"
+  },
+  "bugs": {
+    "url": "https://github.com/cpantaleon06-coder/FABRIC/issues"
   }
 }

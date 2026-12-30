@@ -37,6 +37,22 @@ four files copied from the challenge's repository and NANDA's: `scripts/serve_si
 server), `apps/partner/bridge/action-bridge.html`, `apps/partner/assistant.css` (both sites use it) and
 `packages/core/src/vendor/agentfacts_schema.json`.
 
+## Use Fabric as a library
+
+[SDK guide](docs/sdk.md) · [Core](packages/core/README.md) · [Execution](packages/exec/README.md)
+
+With Node 22.18+ and pnpm 12, build the two local ESM packages and run an offline
+example that checks a capsule, verifies a signature and spots an edited price.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm sdk:pack
+```
+
+The validated archives, examples and SHA-256 checksums are in
+`dist/sdk/0.1.0-alpha.1/`. Follow the included README to install them in your
+own project. The alpha is distributed as local files. No npm publication is required.
+
 ## Run it on your computer
 
 Node 22.18 or newer and pnpm:
@@ -90,10 +106,6 @@ in `.cache/judge/`.
 
 Artifact integrity, receipt authenticity, a correct run, independent verification and human
 approval are different guarantees, and FABRIC never shows one as another (`docs/architecture.md`).
-
-`@fabric/core` and `@fabric/exec` also work outside this repository: `pnpm pack` in either
-package makes an installable tarball with type declarations, and `pnpm pack-check` proves it in an empty
-project. Neither is published to a registry.
 
 ## Results so far
 

@@ -23,6 +23,7 @@
     "team": "node bench/src/team.ts",
     "networks": "node scripts/networks.mjs",
     "perf": "node bench/src/perf.ts",
-    "discover": "node bench/src/discover.ts"
+    "discover": "node bench/src/discover.ts",
+    "sdk:pack": "node scripts/pack-check.mjs --save"
   }
 }
