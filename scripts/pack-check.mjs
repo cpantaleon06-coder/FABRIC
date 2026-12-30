@@ -9,9 +9,11 @@ import { createHash } from "node:crypto";
 import { copyFileSync, readFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { checkSdkContents } from "./check-sdk-contents.mjs";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
+execFileSync(process.execPath, ["--test", join(root, "scripts/check-sdk-contents.test.mjs")], { stdio: "inherit" });
 const tmp = mkdtempSync(join(tmpdir(), "fabric-pack-"));
 const run = (cmd, args, cwd) => execFileSync(cmd, args, { cwd, stdio: ["ignore", "pipe", "inherit"], encoding: "utf8" });
 try {
@@ -28,7 +30,7 @@ try {
   const version = JSON.parse(read(join(root, "packages/core/package.json"))).version;
   for (const pkg of ["core", "exec"]) {
     const dir = join(app, "node_modules/@fabric", pkg);
-    const meta = JSON.parse(read(join(dir, "package.json")));
+    const meta = checkSdkContents(dir, pkg);
     assert.equal(meta.version, version);
     assert.ok(archives.includes(`fabric-${pkg}-${version}.tgz`));
     if (pkg === "exec") assert.equal(meta.dependencies["@fabric/core"], version);
