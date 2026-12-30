@@ -8,7 +8,7 @@ const browser=await launch();
 try {
   for (const mode of ["deny","once"]) {
     const context=await browser.newContext({acceptDownloads:true});
-    let partnerCalls=0, sends=0, dialogs=0, calls=0;
+    let partnerCalls=0, sends=0, dialogs=[], calls=0;
     await routeModel(context,body=>{
       const partner=body.messages.some(m=>m.role==="system" && JSON.stringify(m).includes("order desk of Ostrava Belts"));
       const tool=body.messages.find(m=>m.role==="tool");
@@ -23,7 +23,7 @@ try {
       return toolCall("ostrava_belts",{[key]:"What is the lead time for LM-330?"},calls);
     });
     const page=await context.newPage();
-    page.on("dialog",async d=>{dialogs++;await d.dismiss();});
+    page.on("dialog",async d=>{dialogs.push(d.message());await d.dismiss();});
     await saveKey(page,WEB,"fabric-scripted-key-42");
     await page.locator("#workbench").getByText("Healthy: runtime files reachable").waitFor();
     page.on("request",req=>{if(new URL(req.url()).host==="localhost:4174") sends++;});
@@ -39,7 +39,11 @@ try {
     const remote=receipt.events.filter(e=>e.type==="operation" && e.data.kind==="remote_agent");
     console.log(mode,{sends,partnerCalls,dialogs,decisions:decisions.length,remote:remote.length,status:receipt.verification.technical_status});
     assert.equal(await choice.inputValue(),"ask");
-    assert.equal(dialogs,0);
+    // Provenance inspection asks separately. Reject that read and require
+    // zero additional consent prompts for the preapproved partner request.
+    assert.deepEqual(dialogs, mode==="deny" ? [] : [
+      "Read public files from http://localhost:4174? Fabric sends a plain request for its published files, with no key, no chat and no cookies."
+    ]);
     assert.equal(decisions.length,1);
     assert.equal(decisions[0].mode,mode);
     if (mode==="deny") {
