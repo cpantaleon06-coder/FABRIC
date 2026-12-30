@@ -13,6 +13,7 @@ import type { Settings } from "./store.ts";
 import { modelDestination, workspace } from "./workspace.ts";
 import { createPortal } from "react-dom";
 import { AgentDesk } from "./AgentDesk.tsx";
+import { partnerPermission, lookupText, type Mode } from "./permission.ts";
 import { checks, handoff, capture } from "./handoff.ts";
 const EXAMS = [...coreExams, handoff];
 
@@ -53,6 +54,8 @@ export function Workbench({ engine, startupFailed, target }: { engine: any; star
   const [history, setHistory] = useState<ExecutionRecord[]>([]);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   useEffect(() => setSlot(document.getElementById("desk-slot")), []);
+  const [mode, setMode] = useState<Mode>("ask");
+  const [grant, setGrant] = useState<ReturnType<typeof partnerPermission> | null>(null);
   const [running, setRunning] = useState(false);
   const [review, setReview] = useState<HumanReview["decision"]>("APPROVED");
   const [why, setWhy] = useState("");
@@ -108,6 +111,9 @@ export function Workbench({ engine, startupFailed, target }: { engine: any; star
       setProblem("Choose Prepare LM-330 check in Web agent handoffs to use the local fabric_bench network and browser runtime.");
       return;
     }
+    const permit = exam === handoff ? partnerPermission(mode, base, text => window.confirm(text)) : null;
+    setGrant(permit);
+    setMode("ask");
     setRunning(true);
     setChecked(null);
     setProblem(null);
@@ -129,7 +135,9 @@ export function Workbench({ engine, startupFailed, target }: { engine: any; star
         hooks: {
           credentials: engine?.byokKey && engine.byokKey !== "demo" ? { key: engine.byokKey, router: engine.routerOverride, model: engine.modelOverride } : undefined,
           handoffEvidence: exam === handoff ? capture : undefined,
-          onConsent: async ({ origin, text }) => (window.confirm(`Allow this page to contact ${origin}? Partner request: "${text}"`) ? "allow" : "decline"),
+          register: permit?.register,
+          consentMode: permit ? mode : undefined,
+          onConsent: permit?.decide ?? (async ({ origin, text }) => (window.confirm(`Allow this page to contact ${origin}? Partner request: "${text}"`) ? "allow" : "decline")),
         },
         validators: checks(exam),
         onEvent: (x) => { live = x; snapshot(); setRun({ ...x, meta }); },
@@ -145,6 +153,8 @@ export function Workbench({ engine, startupFailed, target }: { engine: any; star
       setProblem(`The run stopped before it could be recorded: ${(err as Error).message}`);
     } finally {
       clearInterval(timer);
+      permit?.revoke();
+      setGrant(null);
       setRunning(false);
       refresh();
     }
@@ -195,7 +205,7 @@ export function Workbench({ engine, startupFailed, target }: { engine: any; star
     <section id="workbench" className="capsules" aria-labelledby="workbench-heading">
       {slot && createPortal(<AgentDesk rows={history} busy={running} open={openSaved} prepare={() => {
         setManifestUrl(base + "agent-manifest.json"); setNetworkName("fabric_bench"); setRuntimeId("oaw-browser");
-        setInspection(null); setCompat(null); setExamId(handoff.id); setProblem(null);
+        setInspection(null); setCompat(null); setMode("ask"); setExamId(handoff.id); setProblem(null);
         document.getElementById("exam-pick")?.focus();
       }} />, slot)}
       <h2 id="workbench-heading">Run and verify</h2>
@@ -257,10 +267,21 @@ export function Workbench({ engine, startupFailed, target }: { engine: any; star
       {compat && <pre className="report" id="compat-report">{compatibilityReport(compat, net && { name: net.name, version: net.version, hash: net.hash })}</pre>}
 
       <h3>Execution</h3>
+      {examId === handoff.id && <fieldset disabled={running}>
+        <legend>Ostrava Belts · next run only</legend>
+        <label>Partner permission <select value={mode} onChange={e => setMode(e.target.value as Mode)}>
+          <option value="ask">Ask before contact</option>
+          <option value="once">Allow the exact request once</option>
+          <option value="deny">Block partner contact</option>
+        </select></label>
+        <p>Automatic request: <q>{lookupText}</q> Different wording is blocked. Expires 60 seconds after starting.
+        This limits partner contact, not model calls or the partner’s internal tools.</p>
+      </fieldset>}
+      {grant && <button className="ghost" onClick={() => { grant.revoke(); setGrant(null); }}>Revoke unused permission</button>}
       {examId === handoff.id && <p>Use fabric_bench on oaw-browser. This exercise checks the answer, consent and a confirmed Ostrava operation. It cannot prove which words the partner supplied.</p>}
       <div className="actions">
         <label htmlFor="exam-pick">Exam</label>
-        <select id="exam-pick" value={examId} onChange={(e) => { setExamId(e.target.value); remember({ exam_id: e.target.value }); }}>{EXAMS.map((e) => <option key={e.id} value={e.id}>{e.id}: {e.title}</option>)}</select>
+        <select id="exam-pick" value={examId} onChange={(e) => { setMode("ask"); setExamId(e.target.value); remember({ exam_id: e.target.value }); }}>{EXAMS.map((e) => <option key={e.id} value={e.id}>{e.id}: {e.title}</option>)}</select>
         <button onClick={execute} disabled={running || !engine}>{running ? "Running…" : "Inspect, run and verify"}</button>
       </div>
       {engine ? (

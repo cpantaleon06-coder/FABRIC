@@ -86,12 +86,12 @@ export function browserRuntime(o: { version: string; origin: string; createEngin
       const consent = async (req: any) => {
         if (!open) return "decline";
         const origin = String(req?.peerOrigin ?? req?.origin ?? "unknown");
-        const decision = hooks.onConsent ? await hooks.onConsent({ origin, text: String(req?.requestText ?? req?.text ?? "") }) : "decline";
+        const decision = hooks.onConsent ? await hooks.onConsent({ origin, kind: req?.kind, text: String(req?.requestText ?? req?.text ?? "") }) : "decline";
         if (!open) return "decline"; // answered after the end: the record can no longer show it, so nothing is sent
         const grant = hooks.handoffEvidence && req.kind === "network" && decision === "allow"
           ? { origin, text: String(req.requestText), id: crypto.randomUUID(), offset: engine.trace.events.length } : null;
         if (grant) grants.push(grant);
-        await log.append("consent", "visitor", { origin, decision, ...(grant && {grant_id: grant.id}) });
+        await log.append("consent", "visitor", { origin, decision, ...(hooks.consentMode && {mode: hooks.consentMode}), ...(grant && {grant_id: grant.id}) });
         return decision;
       };
       const pinned = inspection.documents[env.network.url];

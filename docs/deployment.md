@@ -115,7 +115,7 @@ section 4, "Default inference"), so a judge needs no key and no account:
   binding. There is no key or secret to store.
 
 Its limits: only requests from the site's own page or with no `Origin`, two models (the second
-is for repairs), 32,000 characters a request, 2,048 output tokens, and 100 calls a day for
+is for repairs), 32,000 bytes a request, 2,048 output tokens, and 100 calls a day for
 each visitor (an exam takes about 3). The visitor's IP address, or an IPv6 network, is the key
 of that counter in Cloudflare's cache for up to a day. The counter is per data center and not
 atomic, so it stops casual overuse, not an attack. The hard limit is the account's: on the
@@ -256,3 +256,31 @@ On 2026-12-28, over HTTPS:
 
 1. Changes to the sites need a new prepare and upload: hosting is not linked to Git. A change
    to `fabric_bench.network.json` also needs new exam runs (checklist step 3).
+
+
+## Optional per-visitor D1 quota
+
+Use a dedicated preview project first. Initialize a separate D1 database named fabric-quota with
+scripts/quota.sql. Set FABRIC_REQUIRE_QUOTA=1 and FABRIC_QUOTA_DB_ID to that database UUID
+in the build environment when running scripts/host-sites.mjs. Check the generated wrangler.json
+for QUOTA and REQUIRE_QUOTA before each upload. Configure QUOTA_SECRET as a private Pages secret
+in the target environment using independent random material. Do not place it in the static bundle.
+Keep the same secret throughout a UTC day. Changing it resets visitor counters.
+
+One conditional SQLite upsert reserves each model call, including failed attempts. The visitor
+identifier is a daily HMAC of the IP or IPv6 /64. Only day, identifier and count are stored.
+Older days are purged probabilistically on active requests. Idle databases retain rows until
+cleanup. Shared networks share quota. This is not authentication or a global spending cap.
+With the quota flag, binding or secret present, incomplete configuration returns 503 before AI.
+With all three absent the pre-existing cache mode remains enabled. Verify in preview with a
+test binding before production. Confirm 503 for missing configuration and 429 after 100 calls
+using a simulated AI binding. Do not spend real AI quota on load tests.
+
+## WEB-LM330 permissions
+
+Only the browser workbench exercise uses this policy. The default is interactive. The next run
+can instead block the partner or preapprove the exact displayed request once for 60 seconds.
+A grant is in memory, bound to one engine and one full partner URL. Revocation prevents unused
+contact or invocation. It cannot recall an already transmitted request. The signed log records
+mode and decision. No authorization extends to other runs, assistant chat, model costs or the
+partner's internal actions. The browser is not a trusted server-side enforcement boundary.

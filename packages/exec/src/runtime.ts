@@ -21,7 +21,7 @@ export type RuntimeInfo = {
 export type ValidationResult = { ok: boolean; errors: string[]; warnings: string[] };
 export type Prepared = { envelope: Envelope; inspection: Inspection; network: string };
 // Secrets and consent stay with the initiating environment: they are passed per call, never stored in the envelope.
-export type ExecuteHooks = { handoffEvidence?: (trace: any[], remote: any, approvedText: string) => Record<string, unknown> | null; credentials?: { key: string; router?: string; model?: string }; onConsent?: (request: { origin: string; text: string }) => Promise<"allow" | "decline">; log: EventLog; register?: (engine: any) => void; signal?: AbortSignal }; // signal: the caller no longer wants the run
+export type ExecuteHooks = { handoffEvidence?: (trace: any[], remote: any, approvedText: string) => Record<string, unknown> | null; credentials?: { key: string; router?: string; model?: string }; consentMode?: "ask" | "once" | "deny"; onConsent?: (request: { origin: string; text: string; kind?: string }) => Promise<"allow" | "decline">; log: EventLog; register?: (engine: any) => void; signal?: AbortSignal }; // signal: the caller no longer wants the run
 export type RawOutcome = { status: ExecutionStatus; output: string | null; errors: FabricError[]; operations: { id: string; kind: string; target: string; outcome: string }[]; model?: string };
 
 export interface RuntimeAdapter {
