@@ -3,13 +3,12 @@
 Fabric is an alpha SDK and a hosted demonstration. Include the affected component
 and the exact release, commit or deployment URL in your report.
 
-If the repository's Security tab offers **Report a vulnerability**, use the private
-form. Otherwise, [open an issue](https://github.com/cpantaleon06-coder/FABRIC/issues/new)
-titled **Private reporting channel requested**. In that public issue, ask a maintainer
-for a confidential contact method and wait for a reply. Keep all technical details
-out of public issues, pull requests and branch names.
+[Report a vulnerability privately](https://github.com/cpantaleon06-coder/FABRIC/security/advisories/new)
+using GitHub's private reporting form. Sign in to GitHub first. Keep technical
+details out of public issues, pull requests and branch names. If the form is
+unavailable, ask for a private contact method without disclosing the finding.
 
-Once a private channel is available, include the expected and observed behavior,
+In the private report, include the expected and observed behavior,
 impact, and a minimal example using synthetic data. Remove credentials, personal
 data, private keys and workspace contents. Receipts and capsules may contain prompts,
 answers and tool output. Share only a redacted sample. Describe any redaction because
