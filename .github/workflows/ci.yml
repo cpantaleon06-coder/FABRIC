@@ -34,7 +34,7 @@ jobs:
       - run: pnpm test
       - run: pnpm typecheck
       # Packs @fabric/core and @fabric/exec, installs them in an empty project and uses them there.
-      - run: pnpm pack-check
+      - run: pnpm sdk:release
       # The official conformance check on both sites. It needs no API key.
       - run: pnpm --filter @fabric/e2e exec playwright-core install --with-deps chromium
       # Ubuntu 24.04's AppArmor blocks the sandbox of Playwright's Chromium, and the checker

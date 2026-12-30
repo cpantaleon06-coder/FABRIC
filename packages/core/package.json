@@ -1,6 +1,6 @@
 {
   "name": "@fabric/core",
-  "version": "0.1.0-alpha.1",
+  "version": "0.1.0-alpha.2",
   "description": "Work capsules, exams graded by fixed code, passports, teams and the ledger for Open Agentic Web agents.",
   "license": "Apache-2.0",
   "private": true,

@@ -1,0 +1,4 @@
+{
+  "extends": "../packages/exec/tsconfig.json",
+  "include": ["../packages/core/src/index.ts", "../packages/exec/src/index.ts"]
+}

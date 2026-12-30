@@ -1,3 +1,4 @@
+/** @module @fabric/core */
 // Fabric core: the work capsule, its seal and its checks. Runs in the browser and in Node.
 //
 // A capsule records the result of a check on the author's setup. A receiver can test that claim

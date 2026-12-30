@@ -24,6 +24,12 @@
     "networks": "node scripts/networks.mjs",
     "perf": "node bench/src/perf.ts",
     "discover": "node bench/src/discover.ts",
+    "docs:api": "node scripts/docs-api.mjs",
+    "sdk:release": "bash scripts/release-sdk.sh",
     "sdk:pack": "node scripts/pack-check.mjs --save"
+  },
+  "devDependencies": {
+    "typedoc": "0.28.20",
+    "typescript": "5.9.3"
   }
 }

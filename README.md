@@ -39,6 +39,8 @@ server), `apps/partner/bridge/action-bridge.html`, `apps/partner/assistant.css` 
 
 ## Use Fabric as a library
 
+[Download the alpha.2 SDK and offline API reference](https://github.com/cpantaleon06-coder/FABRIC/releases/tag/v0.1.0-alpha.2) · [Changes](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Roadmap](ROADMAP.md)
+
 [SDK guide](docs/sdk.md) · [Core](packages/core/README.md) · [Execution](packages/exec/README.md)
 
 With Node 22.18+ and pnpm 12, build the two local ESM packages and run an offline
@@ -50,7 +52,7 @@ pnpm sdk:pack
 ```
 
 The validated archives, examples and SHA-256 checksums are in
-`dist/sdk/0.1.0-alpha.1/`. Follow the included README to install them in your
+`dist/sdk/0.1.0-alpha.2/`. Follow the included README to install them in your
 own project. The alpha is distributed as local files. No npm publication is required.
 
 ## Run it on your computer

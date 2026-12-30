@@ -3,7 +3,7 @@
 Create, validate and re-grade portable records of agent work. ESM with TypeScript declarations for Node 22.18+. Install the local alpha archive from the Fabric SDK bundle.
 
 ```sh
-npm install ./fabric-core-0.1.0-alpha.1.tgz
+npm install ./fabric-core-0.1.0-alpha.2.tgz
 ```
 
 Save this as `grade.mjs` and run `node grade.mjs`. It needs no model or credentials.

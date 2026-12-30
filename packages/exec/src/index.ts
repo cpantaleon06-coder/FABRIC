@@ -1,3 +1,4 @@
+/** @module @fabric/exec */
 // @fabric/exec: portable execution of Open Agentic Web networks, and verification of what their
 // results can legitimately claim. The web app only renders what these functions return.
 export * from "./errors.ts";

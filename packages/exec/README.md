@@ -4,7 +4,7 @@ Inspect Open Agentic Web networks, evaluate runtime compatibility and verify exe
 ESM with TypeScript declarations for Node 22.18+. Install both local archives together.
 
 ```sh
-npm install ./fabric-core-0.1.0-alpha.1.tgz ./fabric-exec-0.1.0-alpha.1.tgz
+npm install ./fabric-core-0.1.0-alpha.2.tgz ./fabric-exec-0.1.0-alpha.2.tgz
 ```
 
 Save this as `check.mjs`. Run `node check.mjs receipt.json` with a receipt downloaded from Fabric.

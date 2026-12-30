@@ -28,3 +28,6 @@ submission/
 
 # Repository security reporting policy
 !/SECURITY.md
+!/CHANGELOG.md
+!/CONTRIBUTING.md
+!/ROADMAP.md

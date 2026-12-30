@@ -1,4 +1,4 @@
-# Fabric SDK · 0.1.0-alpha.1
+# Fabric SDK · 0.1.0-alpha.2
 
 Use Fabric from an existing Node project without running the website. The SDK ships as two
 local npm archives. Public registry installation by package name is not supported for this build.
@@ -12,14 +12,14 @@ local npm archives. Public registry installation by package name is not supporte
 
 Use Node.js 22.18 or newer with ESM. If you have the SDK ZIP, extract it into a new
 directory. If you have a source checkout, run `pnpm install --frozen-lockfile` and
-`pnpm sdk:pack` at its root with pnpm 12.16.1, then open `dist/sdk/0.1.0-alpha.1/`.
+`pnpm sdk:pack` at its root with pnpm 12.16.1, then open `dist/sdk/0.1.0-alpha.2/`.
 The steps below start in the directory containing the two archives.
 
 ```sh
 # On Linux. On macOS use shasum -a 256 -c SHA256SUMS.
 sha256sum -c SHA256SUMS
 npm init -y
-npm install --ignore-scripts ./fabric-core-0.1.0-alpha.1.tgz ./fabric-exec-0.1.0-alpha.1.tgz
+npm install --ignore-scripts ./fabric-core-0.1.0-alpha.2.tgz ./fabric-exec-0.1.0-alpha.2.tgz
 node quickstart.mjs
 ```
 
@@ -125,3 +125,16 @@ Both packages include Apache-2.0 in `dist/LICENSE`. Core records the AgentFacts 
 origin in `dist/vendor/SOURCE.md`. Exec includes the upstream runtime license and revision
 in `dist/runtime/`. For deeper reference in the repository, see `docs/capsules.md`,
 `docs/exec.md`, `docs/discovery.md` and `docs/architecture.md`.
+
+## API reference and release files
+
+Download the SDK ZIP and the separate API reference ZIP from the GitHub prerelease.
+Compare the download hashes against the release SHA256SUMS file from a trusted copy.
+Extract the reference and open index.html. The two module pages list the public functions,
+interfaces and types. Build the reference from source with `pnpm docs:api` in the repository root.
+Open `dist/api/index.html` after the build.
+
+Alpha.2 keeps the same capsule format and E2 v2 grader as alpha.1. Replace both archives
+together and update the consuming application's lockfile. A successful `pnpm sdk:pack`
+replaces the version directory with a fresh set of files and moves the previous directory
+to the printed backup path under `.cache/`. Keep your application outside the build directory.

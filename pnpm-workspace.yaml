@@ -5,3 +5,7 @@ packages:
   - "apps/*"
 allowBuilds:
   esbuild: true
+
+# Constrain only the documentation generator. Keep the SDK dependency graph unchanged.
+overrides:
+  "typedoc>minimatch": "11.0.29"

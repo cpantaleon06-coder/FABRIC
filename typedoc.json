@@ -1,0 +1,8 @@
+{
+  "tsconfig": "docs/tsconfig.json",
+  "out": "dist/api",
+  "readme": "docs/sdk.md",
+  "disableSources": true,
+  "excludePrivate": true,
+  "disableGit": true
+}
