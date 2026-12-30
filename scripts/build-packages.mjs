@@ -21,7 +21,12 @@ for (const pkg of ["core", "exec"]) {
   rmSync(dist, { recursive: true, force: true });
   execFileSync(tsc, ["-p", join(root, "packages", pkg, "tsconfig.build.json")], { stdio: "inherit" });
   cpSync(join(root, "LICENSE"), join(dist, "LICENSE"));
-  if (pkg === "core") cpSync(join(root, "packages/core/src/vendor/SOURCE.md"), join(dist, "vendor/SOURCE.md"));
+  if (pkg === "core") {
+    // tsc reformats imported JSON. Ship the reviewed schema files byte for byte.
+    for (const file of ["capsule.schema.json", "vendor/agentfacts_schema.json", "vendor/SOURCE.md"]) {
+      cpSync(join(root, "packages/core/src", file), join(dist, file));
+    }
+  }
   // tsc rewrites ".ts" imports in the JavaScript it emits, not in the declarations.
   for (const f of readdirSync(dist, { recursive: true }).map(String).filter((f) => f.endsWith(".d.ts"))) {
     const file = join(dist, f);

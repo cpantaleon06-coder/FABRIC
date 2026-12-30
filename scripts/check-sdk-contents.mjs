@@ -2,6 +2,9 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = fileURLToPath(new URL("../", import.meta.url));
 
 export function checkSdkContents(dir, pkg) {
   const meta = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
@@ -12,6 +15,13 @@ export function checkSdkContents(dir, pkg) {
   }
 
   const allowed = new Set(["package.json", "README.md", "dist/LICENSE"]);
+  const source = join(root, "packages", pkg, "src");
+  for (const name of readdirSync(source)) {
+    if (!name.endsWith(".ts") || name.endsWith(".d.ts") || name === "cli.ts") continue;
+    const stem = name.slice(0, -3);
+    allowed.add("dist/" + stem + ".js");
+    allowed.add("dist/" + stem + ".d.ts");
+  }
   const extra = pkg === "core"
     ? ["capsule.schema.json", "vendor/agentfacts_schema.json", "vendor/SOURCE.md"]
     : ["runtime/LICENSE.txt", "runtime/SOURCE.md", "runtime/hocon.js", "runtime/kernel.js",
@@ -27,10 +37,15 @@ export function checkSdkContents(dir, pkg) {
         continue;
       }
       assert.ok(entry.isFile(), `${meta.name}: unexpected link or special file ${file}`);
-      assert.ok(allowed.has(file) || /^dist\/[a-z][a-z0-9-]*\.(js|d\.ts)$/.test(file),
+      assert.ok(allowed.has(file),
         `${meta.name}: unexpected file ${file}`);
     }
   }
   visit(dir, "");
+  for (const file of extra) {
+    const original = pkg === "core" ? join(source, file) : join(root, "vendor/agentic-web", file);
+    const installed = readFileSync(join(dir, "dist", file));
+    assert.ok(installed.equals(readFileSync(original)), `${meta.name}: packaged copy differs from ${file}`);
+  }
   return meta;
 }
