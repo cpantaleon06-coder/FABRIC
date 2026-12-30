@@ -9,7 +9,9 @@ import { useEffect, useMemo, useState } from "react";
 import { download } from "./download.ts";
 import { fromRecord, toRecord, type ExecutionRecord, type RunMeta, type SavedRun } from "./executions.ts";
 import { gate } from "./gate.ts";
+import { Quick } from "./Quick.tsx";
 import type { Settings } from "./store.ts";
+import { openTool, Tool } from "./Tool.tsx";
 import { modelDestination, workspace } from "./workspace.ts";
 
 export const RUNTIME_VERSION = "2775370b5614"; // the agentic-web commit in vendor/agentic-web/runtime/SOURCE.md
@@ -17,6 +19,8 @@ export const RUNTIME_VERSION = "2775370b5614"; // the agentic-web commit in vend
 const STEPS: [string, string][] = [["inspected", "inspect"], ["compatibility", "compatibility"], ["envelope", "envelope"], ["operation", "run"], ["output", "answer"], ["validation", "checks"], ["oracle", "independent check"], ["review", "your review"]];
 const LABEL_CLASS: Record<string, string> = { VERIFIED: "pass", "PARTIALLY VERIFIED": "cannot", UNVERIFIED: "none", INCONCLUSIVE: "cannot", FAILED: "fail" };
 const okClass = (ok: boolean | null) => (ok === true ? "pass" : ok === false ? "fail" : "none");
+// The color is what the code found: a person's approval does not turn it green.
+const statusClass = (s?: string) => (!s ? "none" : s === "VERIFICATION_FAILED" ? "fail" : /^(DETERMINISTICALLY|INDEPENDENTLY)_VERIFIED$/.test(s) ? "pass" : "cannot");
 const okText = (ran: boolean, ok: boolean | null) => (!ran ? "Not run" : ok === true ? "Passed" : ok === false ? "Failed" : "No verdict");
 const save = (run: LifecycleRun, meta: RunMeta) => workspace.putExecution(toRecord(run, meta));
 const remember = (s: Settings) => workspace.saveSettings(s).catch(() => {}); // a pick that cannot be saved still works
@@ -48,6 +52,7 @@ export function Workbench({ engine, startupFailed, target, saved }: { engine: an
   const [run, setRun] = useState<SavedRun | null>(null);
   const [history, setHistory] = useState<ExecutionRecord[]>([]);
   const [running, setRunning] = useState(false);
+  const [quick, setQuick] = useState<string | null>(null); // the first screen's last run, or "stopped"
   const [review, setReview] = useState<HumanReview["decision"]>("APPROVED");
   const [why, setWhy] = useState("");
   const [checked, setChecked] = useState<{ name: string; valid: boolean; problems: string[]; notes: string[] } | null>(null);
@@ -76,7 +81,7 @@ export function Workbench({ engine, startupFailed, target, saved }: { engine: an
     if (!target) return;
     setManifestUrl(target.url);
     inspect(undefined, target.url);
-    document.getElementById("workbench")?.scrollIntoView({ behavior: "smooth" });
+    openTool("workbench");
   }, [target]);
 
   async function inspect(e?: React.FormEvent, url = manifestUrl) {
@@ -96,12 +101,18 @@ export function Workbench({ engine, startupFailed, target, saved }: { engine: an
     }
   }
 
-  async function execute() {
+  const pickExam = (id: string) => { setExamId(id); setQuick(null); remember({ exam_id: id }); };
+
+  // simple: the first screen's run, always this site's own network whatever is picked below.
+  async function execute(simple = false) {
+    const picked = simple ? { manifestUrl: base + "agent-manifest.json", networkName: "fabric_bench", runtimeId: "oaw-browser" } : { manifestUrl, networkName, runtimeId };
+    if (simple) { setManifestUrl(picked.manifestUrl); setNetworkName(picked.networkName); setRuntimeId(picked.runtimeId); }
+    setQuick(null);
     const exam = EXAMS.find((e) => e.id === examId)!;
     setRunning(true);
     setChecked(null);
     setProblem(null);
-    const meta: RunMeta = { exam_id: exam.id, manifest_url: manifestUrl, network: networkName, created_at: new Date().toISOString(), completed_at: null };
+    const meta: RunMeta = { exam_id: exam.id, manifest_url: picked.manifestUrl, network: picked.networkName, created_at: new Date().toISOString(), completed_at: null };
     // Saved as it goes, one write after another: if the page closes, the record stays without an end, never as completed.
     let live: LifecycleRun | null = null;
     let events = 0;
@@ -115,7 +126,7 @@ export function Workbench({ engine, startupFailed, target, saved }: { engine: an
     const timer = setInterval(snapshot, 500); // the log also grows while the model works
     try {
       const r = await runLifecycle({
-        manifestUrl, network: networkName || undefined, input: exam.prompt, registry, runtimeId, initiatingOrigin: location.origin, fetch: gate.fetch,
+        manifestUrl: picked.manifestUrl, network: picked.networkName || undefined, input: exam.prompt, registry, runtimeId: picked.runtimeId, initiatingOrigin: location.origin, fetch: gate.fetch,
         hooks: {
           credentials: engine?.byokKey && engine.byokKey !== "demo" ? { key: engine.byokKey, router: engine.routerOverride, model: engine.modelOverride } : undefined,
           onConsent: async ({ origin, text }) => (window.confirm(`Allow this page to contact ${origin}? It will receive only: "${text.slice(0, 140)}"`) ? "allow" : "decline"),
@@ -126,11 +137,13 @@ export function Workbench({ engine, startupFailed, target, saved }: { engine: an
       clearInterval(timer);
       const ended: SavedRun = { ...r, receipt: await sign(r.receipt), meta: { ...meta, completed_at: new Date().toISOString() } };
       setRun(ended);
+      if (simple) setQuick(ended.execution_id);
       if (r.inspection) setInspection(r.inspection);
       if (r.compatibility) setCompat(r.compatibility);
       await writes;
       await save(ended, ended.meta).catch((err) => setProblem(`This run is not saved in the workspace: ${err.message}. Download its receipt to keep it.`));
     } catch (err) {
+      if (simple) setQuick("stopped");
       setProblem(`The run stopped before it could be recorded: ${(err as Error).message}`);
     } finally {
       clearInterval(timer);
@@ -181,30 +194,10 @@ export function Workbench({ engine, startupFailed, target, saved }: { engine: an
   const canRun = engine?.publisherFundedLLM || (!!engine?.byokKey && engine.byokKey !== "demo");
 
   return (
-    <section id="workbench" className="capsules" aria-labelledby="workbench-heading">
-      <h2 id="workbench-heading">Run and verify</h2>
+    <>
+    <Quick engine={engine} startupFailed={startupFailed} examId={examId} onPick={pickExam} onRun={() => execute(true)} running={running} run={run?.execution_id === quick ? run : null} stopped={quick === "stopped"} />
+    <Tool id="workbench" title="Run and verify" about="The technical details, for experts: every step, check and receipt.">
       <p>Inspect a published agent network, check that a runtime can run it, run one exam, and see exactly what the result shows and what it does not.</p>
-
-      <h3>Runtimes</h3>
-      <div className="table-scroll"><table className="scores">
-        <caption>Runtimes registered in this page. A runtime is listed only with capabilities a test shows it has.</caption>
-        <thead><tr><th scope="col">Runtime</th><th scope="col">Version</th><th scope="col">Capabilities</th><th scope="col">Features</th><th scope="col">Health</th></tr></thead>
-        <tbody>
-          {runtimes.map((r) => (
-            <tr key={r.id}>
-              <td className="nowrap">{r.id}</td><td><code>{r.version}</code></td>
-              <td>{r.capabilities.map((c) => <div key={c.capability}>{c.capability}{c.restriction ? `: ${c.restriction}` : ""}</div>)}</td>
-              <td className="nowrap">{Object.entries(r.features).map(([k, on]) => <div key={k}>{k}: {on ? "yes" : "no"}</div>)}</td>
-              <td>{health[r.id] ?? "Checking…"}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table></div>
-      {runtimes.map((r) => (
-        <details key={r.id}><summary>Restrictions of {r.id}</summary>
-          <ul>{[...r.restrictions.environment, ...r.restrictions.resources, ...r.restrictions.network].map((x) => <li key={x}>{x}</li>)}</ul>
-        </details>
-      ))}
 
       <h3>Artifact</h3>
       <form className="actions" onSubmit={inspect}>
@@ -243,9 +236,10 @@ export function Workbench({ engine, startupFailed, target, saved }: { engine: an
       <h3>Execution</h3>
       <div className="actions">
         <label htmlFor="exam-pick">Exam</label>
-        <select id="exam-pick" value={examId} onChange={(e) => { setExamId(e.target.value); remember({ exam_id: e.target.value }); }}>{EXAMS.map((e) => <option key={e.id} value={e.id}>{e.id}: {e.title}</option>)}</select>
-        <button onClick={execute} disabled={running || !engine}>{running ? "Running…" : "Inspect, run and verify"}</button>
+        <select id="exam-pick" value={examId} onChange={(e) => pickExam(e.target.value)}>{EXAMS.map((e) => <option key={e.id} value={e.id}>{e.id}: {e.title}</option>)}</select>
+        <button onClick={() => execute()} disabled={running || !engine}>{running ? "Running…" : "Inspect, run and verify"}</button>
       </div>
+      <p className="note">Sent to the agent: <q>{EXAMS.find((e) => e.id === examId)!.prompt}</q></p>
       {engine ? (
         <>
           <p className="note" id="model-destination">The exam's text and the data its tools return go to {modelDestination(engine)}. The record of the run stays in this workspace.</p>
@@ -305,8 +299,8 @@ export function Workbench({ engine, startupFailed, target, saved }: { engine: an
           <thead><tr><th scope="col">Started</th><th scope="col">Exam</th><th scope="col">Network</th><th scope="col">Runtime</th><th scope="col">Execution</th><th scope="col">Verification</th><th scope="col"></th></tr></thead>
           <tbody>{history.map((r) => (
             <tr key={r.execution_id}>
-              <td>{new Date(r.created_at).toLocaleString()}{r.imported && <div className="note">from a backup</div>}</td><td>{r.exam_id}</td><td>{r.network || "none"}</td><td className="nowrap">{r.runtime?.id ?? "none"}</td>
-              <td>{r.completed_at ? r.status : <span className="verdict cannot">Not finished</span>}</td><td>{r.verification?.status ?? "not verified"}</td>
+              <td className="nowrap">{new Date(r.created_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}{r.imported && <div className="note">from a backup</div>}</td><td>{r.exam_id}</td><td>{r.network || "none"}</td><td className="nowrap">{r.runtime?.id ?? "none"}</td>
+              <td>{r.completed_at ? r.status : <span className="verdict cannot">Not finished</span>}</td><td><span className={`verdict ${statusClass(r.verification?.technical_status)}`}>{r.verification?.status ?? "not verified"}</span></td>
               <td><div className="actions">
                 <button className="ghost" disabled={running} onClick={() => openSaved(r)} aria-label={`Open run ${r.execution_id.slice(0, 8)}`}>Open</button>
                 <button className="ghost" disabled={running} onClick={async () => { await workspace.deleteExecution(r.execution_id).catch((err) => setProblem(err.message)); refresh(); }} aria-label={`Remove run ${r.execution_id.slice(0, 8)}`}>Remove</button>
@@ -326,6 +320,28 @@ export function Workbench({ engine, startupFailed, target, saved }: { engine: an
           <ul className="note">{checked.notes.map((n) => <li key={n}>{n}</li>)}</ul>
         </div>
       )}
-    </section>
+
+      <h3>Runtimes</h3>
+      <div className="table-scroll"><table className="scores">
+        <caption>Runtimes registered in this page. A runtime is listed only with capabilities a test shows it has.</caption>
+        <thead><tr><th scope="col">Runtime</th><th scope="col">Version</th><th scope="col">Capabilities</th><th scope="col">Features</th><th scope="col">Health</th></tr></thead>
+        <tbody>
+          {runtimes.map((r) => (
+            <tr key={r.id}>
+              <td className="nowrap">{r.id}</td><td><code>{r.version}</code></td>
+              <td>{r.capabilities.map((c) => <div key={c.capability}>{c.capability}{c.restriction ? `: ${c.restriction}` : ""}</div>)}</td>
+              <td className="nowrap">{Object.entries(r.features).map(([k, on]) => <div key={k}>{k}: {on ? "yes" : "no"}</div>)}</td>
+              <td>{health[r.id] ?? "Checking…"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table></div>
+      {runtimes.map((r) => (
+        <details key={r.id}><summary>Restrictions of {r.id}</summary>
+          <ul>{[...r.restrictions.environment, ...r.restrictions.resources, ...r.restrictions.network].map((x) => <li key={x}>{x}</li>)}</ul>
+        </details>
+      ))}
+    </Tool>
+    </>
   );
 }

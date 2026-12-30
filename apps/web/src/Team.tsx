@@ -10,6 +10,7 @@ import { toRecord } from "./executions.ts";
 import { gate } from "./gate.ts";
 import { QUOTE, quoteText } from "./team-case.ts";
 import { modelDestination, workspace } from "./workspace.ts";
+import { Tool } from "./Tool.tsx";
 
 const BUDGET = 24;
 const WHY: Record<Attempt["why"], string> = { plan: "The plan", resumed: "Taken up again after a stop", review: "Review of a discrepancy", reassigned: "Reassigned: the agent before gave no usable answer", person: "Reassigned by you" };
@@ -17,6 +18,7 @@ const STATUS: Record<Assessment["status"], string> = {
   NOT_STARTED: "Not started.", VERIFIED: "Every fact is confirmed by the site's own record.", INCOMPLETE: "Not finished. Resume to go on: finished tasks are kept.",
   OUT_OF_BUDGET: "The shared budget is used up before every fact was confirmed.", NEEDS_A_PERSON: "Something is still open after the independent review. Open an agent and decide who takes its task.",
 };
+const TONE: Partial<Record<Assessment["status"], string>> = { VERIFIED: "pass", OUT_OF_BUDGET: "fail", NEEDS_A_PERSON: "cannot", INCOMPLETE: "cannot" };
 type Look = "" | "busy" | "pass" | "fail" | "cannot";
 const [LEFT, LEAD, AGENTS, CHECK, ASK, RIGHT] = [75, 240, 420, 605, 775, 935];
 const ROWS: Record<string, number> = { finance: 70, legal: 200, research: 330 };
@@ -124,7 +126,7 @@ export function Team({ engine, startupFailed, onSaved }: { engine: any; startupF
     { id: "report", x: RIGHT, y: 330, name: "Verifiable report", state: verified ? "Ready" : started ? "Not verified" : "Waiting", look: verified ? "pass" : "" },
     { id: "you", x: LEFT, y: 330, name: "You", state: a?.status === "NEEDS_A_PERSON" ? "Your decision" : verified ? "Read the answer" : "Set the goal", look: a?.status === "NEEDS_A_PERSON" ? "cannot" : "" },
   ];
-  const line = (d: string, used: boolean, live = false) => <path key={d} d={d} className={live ? "used busy" : used ? "used" : ""} markerEnd="url(#team-arrow)" />;
+  const line = (d: string, used: boolean, live = false) => <path key={d} d={d} className={live ? "used busy" : used ? "used" : ""} markerEnd={`url(#team-arrow${used || live ? "-used" : ""})`} />;
   const lines = [
     line(`M${LEFT} 296 V234`, started), line(`M142 200 H169`, started),
     ...QUOTE.tasks.flatMap(({ id }) => {
@@ -141,8 +143,7 @@ export function Team({ engine, startupFailed, onSaved }: { engine: any; startupF
   const networks = [...new Set([...QUOTE.tasks.map((t) => t.network), QUOTE.reviewer])];
 
   return (
-    <section id="team" className="capsules" aria-labelledby="team-heading">
-      <h2 id="team-heading">Agent team</h2>
+    <Tool id="team" title="Agent team" about="Three agents share one job, and code checks every fact.">
       <p>
         <strong>{QUOTE.goal}</strong> Three agents work at the same time, each with only the tools of its task. Fixed code hands out the
         work and checks every fact against the shop's own record. A fact that does not match goes to an independent reviewer.
@@ -159,13 +160,14 @@ export function Team({ engine, startupFailed, onSaved }: { engine: any; startupF
         : <p className="note" role="status">{startupFailed ? "The assistant could not load. Reload this page to try again." : "Connecting to the assistant before the team can start…"}</p>}
       {outdated && <p className="note">This workspace's last session was made with an older plan. Its runs are still in Run and verify.</p>}
       {problem && <p className="warn" role="alert">{problem}</p>}
-      <p id="team-status" role="status">{running ? "The team is working." : a ? STATUS[a.status] : STATUS.NOT_STARTED}</p>
+      <p id="team-status" role="status" className={(!running && a && TONE[a.status]) || ""}>{running ? "The team is working." : a ? STATUS[a.status] : STATUS.NOT_STARTED}</p>
       {verified && <p id="team-answer">{quoteText(s!.source!)}</p>}
 
-      <div className="table-scroll" tabIndex={0} role="group" aria-label="Team graph. Pick a step to see what it did.">
+      <div className="table-scroll board" tabIndex={0} role="group" aria-label="Team graph. Pick a step to see what it did.">
         <div className="graph">
           <svg viewBox="0 0 1010 440" aria-hidden="true">
-            <defs><marker id="team-arrow" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L6 4 L1 7" /></marker></defs>
+            <defs><marker id="team-arrow" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M1 1 L6 4 L1 7" /></marker>
+              <marker id="team-arrow-used" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="13" markerHeight="13" markerUnits="userSpaceOnUse" orient="auto"><path className="tip" d="M0 0.5 L7 4 L0 7.5 Z" /></marker></defs>
             {lines}
             <text x={ASK + 10} y={62}>Yes</text><text x={ASK + 10} y={322}>No</text>
           </svg>
@@ -225,6 +227,6 @@ export function Team({ engine, startupFailed, onSaved }: { engine: any; startupF
           <ul className="note">{checked.notes.map((n) => <li key={n}>{n}</li>)}</ul>
         </div>
       )}
-    </section>
+    </Tool>
   );
 }

@@ -16,7 +16,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { checker, launch, PROVIDER, routeModel, saveKey, toolCall, WEB } from "./lib.mjs";
+import { checker, launch, openTools, PROVIDER, routeModel, saveKey, toolCall, WEB } from "./lib.mjs";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const LOOPBACK_WEB = "http://127.0.0.1:4173/";
@@ -53,6 +53,7 @@ function scriptedModel(body) {
 
 const browser = await launch();
 const context = await browser.newContext();
+await openTools(context);
 const requests = [];
 const pageProblems = []; // printed only when the run fails
 let consentAt = -1;

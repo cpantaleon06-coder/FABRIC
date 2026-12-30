@@ -3,12 +3,13 @@
 //
 //   scripts/vm.sh up && node e2e/team.e2e.mjs
 import { readFileSync } from "node:fs";
-import { checker, launch, routeModel, saveKey, toolCall, WEB } from "./lib.mjs";
+import { checker, launch, openTools, routeModel, saveKey, toolCall, WEB } from "./lib.mjs";
 
 const KEY = "fabric-e2e-fake-key-T3AM";
 const { check, finish, fail } = checker();
 const browser = await launch();
 const context = await browser.newContext({ acceptDownloads: true, viewport: { width: 1280, height: 900 } });
+await openTools(context);
 
 const RIGHT = { Price: { unit_price_cents: 1873, total_cents: 22476 }, Part: { return_days: 30, opened_seal_returnable: false }, Look: { unit_price_cents: 1873, supplier: "Halvorsen Tooling", stock: 41 } };
 let financeSays = { unit_price_cents: 1800, total_cents: 21600 };

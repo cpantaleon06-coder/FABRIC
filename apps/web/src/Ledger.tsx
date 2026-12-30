@@ -1,4 +1,5 @@
 import { familyTree, ledgerTotals, type Capsule, type LedgerNode } from "@fabric/core";
+import { Tool } from "./Tool.tsx";
 
 const short = (digest: string) => digest.replace("sha256:", "").slice(0, 12);
 const usd = (n: number) => `$${n < 0.01 ? n.toFixed(4) : n.toFixed(2)}`;
@@ -34,14 +35,13 @@ export function Ledger({ capsules }: { capsules: Capsule[] }) {
   const t = ledgerTotals(capsules);
   const tokens = t.prompt_tokens + t.completion_tokens;
   return (
-    <section id="ledger" aria-labelledby="ledger-heading">
-      <h2 id="ledger-heading">Ledger</h2>
+    <Tool id="ledger" title="History" about="Where each checked file came from, and what it cost.">
       <p>
         Every capsule in this workspace, as family trees. A re-run is a child of the capsule it re-runs, and a repair is a child of
         the run it repairs. The link is part of each capsule's seal, so the tree is read from the capsules alone.
       </p>
       {t.capsules === 0 ? (
-        <p className="note">No capsules yet. Import one above; your runs and repairs of it appear here too.</p>
+        <p className="note">No capsules yet. Import one in Check a file; your runs and repairs of it appear here too.</p>
       ) : (
         <>
           <p id="ledger-summary" role="status">
@@ -53,6 +53,6 @@ export function Ledger({ capsules }: { capsules: Capsule[] }) {
           <ul className="ledger-tree">{familyTree(capsules).map((n) => <Node key={n.capsule.digest} node={n} />)}</ul>
         </>
       )}
-    </section>
+    </Tool>
   );
 }

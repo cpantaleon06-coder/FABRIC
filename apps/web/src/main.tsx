@@ -5,6 +5,7 @@ import { CapsulePanel } from "./CapsulePanel.tsx";
 import { Discovery } from "./Discovery.tsx";
 import { Passport } from "./Passport.tsx";
 import { Team } from "./Team.tsx";
+import { openTool, Tool } from "./Tool.tsx";
 import { Workbench } from "./Workbench.tsx";
 import { WorkspaceBar } from "./WorkspaceBar.tsx";
 import "./fabric.css";
@@ -18,6 +19,8 @@ function App() {
   const [target, setTarget] = useState<{ url: string; at: number } | null>(null);
 
   const [saved, setSaved] = useState(0); // runs the team saved, so Run and verify lists them
+
+  useEffect(() => { if (location.hash) openTool(location.hash.slice(1)); }, []); // a link to one tool opens it
 
   useEffect(() => {
     if (booted) return;
@@ -41,34 +44,16 @@ function App() {
   return (
     <main className="fabric">
       <header className="masthead">
-      <h1>Fabric</h1>
-      <p className="lead">
-        An open execution-assurance layer for the Agentic Web: inspect published agent networks, check which runtime can run
-        them, run them under control and verify the record of what happened.
-      </p>
-      <p>
-        The agent site on this page is <strong>Kestrel Parts</strong>, a demonstration shop with synthetic data. Its network{" "}
-        <code>fabric_bench</code> calls an independent partner site, <strong>Ostrava Belts</strong>, on another origin;{" "}
-        <code>fabric_desk</code> is the same assistant without that call, so the two show different execution requirements.
-      </p>
-      <p className="go"><a href="#workbench">Run and verify an agent</a><a href="#assistant">Ask the assistant</a></p>
+        <h1>Fabric</h1>
+        <p className="lead">An AI agent gave an answer. Check it yourself.</p>
+        <p>Ask the agent of <strong>Kestrel Parts</strong>, an example shop with made-up data. Fixed rules check the answer, not another AI.</p>
       </header>
-      <nav className="sections" aria-label="Sections">
-        <a href="#discovery">Discover</a><a href="#passport">Agent passport</a><a href="#capsules">Check a capsule</a>
-        <a href="#ledger">Ledger</a><a href="#team">Agent team</a><a href="#workbench">Run and verify</a><a href="#assistant">Assistant</a>
-      </nav>
-      <WorkspaceBar engine={engine} />
-      <Discovery onInspect={(url) => setTarget({ url, at: Date.now() })} />
-      <Passport />
-      <CapsulePanel engine={engine} startupFailed={startupFailed} />
-      <Team engine={engine} startupFailed={startupFailed} onSaved={() => setSaved((n) => n + 1)} />
       <Workbench engine={engine} startupFailed={startupFailed} target={target} saved={saved} />
-      <section id="assistant" className="assistant" aria-labelledby="assistant-heading">
-        <h2 id="assistant-heading">Ask the Kestrel Parts assistant</h2>
+      <h2 className="more">More tools</h2>
+      <Tool id="assistant" title="Ask the assistant" about="Chat with the shop's agent, and choose the AI model.">
         <p>
-          This is the <code>fabric_bench</code> network, the one Fabric runs its exams on. It answers from the shop's own
-          synthetic data, so a right answer shows the model used the tools. Ask about LM-330 and it asks Ostrava Belts, after
-          you agree on a consent card.
+          It answers from the shop's own made-up data. Ask when part LM-330 can arrive and it asks <strong>Ostrava Belts</strong>,
+          another site, after you agree.
         </p>
         {engine && <p className="assistant-note">
           {engine?.publisherFundedLLM
@@ -84,7 +69,12 @@ function App() {
           </div>
           <div data-ns-slot="settings"></div>
         </div>
-      </section>
+      </Tool>
+      <Team engine={engine} startupFailed={startupFailed} onSaved={() => setSaved((n) => n + 1)} />
+      <CapsulePanel engine={engine} startupFailed={startupFailed} />
+      <Discovery onInspect={(url) => setTarget({ url, at: Date.now() })} />
+      <Passport />
+      <WorkspaceBar engine={engine} />
     </main>
   );
 }

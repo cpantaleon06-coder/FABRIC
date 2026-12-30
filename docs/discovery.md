@@ -1,7 +1,7 @@
 # Discovery
 
 Discovery finds agent sites and says what Fabric can check on each one. It lives in
-`packages/exec/src/discovery.ts`; the site's *Discover* section and `pnpm discover` only call it.
+`packages/exec/src/discovery.ts`; the site's *Find agents* tool and `pnpm discover` only call it.
 
 ## What it reads
 

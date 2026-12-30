@@ -98,10 +98,11 @@ in `.cache/judge/`.
 
 | | What you get |
 | --- | --- |
+| **First screen** | One question, one button, and the result in plain words. Every other tool is closed below it until you open it |
 | **Run and verify** | Inspect a network with its hashes pinned, see which runtime can run it, run it on the official runtime or on Fabric's own engine, verify the answer in six separate stages, and export a receipt signed by your workspace's key. `docs/exec.md` |
-| **Discover** | Find agent sites from one URL or the challenge's public list, and read their networks, partners and passport. Each other origin is read only after you allow it. `docs/discovery.md` |
+| **Find agents** | Find agent sites from one URL or the challenge's public list, and read their networks, partners and passport. Each other origin is read only after you allow it. `docs/discovery.md` |
 | **Work capsules** | A piece of agent work with the check it must pass. Import one and see *Author says*, *Re-graded here* and *Your run*. If your run fails, pick a substitute model for one agent, and see the change before it runs. `docs/capsules.md` |
-| **Ledger, credit, passport** | Family trees of capsules with recorded cost, Shapley credit per tool, and one score per agent, model and task type. No global score |
+| **History, credit, agent scores** | Family trees of capsules with recorded cost, Shapley credit per tool, and one score per agent, model and task type. No global score |
 | **Agent team** | One goal, three agents at once under a shared budget of model calls. Code checks every fact against the shop's own record, a discrepancy goes to a reviewer, and what stays open goes to you. The session survives a closed page. `docs/team.md` |
 | **Child teams** | Two teams under a new lead, accepted only if the child passes every exam |
 | **Policy** | A consent card before any partner is contacted. Sensitive fields are withheld in code, so no model sees them |
