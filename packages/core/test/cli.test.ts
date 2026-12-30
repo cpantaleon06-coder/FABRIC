@@ -46,3 +46,51 @@ describe("capsule CLI", () => {
     expect(read(child)).toMatchObject({ parent: read(first).digest, check: read(first).check, setup: { model: "m2" }, result: { verdict: "PASS" } });
   });
 });
+
+describe("independent Fabric handoff", () => {
+  const record = (name: string, ...args: string[]) => {
+    const file = path.join(dir, name + ".json");
+    const result = cli("run", "--claim", "fixture", "--agent", "producer", "--no-log", "--revision", "a".repeat(64),
+      "--out", file, "--", process.execPath, ...args);
+    return { file, result };
+  };
+
+  it("distinguishes a sealed record from a verified result and preserves omitted logs", () => {
+    const { file, result } = record("source", "-e", "console.log(process.cwd())");
+    expect(result.status).toBe(0);
+    expect(read(file).output).toEqual({ files: [] });
+    const summary = JSON.parse(cli("inspect", file, "--json").stdout);
+    expect(summary).toMatchObject({ intact: true, grade: null, recorded: { verdict: "PASS" } });
+    expect(cli("verify", file).status).toBe(3);
+    const child = path.join(dir, "repeat.json");
+    expect(cli("rerun", file, "--yes", "--digest", "wrong", "--out", child).status).toBe(3);
+    expect(cli("rerun", file, "--yes", "--digest", summary.digest, "--agent", "receiver", "--out", child).status).toBe(0);
+    expect(read(child).output).toEqual({ files: [] });
+    const compare = cli("compare", file, child, "--json");
+    expect(compare.status).toBe(0);
+    expect(JSON.parse(compare.stdout)).toMatchObject({ linked: true, parent: { revision: "a".repeat(64) }, child: { agent: "receiver" }, comparison: { agree: true } });
+    expect(cli("compare", child, file).status).toBe(3);
+    writeFileSync(child, JSON.stringify({ ...read(child), claim: "tampered" }));
+    expect(cli("compare", file, child).status).toBe(3);
+  }, 15000);
+
+  it("never returns success for two matching failures or a changed result", () => {
+    const toggle = path.join(dir, "toggle");
+    const { file, result } = record("failure", "-e", 'process.exit(require("fs").existsSync(process.argv[1]) ? 0 : 1)', toggle);
+    expect(result.status).toBe(1);
+    for (const expected of [1, 0]) {
+      const child = path.join(dir, "child-" + expected + ".json");
+      expect(cli("rerun", file, "--yes", "--out", child).status).toBe(expected);
+      expect(cli("compare", file, child).status).toBe(1);
+      writeFileSync(toggle, "changed");
+    }
+  }, 15000);
+
+  it("refuses to overwrite a capsule or accept invalid exit codes", () => {
+    const { file } = record("kept", "-v");
+    const digest = read(file).digest;
+    expect(record("kept", "-v").result.status).toBe(2);
+    expect(read(file).digest).toBe(digest);
+    expect(cli("run", "--claim", "test", "--expect", "NaN", "--", "node", "-v").status).toBe(2);
+  });
+});
