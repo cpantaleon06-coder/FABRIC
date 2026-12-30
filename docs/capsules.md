@@ -45,6 +45,8 @@ CHECK, never FAIL.
 
 ## For coding agents (Claude Code, Codex)
 
+See [the standalone CLI guide](cli.md) for installation, machine-readable output and CI artifacts.
+
 After finishing a task, write a capsule whose check is the command that tests it:
 
 ```bash

@@ -37,6 +37,12 @@ four files copied from the challenge's repository and NANDA's: `scripts/serve_si
 server), `apps/partner/bridge/action-bridge.html`, `apps/partner/assistant.css` (both sites use it) and
 `packages/core/src/vendor/agentfacts_schema.json`.
 
+## Check work from the terminal
+
+The [standalone CLI and agent handoff guide](docs/cli.md) covers Claude Code, Codex
+and GitHub Actions. Run `pnpm cli:check` to install the CLI in a temporary project
+and produce a sealed record of Fabric's own SDK packaging tests.
+
 ## Use Fabric as a library
 
 [Download the alpha.2 SDK and offline API reference](https://github.com/cpantaleon06-coder/FABRIC/releases/tag/v0.1.0-alpha.2) · [Changes](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Roadmap](ROADMAP.md)
