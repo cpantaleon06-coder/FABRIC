@@ -149,7 +149,9 @@ if (verb === "command" || verb === "run") {
     canonicalJson(parent.check) === canonicalJson(child.check);
   const describe = (c: Capsule) => ({ digest: c.digest, agent: c.author?.agent, verdict: c.result.verdict,
     revision: revisionOf(c) });
-  const comparison = linked ? compareRuns(parent, child) : null;
+  const compared = compareRuns(parent, child);
+  const knownModels = ![parent.setup.model, child.setup.model].includes("unknown");
+  const comparison = linked ? { ...compared, sameModel: knownModels ? compared.sameModel : null } : null;
   const report = { linked, parent: describe(parent), child: describe(child), comparison };
   if (opt.json) console.log(JSON.stringify(report));
   else console.log(linked ? "Recorded results: " + parent.result.verdict + " -> " + child.result.verdict

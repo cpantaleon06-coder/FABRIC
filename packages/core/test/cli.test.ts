@@ -68,7 +68,7 @@ describe("independent Fabric handoff", () => {
     expect(read(child).output).toEqual({ files: [] });
     const compare = cli("compare", file, child, "--json");
     expect(compare.status).toBe(0);
-    expect(JSON.parse(compare.stdout)).toMatchObject({ linked: true, parent: { revision: "a".repeat(64) }, child: { agent: "receiver" }, comparison: { agree: true } });
+    expect(JSON.parse(compare.stdout)).toMatchObject({ linked: true, parent: { revision: "a".repeat(64) }, child: { agent: "receiver" }, comparison: { agree: true, sameModel: null } });
     expect(cli("compare", child, file).status).toBe(3);
     writeFileSync(child, JSON.stringify({ ...read(child), claim: "tampered" }));
     expect(cli("compare", file, child).status).toBe(3);
