@@ -9,6 +9,7 @@ import { createHash } from "node:crypto";
 import { copyFileSync, readFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { stageSdk } from "./stage-sdk.mjs";
 import { checkSdkContents } from "./check-sdk-contents.mjs";
 import { fileURLToPath } from "node:url";
 
@@ -100,16 +101,16 @@ export type Kept = Capsule["digest"];
   console.log("typed outside the repo: a TypeScript caller type-checks against the published declarations");
   // Copy the exact bytes tested above. Never publish from this script.
   if (process.argv.includes("--save")) {
-    const out = join(root, "dist/sdk", version);
-    mkdirSync(out, { recursive: true });
-    const files = [...archives, ...examples, "README.md"];
-    for (const f of files) {
-      const source = f === "README.md" ? join(root, "docs/sdk.md") : join(f.endsWith(".tgz") ? pkgs : app, f);
-      copyFileSync(source, join(out, f));
-    }
-    const sums = files.map(f => createHash("sha256").update(readFileSync(join(out, f))).digest("hex") + "  " + f);
-    writeFileSync(join(out, "SHA256SUMS"), sums.join("\n") + "\n");
-    console.log("Verified SDK:", out);
+    const target = stageSdk(root, version, out => {
+      const files = [...archives, ...examples, "README.md"];
+      for (const f of files) {
+        const source = f === "README.md" ? join(root, "docs/sdk.md") : join(f.endsWith(".tgz") ? pkgs : app, f);
+        copyFileSync(source, join(out, f));
+      }
+      const sums = files.map(f => createHash("sha256").update(readFileSync(join(out, f))).digest("hex") + "  " + f);
+      writeFileSync(join(out, "SHA256SUMS"), sums.join("\n") + "\n");
+    });
+    console.log("Verified SDK:", target);
   }
 } finally {
   rmSync(tmp, { recursive: true, force: true });

@@ -37,11 +37,12 @@ export function checkSdkContents(dir, pkg) {
         continue;
       }
       assert.ok(entry.isFile(), `${meta.name}: unexpected link or special file ${file}`);
-      assert.ok(allowed.has(file),
+      assert.ok(allowed.delete(file),
         `${meta.name}: unexpected file ${file}`);
     }
   }
   visit(dir, "");
+  assert.equal(allowed.size, 0, meta.name + ": missing files: " + [...allowed].join(", "));
   for (const file of extra) {
     const original = pkg === "core" ? join(source, file) : join(root, "vendor/agentic-web", file);
     const installed = readFileSync(join(dir, "dist", file));
