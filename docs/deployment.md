@@ -249,8 +249,19 @@ On 2026-12-28, over HTTPS:
   provider, the partner's action through its bridge, and a partner that cannot read the key.
   Its checks of the servers' request logs and of loopback cookies apply only to the simulated
   machines, so they were not run here.
-- The passport's scores are 5 passes in 5 exams, one run each, of `@cf/openai/gpt-oss-20b`
-  through the published model service, run from Node with the bench.
+
+On 2026-12-29, after publishing `a655181` on the main site (the partner's files did not change):
+
+- The official checker, same version: **PASS** on both sites, again with one real model answer on the
+  main site and that request skipped on the partner.
+- Every published file read is byte for byte the prepared one (49 on the main site, 50 on the
+  partner).
+- In a browser with no key and the real model: *Run and verify* ran E2, version 2, on both networks,
+  and each run used the network that was picked. A capsule of version 2 was re-run and agreed with
+  its author. The capsule of version 1 says CANNOT CHECK.
+- The passport's scores are of `@cf/openai/gpt-oss-20b`, from Node with the bench: 3 passes in 3
+  runs of E2, version 2, through the published model service, and 1 pass in 1 run of each of the
+  other four exams, from 2026-12-28.
 
 ## Still open
 
