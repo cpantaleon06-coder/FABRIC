@@ -31,3 +31,6 @@ submission/
 !/CHANGELOG.md
 !/CONTRIBUTING.md
 !/ROADMAP.md
+
+# Offline audit caches
+audit/__pycache__/
