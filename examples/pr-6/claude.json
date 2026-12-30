@@ -1,0 +1,42 @@
+{
+  "capsule_version": 1,
+  "id": "cmd-2026-12-30T05-05-15.275Z",
+  "created_at": "2026-12-30T05:05:15.276Z",
+  "author": {
+    "agent": "claude-code"
+  },
+  "claim": "Fabric workspace test suite passes",
+  "output": {
+    "text": "Scope: 5 of 6 workspace projects\n\n RUN  v4.1.12 /home/emilio-pan/Documents/Codex/2026-12-29/es/work/debug-main/packages/core\n\n\n Test Files  6 passed (6)\n      Tests  45 passed (45)\n   Start at  23:05:05\n   Duration  5.01s (transform 560ms, setup 0ms, import 1.32s, tests 4.94s, environment 1ms)\n\n\n RUN  v4.1.12 /home/emilio-pan/Documents/Codex/2026-12-29/es/work/debug-main/packages/exec\n\n\n Test Files  5 passed (5)\n      Tests  94 passed (94)\n   Start at  23:05:11\n   Duration  2.34s (transform 1.29s, setup 0ms, import 2.52s, tests 2.18s, environment 1ms)\n\n\n RUN  v4.1.12 /home/emilio-pan/Documents/Codex/2026-12-29/es/work/debug-main/bench\n\n\n Test Files  9 passed (9)\n      Tests  30 passed (30)\n   Start at  23:05:13\n   Duration  1.40s (transform 1.77s, setup 0ms, import 3.46s, tests 1.28s, environment 1ms)\n\n$ pnpm -r test\n$ vitest run\n$ vitest run\n$ vitest run\n"
+  },
+  "evidence": [
+    {
+      "kind": "log",
+      "ref": "pnpm test (9827 ms, 868 characters of output)",
+      "sha256": "sha256:8bce777561b36ce0861aac3f9e55a3ee841bfa748a2139daaa688665dc567d9a"
+    },
+    {
+      "kind": "quote",
+      "ref": "git:4e8801b67bfca73b828f1357a38030ed69f1ced9812297f8cb2f6adc1f040d82"
+    }
+  ],
+  "check": {
+    "kind": "command",
+    "command": "pnpm test",
+    "expect_exit_code": 0
+  },
+  "setup": {
+    "model": "unknown",
+    "tools": [],
+    "limits": {},
+    "agent_fingerprint": "sha256:cda990365eb401ae49f9722b8cf4299c65bf42152d08720b1af06558714472c3"
+  },
+  "cost": {
+    "usd": null
+  },
+  "result": {
+    "verdict": "PASS",
+    "reason": "exit code 0"
+  },
+  "digest": "sha256:f878767b59a244d9297868a7761760349585f4d38af75fd5653acd74adb679cf"
+}
