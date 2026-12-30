@@ -25,3 +25,6 @@ apps/partner/runtime/
 docs/paper/
 # Texts and screenshots for the submission form
 submission/
+
+# Repository security reporting policy
+!/SECURITY.md
