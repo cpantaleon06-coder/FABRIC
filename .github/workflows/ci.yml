@@ -33,6 +33,13 @@ jobs:
       - run: pnpm audit --audit-level high
       - run: pnpm test
       - run: pnpm typecheck
+      - name: Check web handoffs and Python receipt interoperability
+        run: |
+          python3 -m venv "$RUNNER_TEMP/fabric-audit"
+          source "$RUNNER_TEMP/fabric-audit/bin/activate"
+          python3 -m pip install -r audit/requirements.txt
+          node audit/interop.mjs
+          (cd apps/web && node handoff.test.mjs)
       # Packs @fabric/core and @fabric/exec, installs them in an empty project and uses them there.
       - run: pnpm sdk:release
       # The official conformance check on both sites. It needs no API key.
