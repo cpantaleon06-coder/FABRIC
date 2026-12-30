@@ -131,6 +131,30 @@ body { margin: 0; }
 #ledger .ledger-node { padding: 8px 0; overflow-wrap: anywhere; }
 #ledger .ledger-node .note { margin: 4px 0 0; }
 
+/* The team's graph: buttons placed over their lines, in the same 1010 x 440 space. */
+.graph { position: relative; min-width: 940px; aspect-ratio: 1010 / 440; }
+.graph svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.graph path { fill: none; stroke: #8a95ad; stroke-width: 1.5; }
+.graph path.used { stroke: var(--blue); stroke-width: 2.5; }
+.graph path.busy { stroke-dasharray: 7 6; animation: flow 0.7s linear infinite; }
+.graph text { font: 600 13px system-ui, sans-serif; fill: var(--muted); }
+@keyframes flow { to { stroke-dashoffset: -13; } }
+.fabric section:not(#assistant) .graph button { position: absolute; translate: -50% -50%; width: 13.4%; min-height: 60px; padding: 6px 8px; display: grid; align-content: center; gap: 2px; line-height: 1.25; font-size: 0.9rem; background: #fff; color: var(--ink); border: 1.5px solid #8a95ad; border-radius: 8px; }
+.fabric section:not(#assistant) .graph button:hover:enabled { background: var(--wash); }
+.graph button small { font-weight: 500; font-size: 0.78rem; color: var(--muted); }
+.fabric section:not(#assistant) .graph button.busy { border-color: var(--blue); }
+.fabric section:not(#assistant) .graph button.pass { border-color: var(--pass); }
+.fabric section:not(#assistant) .graph button.fail { border-color: var(--fail); }
+.fabric section:not(#assistant) .graph button.cannot { border-color: var(--cannot); }
+.graph button.pass small { color: var(--pass); }
+.graph button.fail small { color: var(--fail); }
+.graph button.cannot small { color: var(--cannot); }
+.fabric section:not(#assistant) .graph button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+.graph button[aria-pressed="true"] small { color: #d5def8; }
+#team .cell .scores td { overflow-wrap: normal; }
+#team-answer { font-size: 1.15rem; line-height: 1.5; }
+#team input[type="number"] { width: 90px; }
+
 @media (max-width: 760px) {
   .fabric > .masthead { padding-block: 40px 32px; }
   .fabric > section { padding-block: 40px 28px; }
@@ -143,4 +167,4 @@ body { margin: 0; }
   .actions > :is(input, select, button) { flex: 1 1 100%; }
   .scores .actions > button { flex: none; }
 }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .graph path.busy { animation: none; } }

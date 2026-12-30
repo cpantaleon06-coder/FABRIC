@@ -1,0 +1,38 @@
+{
+  "llm_config": {
+    "model_name": "gemini-3.5-flash-lite"
+  },
+  "metadata": {
+    "description": "The legal agent of the Kestrel Parts team. Reads the shop's terms: returns, warranty and shipping."
+  },
+  "max_steps": 12,
+  "tools": [
+    {
+      "name": "legal_agent",
+      "function": {
+        "description": "Reads the shop's terms: returns, warranty and shipping, from the shop's own data.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "request": {
+              "type": "string",
+              "description": "The request in plain language."
+            }
+          },
+          "required": [
+            "request"
+          ]
+        }
+      },
+      "instructions": "You are the legal agent of a team at Kestrel Parts.\nFacts come only from website_* tool results. Never guess.\nAnswer only from the text of a document.\nWhen the user asks for an exact format, answer in that format only.",
+      "tools": [
+        "website_search_docs"
+      ]
+    },
+    {
+      "name": "website_search_docs",
+      "toolbox": "website_search_docs",
+      "instructions": ""
+    }
+  ]
+}

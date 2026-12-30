@@ -1,0 +1,44 @@
+{
+  "llm_config": {
+    "model_name": "gemini-3.5-flash-lite"
+  },
+  "metadata": {
+    "description": "The research agent of the Kestrel Parts team. Finds a part's supplier, stock and price."
+  },
+  "max_steps": 12,
+  "tools": [
+    {
+      "name": "research_agent",
+      "function": {
+        "description": "Finds a part's supplier, stock and price, from the shop's own data.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "request": {
+              "type": "string",
+              "description": "The request in plain language."
+            }
+          },
+          "required": [
+            "request"
+          ]
+        }
+      },
+      "instructions": "You are the research agent of a team at Kestrel Parts.\nFacts come only from website_* tool results. Never guess.\nCopy values exactly as the tool gives them.\nWhen the user asks for an exact format, answer in that format only.",
+      "tools": [
+        "website_lookup_part",
+        "website_search_docs"
+      ]
+    },
+    {
+      "name": "website_lookup_part",
+      "toolbox": "website_lookup_part",
+      "instructions": ""
+    },
+    {
+      "name": "website_search_docs",
+      "toolbox": "website_search_docs",
+      "instructions": ""
+    }
+  ]
+}

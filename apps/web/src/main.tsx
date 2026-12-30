@@ -4,6 +4,7 @@ import "../../partner/assistant.css"; // the challenge's own stylesheet, unchang
 import { CapsulePanel } from "./CapsulePanel.tsx";
 import { Discovery } from "./Discovery.tsx";
 import { Passport } from "./Passport.tsx";
+import { Team } from "./Team.tsx";
 import { Workbench } from "./Workbench.tsx";
 import { WorkspaceBar } from "./WorkspaceBar.tsx";
 import "./fabric.css";
@@ -15,6 +16,8 @@ function App() {
   const [engine, setEngine] = useState<any>(null);
   const [startupFailed, setStartupFailed] = useState(false);
   const [target, setTarget] = useState<{ url: string; at: number } | null>(null);
+
+  const [saved, setSaved] = useState(0); // runs the team saved, so Run and verify lists them
 
   useEffect(() => {
     if (booted) return;
@@ -52,13 +55,14 @@ function App() {
       </header>
       <nav className="sections" aria-label="Sections">
         <a href="#discovery">Discover</a><a href="#passport">Agent passport</a><a href="#capsules">Check a capsule</a>
-        <a href="#ledger">Ledger</a><a href="#workbench">Run and verify</a><a href="#assistant">Assistant</a>
+        <a href="#ledger">Ledger</a><a href="#team">Agent team</a><a href="#workbench">Run and verify</a><a href="#assistant">Assistant</a>
       </nav>
       <WorkspaceBar engine={engine} />
       <Discovery onInspect={(url) => setTarget({ url, at: Date.now() })} />
       <Passport />
       <CapsulePanel engine={engine} startupFailed={startupFailed} />
-      <Workbench engine={engine} startupFailed={startupFailed} target={target} />
+      <Team engine={engine} startupFailed={startupFailed} onSaved={() => setSaved((n) => n + 1)} />
+      <Workbench engine={engine} startupFailed={startupFailed} target={target} saved={saved} />
       <section id="assistant" className="assistant" aria-labelledby="assistant-heading">
         <h2 id="assistant-heading">Ask the Kestrel Parts assistant</h2>
         <p>

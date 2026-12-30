@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Add `runTeam`, `assessTeam`, `buildTeamReport` and `verifyTeamReport` to `@fabric/exec`: a team of agents
+  under one budget of model calls, with sessions that resume and a report that can be checked (`docs/team.md`).
+
 ## 0.1.0-alpha.2
 
 First GitHub prerelease of the Fabric SDK. The two ESM packages target Node 22.18+.

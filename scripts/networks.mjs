@@ -1,7 +1,8 @@
 // fabric_bench is the one network written by hand. fabric_desk is the same assistant without the
-// partner call, so it is made from it.
+// partner call, so it is made from it. The team's three specialists are made from fabric_desk: each
+// has one agent and only the site actions its task needs.
 //
-//   node scripts/networks.mjs     write apps/web/public/fabric_desk.network.json
+//   node scripts/networks.mjs     write fabric_desk and the specialists in apps/web/public/
 //
 // bench/test/sites.test.ts fails when the published file is not the one this makes.
 import { readFileSync, writeFileSync } from "node:fs";
@@ -22,6 +23,29 @@ export function deskFrom(bench) {
   desk.metadata.description = "The Kestrel Parts assistant without the partner supplier call, so runtimes that do not contact other origins can run it.";
   return desk;
 }
-export const deskText = () => JSON.stringify(deskFrom(JSON.parse(readFileSync(file("fabric_bench"), "utf8"))), null, 2) + "\n";
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) writeFileSync(file("fabric_desk"), deskText());
+export const SPECIALISTS = {
+  kestrel_finance: { role: "finance", does: "Prices parts and computes totals", tools: ["website_lookup_part", "website_calculate"], rule: "Use website_calculate for every calculation. Do not compute numbers yourself." },
+  kestrel_legal: { role: "legal", does: "Reads the shop's terms: returns, warranty and shipping", tools: ["website_search_docs"], rule: "Answer only from the text of a document." },
+  kestrel_research: { role: "research", does: "Finds a part's supplier, stock and price", tools: ["website_lookup_part", "website_search_docs"], rule: "Copy values exactly as the tool gives them." },
+};
+
+export function specialistFrom(desk, name) {
+  const { role, does, tools, rule } = SPECIALISTS[name];
+  const [lead] = desk.tools;
+  const agent = {
+    ...lead, name: `${role}_agent`, tools,
+    function: { ...lead.function, description: `${does}, from the shop's own data.` },
+    instructions: `You are the ${role} agent of a team at Kestrel Parts.\nFacts come only from website_* tool results. Never guess.\n${rule}\nWhen the user asks for an exact format, answer in that format only.`,
+  };
+  return { ...desk, metadata: { description: `The ${role} agent of the Kestrel Parts team. ${does}.` }, tools: [agent, ...desk.tools.filter((t) => tools.includes(t.name))] };
+}
+
+// The text of every network this makes, by name.
+export function madeNetworks() {
+  const desk = deskFrom(JSON.parse(readFileSync(file("fabric_bench"), "utf8")));
+  const made = { fabric_desk: desk, ...Object.fromEntries(Object.keys(SPECIALISTS).map((name) => [name, specialistFrom(desk, name)])) };
+  return Object.fromEntries(Object.entries(made).map(([name, network]) => [name, JSON.stringify(network, null, 2) + "\n"]));
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) for (const [name, text] of Object.entries(madeNetworks())) writeFileSync(file(name), text);

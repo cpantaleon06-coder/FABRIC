@@ -89,7 +89,7 @@ You do not need to trust our tests.
 
 `pnpm judge:check` is our own regression run, not a certification: unit tests, type check,
 build, the official checker, both sites in separate Docker containers, and browser checks of consent,
-receipts, capsules and workspaces. It needs Linux (or WSL2), Docker, git, curl, Chrome 120 or newer
+receipts, capsules, the agent team and workspaces. It needs Linux (or WSL2), Docker, git, curl, Chrome 120 or newer
 (`CHROME=<path>` picks one) and free ports 4173 and 4174. It uses a **scripted model**, not a live
 one. Each line says PASS, FAIL or NOT TESTED, a skipped step is never a success, and the full output is
 in `.cache/judge/`.
@@ -102,6 +102,7 @@ in `.cache/judge/`.
 | **Discover** | Find agent sites from one URL or the challenge's public list, and read their networks, partners and passport. Each other origin is read only after you allow it. `docs/discovery.md` |
 | **Work capsules** | A piece of agent work with the check it must pass. Import one and see *Author says*, *Re-graded here* and *Your run*. If your run fails, pick a substitute model for one agent, and see the change before it runs. `docs/capsules.md` |
 | **Ledger, credit, passport** | Family trees of capsules with recorded cost, Shapley credit per tool, and one score per agent, model and task type. No global score |
+| **Agent team** | One goal, three agents at once under a shared budget of model calls. Code checks every fact against the shop's own record, a discrepancy goes to a reviewer, and what stays open goes to you. The session survives a closed page. `docs/team.md` |
 | **Child teams** | Two teams under a new lead, accepted only if the child passes every exam |
 | **Policy** | A consent card before any partner is contacted. Sensitive fields are withheld in code, so no model sees them |
 | **Workspaces** | Separate bodies of work in one browser, with their own signing key and a backup file. Not multi-tenant security. `docs/workspaces.md` |
@@ -151,7 +152,7 @@ docs            architecture, exec, capsules, discovery, workspaces, performance
 | `scripts/vm.sh up`, `pnpm --filter @fabric/e2e e2e`, `scripts/vm.sh down` | The browser checks alone, on two containers |
 | `pnpm capsule command\|verify\|rerun\|passport` | The capsule CLI for coding agents |
 | `pnpm bench`, `credit`, `team`, `engines` | Experiments with a real model. They read keys from a local `.env` (see `.env.example`), and never write them to results or capsules |
-| `pnpm networks` | Make `fabric_desk` again from `fabric_bench`, after editing it |
+| `pnpm networks` | Make `fabric_desk` and the team's three networks again from `fabric_bench`, after editing it |
 | `pnpm discover`, `pnpm perf` | Probe the public site list; measure the engine against an earlier commit |
 
 ## Credits and license

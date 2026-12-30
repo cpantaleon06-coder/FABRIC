@@ -12,6 +12,24 @@
       "front_man": "fabric_lead",
       "hocon": "./fabric_desk.network.json",
       "description": "The same Kestrel Parts assistant without the partner call: a second capability profile, which runtimes that do not contact other origins, such as Fabric's own engine, can run."
+    },
+    {
+      "name": "kestrel_finance",
+      "front_man": "finance_agent",
+      "hocon": "./kestrel_finance.network.json",
+      "description": "The finance agent of the Kestrel Parts team: prices parts and computes totals. It has only the part lookup and the calculator."
+    },
+    {
+      "name": "kestrel_legal",
+      "front_man": "legal_agent",
+      "hocon": "./kestrel_legal.network.json",
+      "description": "The legal agent of the Kestrel Parts team: reads the shop's terms. It has only the document search."
+    },
+    {
+      "name": "kestrel_research",
+      "front_man": "research_agent",
+      "hocon": "./kestrel_research.network.json",
+      "description": "The research agent of the Kestrel Parts team: finds a part's supplier, stock and price. It has only the part lookup and the document search."
     }
   ],
   "llm_router": {

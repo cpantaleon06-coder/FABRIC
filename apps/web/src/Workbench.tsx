@@ -21,8 +21,8 @@ const okText = (ran: boolean, ok: boolean | null) => (!ran ? "Not run" : ok === 
 const save = (run: LifecycleRun, meta: RunMeta) => workspace.putExecution(toRecord(run, meta));
 const remember = (s: Settings) => workspace.saveSettings(s).catch(() => {}); // a pick that cannot be saved still works
 
-// target: a manifest picked in Discover, inspected here when it changes.
-export function Workbench({ engine, startupFailed, target }: { engine: any; startupFailed: boolean; target?: { url: string; at: number } | null }) {
+// target: a manifest picked in Discover, inspected here when it changes. saved: changes when another section saves a run.
+export function Workbench({ engine, startupFailed, target, saved }: { engine: any; startupFailed: boolean; target?: { url: string; at: number } | null; saved?: number }) {
   const base = new URL("./", document.baseURI).href;
   const registry = useMemo(() => {
     const r = new RuntimeRegistry();
@@ -57,8 +57,8 @@ export function Workbench({ engine, startupFailed, target }: { engine: any; star
   const sign = async (r: Receipt | null) => (r ? workspace.signingKey().then((k) => signReceipt(r, k)).catch(() => r) : r);
 
   const refresh = () => workspace.listExecutions().then(setHistory).catch(() => setHistory([]));
+  useEffect(() => { refresh(); }, [saved]);
   useEffect(() => {
-    refresh();
     workspace.info().then((w) => {
       const s = w?.settings ?? {};
       if (s.manifest_url && !target) setManifestUrl(s.manifest_url);
