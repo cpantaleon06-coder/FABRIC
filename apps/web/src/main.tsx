@@ -55,6 +55,7 @@ function App() {
         <a href="#ledger">Ledger</a><a href="#workbench">Run and verify</a><a href="#assistant">Assistant</a>
       </nav>
       <WorkspaceBar engine={engine} />
+      <div id="desk-slot" />
       <Discovery onInspect={(url) => setTarget({ url, at: Date.now() })} />
       <Passport />
       <CapsulePanel engine={engine} startupFailed={startupFailed} />

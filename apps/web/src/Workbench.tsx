@@ -1,8 +1,8 @@
 // The execution workbench: runtime explorer, artifact inspector, execution monitor, result
 // verification and receipt explorer. All logic lives in @fabric/exec; this file renders it.
-import { EXAMS, sha256 } from "@fabric/core";
+import { EXAMS as coreExams, sha256 } from "@fabric/core";
 import {
-  browserRuntime, buildReceipt, directRuntime, keyIdOf, publicKeyOf, signReceipt, compatibilityReport, evaluateCompatibility, examValidator, inspectArtifact, referentialIntegrity, requirementsOf, RuntimeRegistry,
+  browserRuntime, buildReceipt, directRuntime, keyIdOf, publicKeyOf, signReceipt, compatibilityReport, evaluateCompatibility, inspectArtifact, requirementsOf, RuntimeRegistry,
   lastStatus, peersOf, runLifecycle, verifyReceipt, verifyResult, type CompatibilityResult, type HumanReview, type Receipt, type Inspection, type LifecycleRun,
 } from "@fabric/exec";
 import { useEffect, useMemo, useState } from "react";
@@ -11,6 +11,10 @@ import { fromRecord, toRecord, type ExecutionRecord, type RunMeta, type SavedRun
 import { gate } from "./gate.ts";
 import type { Settings } from "./store.ts";
 import { modelDestination, workspace } from "./workspace.ts";
+import { createPortal } from "react-dom";
+import { AgentDesk } from "./AgentDesk.tsx";
+import { checks, handoff, capture } from "./handoff.ts";
+const EXAMS = [...coreExams, handoff];
 
 export const RUNTIME_VERSION = "2775370b5614"; // the agentic-web commit in vendor/agentic-web/runtime/SOURCE.md
 // Lifecycle steps, by the event type that records each one.
@@ -47,6 +51,8 @@ export function Workbench({ engine, startupFailed, target }: { engine: any; star
   const [runtimeId, setRuntimeId] = useState("oaw-browser");
   const [run, setRun] = useState<SavedRun | null>(null);
   const [history, setHistory] = useState<ExecutionRecord[]>([]);
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => setSlot(document.getElementById("desk-slot")), []);
   const [running, setRunning] = useState(false);
   const [review, setReview] = useState<HumanReview["decision"]>("APPROVED");
   const [why, setWhy] = useState("");
@@ -98,6 +104,10 @@ export function Workbench({ engine, startupFailed, target }: { engine: any; star
 
   async function execute() {
     const exam = EXAMS.find((e) => e.id === examId)!;
+    if (exam === handoff && (runtimeId !== "oaw-browser" || (networkName && networkName !== "fabric_bench") || manifestUrl !== base + "agent-manifest.json")) {
+      setProblem("Choose Prepare LM-330 check in Web agent handoffs to use the local fabric_bench network and browser runtime.");
+      return;
+    }
     setRunning(true);
     setChecked(null);
     setProblem(null);
@@ -118,9 +128,10 @@ export function Workbench({ engine, startupFailed, target }: { engine: any; star
         manifestUrl, network: networkName || undefined, input: exam.prompt, registry, runtimeId, initiatingOrigin: location.origin, fetch: gate.fetch,
         hooks: {
           credentials: engine?.byokKey && engine.byokKey !== "demo" ? { key: engine.byokKey, router: engine.routerOverride, model: engine.modelOverride } : undefined,
-          onConsent: async ({ origin, text }) => (window.confirm(`Allow this page to contact ${origin}? It will receive only: "${text.slice(0, 140)}"`) ? "allow" : "decline"),
+          handoffEvidence: exam === handoff ? capture : undefined,
+          onConsent: async ({ origin, text }) => (window.confirm(`Allow this page to contact ${origin}? Partner request: "${text}"`) ? "allow" : "decline"),
         },
-        validators: [examValidator(exam), referentialIntegrity],
+        validators: checks(exam),
         onEvent: (x) => { live = x; snapshot(); setRun({ ...x, meta }); },
       });
       clearInterval(timer);
@@ -146,7 +157,7 @@ export function Workbench({ engine, startupFailed, target }: { engine: any; star
     // A saved run can be older than this page's exams: never re-check it against another prompt.
     if (!exam || (await sha256(exam.prompt)) !== run.receipt.requested.input_hash) return setProblem(`This page no longer has the exam this run used (${run.meta.exam_id}), so it cannot record a review of it.`);
     const human: HumanReview = { decision: review, reviewer: "this visitor", at: new Date().toISOString(), justification: why.trim() || null };
-    const verification = await verifyResult({ result: run.result, envelope: run.envelope, events: run.log.events, validators: [examValidator(exam), referentialIntegrity], review: human, fetch: gate.fetch });
+    const verification = await verifyResult({ result: run.result, envelope: run.envelope, events: run.log.events, validators: checks(exam), review: human, fetch: gate.fetch });
     await run.log.append("review", "visitor", { decision: human.decision });
     const receipt = await sign(await buildReceipt({ envelope: run.envelope, input: exam.prompt, result: run.result, events: run.log.events, report: verification }));
     const reviewed = { ...run, verification, receipt };
@@ -182,6 +193,11 @@ export function Workbench({ engine, startupFailed, target }: { engine: any; star
 
   return (
     <section id="workbench" className="capsules" aria-labelledby="workbench-heading">
+      {slot && createPortal(<AgentDesk rows={history} busy={running} open={openSaved} prepare={() => {
+        setManifestUrl(base + "agent-manifest.json"); setNetworkName("fabric_bench"); setRuntimeId("oaw-browser");
+        setInspection(null); setCompat(null); setExamId(handoff.id); setProblem(null);
+        document.getElementById("exam-pick")?.focus();
+      }} />, slot)}
       <h2 id="workbench-heading">Run and verify</h2>
       <p>Inspect a published agent network, check that a runtime can run it, run one exam, and see exactly what the result shows and what it does not.</p>
 
@@ -241,6 +257,7 @@ export function Workbench({ engine, startupFailed, target }: { engine: any; star
       {compat && <pre className="report" id="compat-report">{compatibilityReport(compat, net && { name: net.name, version: net.version, hash: net.hash })}</pre>}
 
       <h3>Execution</h3>
+      {examId === handoff.id && <p>Use fabric_bench on oaw-browser. This exercise checks the answer, consent and a confirmed Ostrava operation. It cannot prove which words the partner supplied.</p>}
       <div className="actions">
         <label htmlFor="exam-pick">Exam</label>
         <select id="exam-pick" value={examId} onChange={(e) => { setExamId(e.target.value); remember({ exam_id: e.target.value }); }}>{EXAMS.map((e) => <option key={e.id} value={e.id}>{e.id}: {e.title}</option>)}</select>

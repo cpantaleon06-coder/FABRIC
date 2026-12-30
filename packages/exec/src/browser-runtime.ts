@@ -82,12 +82,16 @@ export function browserRuntime(o: { version: string; origin: string; createEngin
       await log.append("state", info.id, { status: "RUNNING" });
       let engine: any;
       let open = true; // false once Fabric stops waiting: a turn left running gets no more consent, and writes nothing in a closed log
+      const grants: { origin: string; text: string; id: string; offset: number }[] = [];
       const consent = async (req: any) => {
         if (!open) return "decline";
         const origin = String(req?.peerOrigin ?? req?.origin ?? "unknown");
         const decision = hooks.onConsent ? await hooks.onConsent({ origin, text: String(req?.requestText ?? req?.text ?? "") }) : "decline";
         if (!open) return "decline"; // answered after the end: the record can no longer show it, so nothing is sent
-        await log.append("consent", "visitor", { origin, decision });
+        const grant = hooks.handoffEvidence && req.kind === "network" && decision === "allow"
+          ? { origin, text: String(req.requestText), id: crypto.randomUUID(), offset: engine.trace.events.length } : null;
+        if (grant) grants.push(grant);
+        await log.append("consent", "visitor", { origin, decision, ...(grant && {grant_id: grant.id}) });
         return decision;
       };
       const pinned = inspection.documents[env.network.url];
@@ -133,6 +137,19 @@ export function browserRuntime(o: { version: string; origin: string; createEngin
       const remotes = inspection.networks.find((n) => n.name === env.network.name)?.dependencies.remote ?? [];
       const used = engine?.top?.llm?.baseUrl; // the router this run really called, which can differ from the manifest's
       const operations = operationsFrom(trace, URL.canParse(used) ? new URL(used).origin : inspection.provider_origin, remotes);
+      // A single-use grant. Ambiguous concurrent requests receive no attribution.
+      if (hooks.handoffEvidence && grants.length === 1) {
+        const grant = grants[0];
+        const starts = trace.slice(grant.offset).filter(e => e.kind === "remote_call" && e.phase === "start");
+        const ends = trace.filter(e => e.phase === "end");
+        const idx = ends.findIndex(e => e.kind === "remote_call" && e.id === starts[0]?.id);
+        const op = operations.find(x => x.id === `op-${idx}`);
+        if (starts.length === 1 && op && ends[idx]?.status === "ok" && starts[0].peerOrigin === grant.origin &&
+            starts[0].requestPayload?.user_message?.text === grant.text) {
+          const evidence = hooks.handoffEvidence(trace, ends[idx], grant.text);
+          if (evidence) Object.assign(op, { grant_id: grant.id, evidence });
+        }
+      }
       to = await closeTurn({ log, source: info.id, id, operations, errors, output, status: to });
       status.set(id, to);
       return { status: to, output, errors, operations, model: engine?.modelOverride || inspection.networks.find((n) => n.name === env.network.name)?.model || null };

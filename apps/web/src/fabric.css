@@ -144,3 +144,9 @@ body { margin: 0; }
   .scores .actions > button { flex: none; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+.agent-desk { margin-block: 24px; border-top: 3px solid var(--blue); padding-block: 12px; }
+.agent-desk article { border-top: 1px solid var(--line); margin-top: 20px; padding-block: 14px; overflow-wrap: anywhere; }
+.handoff-grid { display: grid; grid-template-columns: 1fr 1.4fr 1fr; gap: 16px; background: var(--wash); margin-block: 12px; padding: 16px; font-size: .91rem; }
+.handoff-grid b { color: var(--blue-deep); }
+@media(max-width: 760px) { .handoff-grid { grid-template-columns: minmax(0,1fr); } }

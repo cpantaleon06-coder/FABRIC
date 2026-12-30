@@ -1,5 +1,7 @@
 # Fabric
 
+Web agent handoffs: use **Prepare LM-330 check** to inspect a partner call. See the [offline Python field audit](audit/README.md) for its scope and limitations.
+
 **It worked on my agent. Prove that it works on mine.**
 
 When agents on different sites and runtimes work together, the receiver has to trust a result
