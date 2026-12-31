@@ -15,7 +15,7 @@ try {
     calls.push(body.messages[0].content);
     return { content: "Reply " + calls.length };
   });
-  const url = WEB + "?studio";
+  const url = WEB;
   await page.goto(url);
   const goal = page.getByLabel("What should the team deliver?");
   await goal.fill("Prepare a release");
@@ -72,6 +72,30 @@ try {
   await page.locator("#ns-model").fill("scripted");
   await Promise.all([page.waitForEvent("load"), page.locator("#ns-apply").click()]);
   assert.equal(await page.locator("#ns-model").inputValue(), "scripted");
+  await page.getByText("+ New task").click();
+  assert.equal(await page.locator("#quick, #install").count(), 0);
+  await goal.fill("Release notes");
+  await page.locator('input[accept=".txt,.md,.csv"]').setInputFiles({
+    name:"notes.md",mimeType:"text/markdown",buffer:Buffer.from("Deployment approved")
+  });
+  await page.getByText("Saved locally",{exact:true}).waitFor();
+  assert.equal(await page.getByLabel("Source material").inputValue(),"Deployment approved");
+  await page.getByLabel(/Required phrases/).fill("Approved\nRelease date");
+  const remove=page.getByRole("button",{name:"Remove contributor"});
+  await remove.click();
+  await remove.click();
+  await page.getByLabel("Editor answer").fill("Approved");
+  await page.getByText("Missing · Release date",{exact:true}).waitFor();
+  await page.getByText("Revise as new task").click();
+  await page.getByText("Add contributor",{exact:true}).click();
+  await page.getByLabel("Planner answer").fill("Proposal");
+  await page.getByLabel("Editor answer").fill("Approved. Release date confirmed.");
+  await page.getByText("Saved locally",{exact:true}).waitFor();
+  await page.reload();
+  await page.getByText(/2 of 2 required phrases found/).waitFor();
+  assert.equal(await page.getByLabel("Planner answer").inputValue(),"Proposal");
+  assert.equal(await page.getByRole("button",{name:"Release notes",exact:true}).count(),2);
+  check("own source, optional contributors, revision and phrase checks",true);
   check("manual handoff, model calls, a failed call, synthesis, persistence and task switching", true);
 } catch (error) {
   console.log(`ERROR ${error.message.split("\n")[0]}`);

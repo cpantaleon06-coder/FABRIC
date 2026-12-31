@@ -26,7 +26,7 @@ try {
     });
     const page=await context.newPage();
     page.on("dialog",async d=>{dialogs.push(d.message());await d.dismiss();});
-    await saveKey(page,WEB,"fabric-e2e-fake-key-42");
+    await saveKey(page,WEB+"?lab","fabric-e2e-fake-key-42");
     await page.locator("#workbench").getByText("Healthy: runtime files reachable").waitFor();
     page.on("request",req=>{if(new URL(req.url()).host==="localhost:4174") sends++;});
     await page.getByRole("button",{name:"Prepare the question"}).click();

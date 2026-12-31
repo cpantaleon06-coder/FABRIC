@@ -1,6 +1,17 @@
 # Fabric
 
-**It worked on my agent. Prove that it works on mine.**
+**Bring your own task, coordinate contributors and review the result.**
+
+The default page opens the workspace. Paste a brief and optional source text, or load a text,
+Markdown or CSV file. Adjust the team before starting. One editor can work alone. With multiple
+roles, contributors run in pairs and the editor sees their answers. All roles use the selected model.
+Manual answers also work offline after the page loads. Required phrases check exact text only.
+Download a task as JSON to import it on another device. A revision keeps the previous task.
+Source text travels with exports and goes to the selected provider on each model call.
+
+The shop exercises below are local regression fixtures. Open `/?lab` on localhost to run them.
+The public workspace does not offer those examples. The compatibility manifest and runtime
+remain available for integration testing.
 
 When agents on different sites and runtimes work together, the receiver has to trust a result
 it did not see being made. FABRIC is an open execution-assurance layer for the

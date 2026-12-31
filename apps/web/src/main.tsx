@@ -12,7 +12,7 @@ import { Workbench } from "./Workbench.tsx";
 import { WorkspaceBar } from "./WorkspaceBar.tsx";
 import "./fabric.css";
 
-const studio = new URLSearchParams(location.search).has("studio");
+const studio = !(["localhost", "127.0.0.1", "web.fabric.test"].includes(location.hostname) && new URLSearchParams(location.search).has("lab"));
 let booted = false; // the runtime fills the mount once; React may run effects twice in dev
 
 function App() {
@@ -52,10 +52,10 @@ function App() {
   }, []);
 
   const assistant = (
-    <Tool id="assistant" title="Ask the assistant" about="Chat with the shop's agent, or choose another AI model.">
-      <p>
+    <Tool id="assistant" title={studio ? "Model connection" : "Ask the assistant"} about={studio ? "Choose a provider and manage your key." : "Chat with the shop's agent, or choose another AI model."}>
+      {!studio && <p>
         It knows the shop's made-up data. Ask when part LM-330 can arrive: if you agree, it asks <strong>Ostrava Belts</strong>, another site.
-      </p>
+      </p>}
       {engine && <p className="note">
         {engine?.publisherFundedLLM
           ? "No key needed: this site pays for the model. Your messages and this page's data go through this site's own service to Cloudflare Workers AI. With your own key, they go to the provider you choose below."

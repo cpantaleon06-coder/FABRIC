@@ -35,3 +35,20 @@
 
 @media (max-width: 1000px) { .columns { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .columns { grid-template-columns: minmax(0, 1fr); } }
+
+#studio > header button:last-child { margin-left:auto }
+#studio .drafts { padding-block:clamp(24px,4vw,52px); }
+#studio .drafts h1 { font-size:clamp(2rem,4vw,3.4rem);letter-spacing:-.045em;line-height:1.1;margin:0 0 12px }
+#studio .brief { display:grid; gap:12px; padding:clamp(14px,3vw,30px); background:var(--wash); border-radius:18px; margin-bottom:20px }
+#studio .file-action { position:relative; display:inline-flex;align-items:center;justify-self:start;padding:8px 12px; color:var(--blue);cursor:pointer; text-decoration:underline; text-underline-offset:4px }
+#studio .file-action input { position:absolute;inset:0;opacity:0;width:100%;cursor:pointer }
+#studio .file-action:focus-within { outline:3px solid var(--blue) }
+#studio .file-action:has(:disabled) { display:none }
+#studio .roster { margin-top:36px }
+#studio .roster h2, #studio .review h2 { font-size:1.55rem; margin:0 auto 0 0 }
+#studio .review { border-left:5px solid var(--blue); background:var(--wash); padding:24px; margin-top:24px; overflow-wrap:anywhere }
+#studio .result-text { white-space:pre-wrap; line-height:1.7; background:white; padding:18px }
+#studio .drafts .three { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr)); gap:18px; margin-top:20px }
+#studio .three article { padding:18px; border:1px solid var(--line); border-radius:16px; min-width:0 }
+#studio .three h3 { margin:0 }
+#studio #agent-app [data-ns-slot="header"], #studio #agent-app .assistant-panels { display:none }

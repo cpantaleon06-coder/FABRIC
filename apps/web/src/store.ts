@@ -16,7 +16,7 @@ export type Entry = {
 };
 // What this workspace last picked in Run and verify. Never a key: the runtime keeps the provider settings.
 export type Settings = { manifest_url?: string; network?: string; runtime_id?: string; exam_id?: string };
-export type Project = { id: string; goal: string; roles: string[]; answers: string[]; sources: string[] };
+export type Project = { notes?: string; required?: string; id: string; goal: string; roles: string[]; answers: string[]; sources: string[] };
 export type Workspace = { projects?: Project[]; id: string; name: string; created_at: string; settings: Settings; team?: TeamSession }; // team: the last team session, its runs are in executions
 export type WorkspaceContent = { projects?: Project[]; settings: Settings; capsules: Entry[]; executions: ExecutionRecord[] };
 

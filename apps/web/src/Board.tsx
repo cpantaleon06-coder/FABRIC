@@ -78,7 +78,7 @@ export function Board() {
     const timer = setInterval(read, 2000);
     return () => clearInterval(timer);
   }, []);
-  if (!token) return <Install />;
+  if (!token) return null;
   const rows = board?.tasks ?? [];
   return (
     <section id="board" className="band sun" aria-labelledby="board-heading">
