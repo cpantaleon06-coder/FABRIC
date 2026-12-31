@@ -21,5 +21,5 @@ An intact digest alone cannot identify the author. A missing exam version or abs
 returns `CANNOT CHECK`. Command capsules require a separate, explicitly authorized run.
 
 The JSON Schema is available at `@fabric/core/capsule.schema.json`. The source CLI is separate.
-See the SDK bundle README or `docs/sdk.md` in the source tree.
+See the SDK bundle README or `docs/use/sdk.md` in the source tree.
 Apache-2.0. The AgentFacts schema source is recorded in `dist/vendor/SOURCE.md`.

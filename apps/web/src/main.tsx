@@ -5,12 +5,14 @@ import "../../partner/assistant.css"; // the challenge's own stylesheet, unchang
 import { CapsulePanel } from "./CapsulePanel.tsx";
 import { Discovery } from "./Discovery.tsx";
 import { Passport } from "./Passport.tsx";
+import { Studio } from "./Studio.tsx";
 import { Team } from "./Team.tsx";
 import { openTool, Tool } from "./Tool.tsx";
 import { Workbench } from "./Workbench.tsx";
 import { WorkspaceBar } from "./WorkspaceBar.tsx";
 import "./fabric.css";
 
+const studio = new URLSearchParams(location.search).has("studio");
 let booted = false; // the runtime fills the mount once; React may run effects twice in dev
 
 function App() {
@@ -30,7 +32,13 @@ function App() {
     const base = new URL("./", document.baseURI).href;
     // The runtime is a plain public module (public/runtime, copied from vendor/ at build), not part of the bundle.
     import(/* @vite-ignore */ new URL("runtime/index.js", base).href)
-      .then(({ boot }) => boot("#agent-app", { originUrl: base, sandboxWorkerUrl: new URL("runtime/sandbox-worker.js", base).href }))
+      .then(async ({ boot }) => {
+        // The runtime fills the model from its provider list when it recognizes a new key.
+        const { API_KEY_PROVIDERS } = await import(/* @vite-ignore */ new URL("runtime/ui.js", base).href);
+        const google = API_KEY_PROVIDERS.find((provider: { name: string }) => provider.name === "Google AI Studio");
+        if (google) google.model = "gemini-3.5-flash-lite";
+        return boot("#agent-app", { originUrl: base, sandboxWorkerUrl: new URL("runtime/sandbox-worker.js", base).href });
+      })
       .then(({ engine }) => {
         setEngine(engine);
         const needsKey = !engine.mockLLM && !engine.publisherFundedLLM && (!engine.byokKey || engine.byokKey === "demo");
@@ -43,32 +51,37 @@ function App() {
       });
   }, []);
 
+  const assistant = (
+    <Tool id="assistant" title="Ask the assistant" about="Chat with the shop's agent, or choose another AI model.">
+      <p>
+        It knows the shop's made-up data. Ask when part LM-330 can arrive: if you agree, it asks <strong>Ostrava Belts</strong>, another site.
+      </p>
+      {engine && <p className="note">
+        {engine?.publisherFundedLLM
+          ? "No key needed: this site pays for the model. Your messages and this page's data go through this site's own service to Cloudflare Workers AI. With your own key, they go to the provider you choose below."
+          : "Your messages and this page's data go to the AI provider you choose below, with your own key."}
+      </p>}
+      <p id="assistant-status" role="status">{status}</p>
+      <div id="agent-app">
+        <div data-ns-slot="header"></div>
+        <div className="assistant-panels">
+          <div data-ns-slot="chat"></div>
+          <div data-ns-slot="agents"></div>
+        </div>
+        <div data-ns-slot="settings"></div>
+      </div>
+    </Tool>
+  );
+  if (studio) return <main className="fabric"><Studio engine={engine}>{assistant}<WorkspaceBar engine={engine} /></Studio></main>;
   return (
     <main className="fabric">
       <Workbench engine={engine} startupFailed={startupFailed} target={target} saved={saved} onOpen={(capsule) => setSent({ capsule })} onSaved={() => setSaved((n) => n + 1)}>
         <h2 className="more">More tools</h2>
-        <Tool id="assistant" title="Ask the assistant" about="Chat with the shop's agent, or choose another AI model.">
-          <p>
-            It knows the shop's made-up data. Ask when part LM-330 can arrive: if you agree, it asks <strong>Ostrava Belts</strong>, another site.
-          </p>
-          {engine && <p className="note">
-            {engine?.publisherFundedLLM
-              ? "No key needed: this site pays for the model. Your messages and this page's data go through this site's own service to Cloudflare Workers AI. With your own key, they go to the provider you choose below."
-              : "Your messages and this page's data go to the AI provider you choose below, with your own key."}
-          </p>}
-          <p id="assistant-status" role="status">{status}</p>
-          <div id="agent-app">
-            <div data-ns-slot="header"></div>
-            <div className="assistant-panels">
-              <div data-ns-slot="chat"></div>
-              <div data-ns-slot="agents"></div>
-            </div>
-            <div data-ns-slot="settings"></div>
-          </div>
-        </Tool>
+        {assistant}
         <Team engine={engine} startupFailed={startupFailed} onSaved={() => setSaved((n) => n + 1)} />
         <CapsulePanel engine={engine} startupFailed={startupFailed} sent={sent} saved={saved} />
         <Discovery onInspect={(url) => setTarget({ url, at: Date.now() })} />
+        <Tool id="partner-desk" title="Web agent handoffs" about="Control a request to a partner site and see its evidence."><div id="desk-slot" /></Tool>
         <Passport />
         <WorkspaceBar engine={engine} />
       </Workbench>

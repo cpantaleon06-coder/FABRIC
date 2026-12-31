@@ -1,7 +1,7 @@
 # Source
 
 This folder is the one tracked copy of the official Open Agentic Web browser runtime in
-FABRIC. `scripts/runtime.mjs` copies it, unchanged, to `apps/web/public/runtime/` and
+FABRIC. `scripts/site/runtime.mjs` copies it, unchanged, to `apps/web/public/runtime/` and
 `apps/partner/runtime/` at build time; those two copies are not tracked.
 
 ## Origin

@@ -24,7 +24,7 @@ the [Open Agentic Web Challenge](https://cognizant-agenticweb.devpost.com/).
 | The partner | `apps/partner`, at https://ostrava-belts.pages.dev/ | **Ostrava Belts**, a second agent site. `fabric_bench` calls it for lead times, so there is a real call between two origins, with consent, to show and to test. Without it that part of the entry does not work. It is not part of FABRIC |
 
 The hosted network differs from the one in this repository in two values that
-`scripts/host-sites.mjs` writes: the partner's public address and the model the site pays for.
+`scripts/site/host-sites.mjs` writes: the partner's public address and the model the site pays for.
 Both shops and all their data are synthetic.
 
 **Ours and not ours.** Everything in `vendor/` is third party and never edited: the official
@@ -33,29 +33,24 @@ generated file that upstream ships for its optional LangChain runner and that th
 does not load. It stays so that the copy equals upstream. `vendor/agentic-web/runtime/SOURCE.md` has
 the commit, the bundle's sha256 and how upstream builds it; `pnpm test` checks that hash, and
 `pnpm check` compares every file with upstream. CI runs both. The rest is ours, except
-four files copied from the challenge's repository and NANDA's: `scripts/serve_site.mjs` (static
+four files copied from the challenge's repository and NANDA's: `scripts/check/serve_site.mjs` (static
 server), `apps/partner/bridge/action-bridge.html`, `apps/partner/assistant.css` (both sites use it) and
 `packages/core/src/vendor/agentfacts_schema.json`.
 
-## Use Fabric as a library
+## Install it and put your agents to work
 
-[Download the alpha.2 SDK and offline API reference](https://github.com/cpantaleon06-coder/FABRIC/releases/tag/v0.1.0-alpha.2) · [Changes](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Roadmap](ROADMAP.md)
-
-[SDK guide](docs/sdk.md) · [Core](packages/core/README.md) · [Execution](packages/exec/README.md)
-
-With Node 22.18+ and pnpm 12, build the two local ESM packages and run an offline
-example that checks a capsule, verifies a signature and spots an edited price.
-
-```sh
-pnpm install --frozen-lockfile
-pnpm sdk:pack
+```bash
+npm install --global --ignore-scripts https://fabric-kestrel.pages.dev/fabric-cli.tgz
 ```
 
-The validated archives, examples and SHA-256 checksums are in
-`dist/sdk/0.1.0-alpha.2/`. Follow the included README to install them in your
-own project. The alpha is distributed as local files. No npm publication is required.
+Then run `fabric open` in a project. Claude Code, Codex and other agents take tasks from one board, on one
+computer or through git, and a task is done only when a second agent passes the same check. `docs/use/cli.md`
 
-## Run it on your computer
+From a clone, `./Fabric.sh` opens the same workspace in its own window on Linux with Chrome or Chromium, and
+closes its two local servers with the window. `pnpm cli:check` installs the command in an empty project and
+seals a capsule of our own packaging tests.
+
+## Run the site from this repository
 
 Node 22.18 or newer and pnpm:
 
@@ -71,8 +66,26 @@ It builds and serves both sites, the main one at http://127.0.0.1:4173/ and the 
 http://localhost:4174/. A local copy has no paid model, so add your own provider key in *AI model
 settings*. The key stays in your browser and goes only to the provider you chose.
 
-To publish a copy: `node scripts/host-sites.mjs --web https://MAIN --partner https://PARTNER`
-prepares two folders for a static host and uploads nothing. The steps are in `docs/deployment.md`.
+To publish a copy: `node scripts/site/host-sites.mjs --web https://MAIN --partner https://PARTNER`
+prepares two folders for a static host and uploads nothing. The steps are in `docs/operate/deployment.md`.
+
+## Use Fabric as a library
+
+[Download the alpha.2 SDK and offline API reference](https://github.com/cpantaleon06-coder/FABRIC/releases/tag/v0.1.0-alpha.2) · [Changes](CHANGELOG.md) · [Contributing](.github/CONTRIBUTING.md) · [Roadmap](docs/ROADMAP.md)
+
+[SDK guide](docs/use/sdk.md) · [Core](packages/core/README.md) · [Execution](packages/exec/README.md)
+
+With Node 22.18+ and pnpm 12, build the two local ESM packages and run an offline
+example that checks a capsule, verifies a signature and spots an edited price.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm sdk:pack
+```
+
+The validated archives, examples and SHA-256 checksums are in
+`dist/sdk/0.1.0-alpha.2/`. Follow the included README to install them in your
+own project. The alpha is distributed as local files. No npm publication is required.
 
 ## Check it yourself
 
@@ -98,18 +111,21 @@ in `.cache/judge/`.
 
 | | What you get |
 | --- | --- |
-| **First screen** | One question, one button, and a machine that shows the answer, what the rule wants and the result in plain words. Below it, answer in the agent's place, break the seal of a real capsule, and run its test on your own model. Every other tool is closed until you open it |
-| **Run and verify** | Inspect a network with its hashes pinned, see which runtime can run it, run it on the official runtime or on Fabric's own engine, verify the answer in six separate stages, and export a receipt signed by your workspace's key. `docs/exec.md` |
-| **Find agents** | Find agent sites from one URL or the challenge's public list, and read their networks, partners and passport. Each other origin is read only after you allow it. `docs/discovery.md` |
-| **Work capsules** | A piece of agent work with the check it must pass. Import one and see *Author says*, *Re-graded here* and *Your run*. If your run fails, pick a substitute model for one agent, and see the change before it runs. `docs/capsules.md` |
+| **First screen** | One question, one button, and a machine that shows the answer, what the rule wants, the result in plain words, and whether the agent looked up the shop's data or can have guessed. Below it, answer in the agent's place, break the seal of a real capsule, and run its test on your own model. Every other tool is closed until you open it |
+| **Run and verify** | Inspect a network with its hashes pinned, see which runtime can run it, run it on the official runtime or on Fabric's own engine, verify the answer in six separate stages, and export a receipt signed by your workspace's key. `docs/design/exec.md` |
+| **Find agents** | Find agent sites from one URL or the challenge's public list, and read their networks, partners and passport. Each other origin is read only after you allow it. `docs/design/discovery.md` |
+| **Work capsules** | A piece of agent work with the check it must pass. Import one and see *Author says*, *Re-graded here* and *Your run*. If your run fails, pick a substitute model for one agent, and see the change before it runs. `docs/use/capsules.md` |
 | **History, credit, agent scores** | Family trees of capsules with recorded cost, Shapley credit per tool, and one score per agent, model and task type. No global score |
-| **Agent team** | One goal, three agents at once under a shared budget of model calls. Code checks every fact against the shop's own record, a discrepancy goes to a reviewer, and what stays open goes to you. The session survives a closed page. `docs/team.md` |
+| **Agent team** | One goal, three agents at once under a shared budget of model calls. Code checks every fact against the shop's own record, a discrepancy goes to a reviewer, and what stays open goes to you. The session survives a closed page. `docs/design/team.md` |
 | **Child teams** | Two teams under a new lead, accepted only if the child passes every exam |
 | **Policy** | A consent card before any partner is contacted. Sensitive fields are withheld in code, so no model sees them |
-| **Workspaces** | Separate bodies of work in one browser, with their own signing key and a backup file. Not multi-tenant security. `docs/workspaces.md` |
+| **Shared task board** | On your computer: tasks with the command that decides if they are done, taken by one agent and checked again by another. The page shows it live and never runs a command. `docs/use/cli.md` |
+| **Drafts** | Three prompts, planner, reviewer and editor, on your model or pasted from other tools. No rule checks a draft, and the page says so |
+| **Web agent handoffs** | One request to the partner, blocked or allowed once, and the evidence that ties the answer to the partner's result. A second reader in Python checks the receipt's fields and signature. `packages/verify-python` |
+| **Workspaces** | Separate bodies of work in one browser, with their own signing key and a backup file. Not multi-tenant security. `docs/use/workspaces.md` |
 
 Artifact integrity, receipt authenticity, a correct run, independent verification and human
-approval are different guarantees, and FABRIC never shows one as another (`docs/architecture.md`).
+approval are different guarantees, and FABRIC never shows one as another (`docs/design/architecture.md`).
 
 ## Results so far
 
@@ -118,7 +134,9 @@ On the synthetic Kestrel Parts data, graded by fixed code. Few runs; read them a
 - **Exam E2, version 2** (29 Dec 2026, 3 repeats): it now asks for the exact part, price and supplier as
   JSON, because version 1 also passed an answer that denied the right price. `gemini-3.5-flash-lite`
   passed 3 of 3 on the local network, and `gpt-oss-20b`, the model the hosted site pays for, 3 of 3 on
-  the hosted network. The results below used version 1 of E2.
+  the hosted network. The model and engine comparisons below used E2 v1.
+- **[Child team](docs/results/gemini-team.md)** (31 Dec 2026 UTC, local revision b9505af, E2 v2): with one run per exam on
+  `gemini-3.5-flash-lite`, parts passed 3/5, accounts 2/5 and their combined team 5/5.
 - **Two models** (5 exams, 3 repeats): `gemini-3.5-flash-lite` passed 14 of 15 and
   `gemini-3.1-flash-lite` 15 of 15. The gap is too small to make claims about models.
 - **Two engines** (`fabric_desk`, 5 exams, 3 repeats): the official runtime and Fabric's own
@@ -128,20 +146,28 @@ On the synthetic Kestrel Parts data, graded by fixed code. Few runs; read them a
   `website_get_customer` and `fabric_math` 0.92 each.
 - **Discovery** (2026-12-26): of 335 sites on the public list, 330 manifests were read, 321 have a
   network that passes the runtime's own validation, 156 call partners, and none publishes a passport yet.
-- **Child team**: not measured yet. The last run got HTTP 429 (quota), so every gate is *cannot check*.
 - **Cost**: not known for these models, so capsules record `null`.
 
 ## Repository
 
 ```
-apps/web        FABRIC and the Kestrel Parts site: the entry
-apps/partner    Ostrava Belts, the second agent site (static)
-packages/exec   discovery, inspection, two runtimes, verification, signed receipts
-packages/core   capsules, exams, credit, teams, passport, CLI
-bench           experiments with real models, in Node
-e2e, scripts    browser checks; checker, static server, containers, hosting
-vendor          the official runtime, unchanged (third party)
-docs            architecture, exec, capsules, discovery, workspaces, performance, deployment
+apps/web                 FABRIC and the Kestrel Parts site: the entry
+apps/partner             Ostrava Belts, the second agent site (static)
+packages/core            capsules, exams, credit, teams, passport
+packages/exec            discovery, inspection, two runtimes, verification, signed receipts
+packages/cli             the fabric command: workspace, shared task board, checks as capsules
+packages/verify-python   a second reader for receipts, in Python
+tests/bench              experiments with real models, in Node, and their unit tests
+tests/e2e                browser checks with a scripted model
+scripts/build            packages, installer, API reference, release
+scripts/check            official checker, our regression run, static server, containers
+scripts/site             runtime copies, generated networks, hosting folders, daily quota
+examples/sdk             three files that use the library
+docs/use                 guides: the command, the library, capsules, workspaces
+docs/design              how it works: architecture, execution, discovery, agent team
+docs/operate             deployment and the security review
+docs/results             measurements
+vendor                   the official runtime, unchanged (third party)
 ```
 
 | Command | What it does |
@@ -150,9 +176,10 @@ docs            architecture, exec, capsules, discovery, workspaces, performance
 | `pnpm test`, `pnpm typecheck` | Unit tests; type check |
 | `pnpm check` | The vendored runtime against upstream, and the official checker on both sites, served locally |
 | `pnpm judge:check`, `pnpm pack-check` | Our regression run; the two packages in an empty project |
-| `scripts/vm.sh up`, `pnpm --filter @fabric/e2e e2e`, `scripts/vm.sh down` | The browser checks alone, on two containers |
+| `scripts/check/vm.sh up`, `pnpm --filter @fabric/e2e e2e`, `scripts/check/vm.sh down` | The browser checks alone, on two containers |
+| `pnpm fabric`, `pnpm cli:pack`, `pnpm cli:check` | The command `fabric` from source; its installable archive in `dist/cli/`; that archive in an empty project |
 | `pnpm capsule command\|verify\|rerun\|passport` | The capsule CLI for coding agents |
-| `pnpm bench`, `credit`, `team`, `engines` | Experiments with a real model. They read keys from a local `.env` (see `.env.example`), and never write them to results or capsules |
+| `pnpm bench`, `credit`, `pnpm run team`, `engines` | Experiments with a real model. They read keys from a local `.env` (see `.env.example`), and never write them to results or capsules |
 | `pnpm networks` | Make `fabric_desk` and the team's three networks again from `fabric_bench`, after editing it |
 | `pnpm discover`, `pnpm perf` | Probe the public site list; measure the engine against an earlier commit |
 

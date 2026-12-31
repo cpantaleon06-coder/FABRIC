@@ -16,8 +16,9 @@ export type Entry = {
 };
 // What this workspace last picked in Run and verify. Never a key: the runtime keeps the provider settings.
 export type Settings = { manifest_url?: string; network?: string; runtime_id?: string; exam_id?: string };
-export type Workspace = { id: string; name: string; created_at: string; settings: Settings; team?: TeamSession }; // team: the last team session, its runs are in executions
-export type WorkspaceContent = { settings: Settings; capsules: Entry[]; executions: ExecutionRecord[] };
+export type Project = { id: string; goal: string; roles: string[]; answers: string[]; sources: string[] };
+export type Workspace = { projects?: Project[]; id: string; name: string; created_at: string; settings: Settings; team?: TeamSession }; // team: the last team session, its runs are in executions
+export type WorkspaceContent = { projects?: Project[]; settings: Settings; capsules: Entry[]; executions: ExecutionRecord[] };
 
 const VERSION = 3;
 export const PERSONAL = "personal"; // the default workspace; it holds what older versions saved
@@ -85,7 +86,7 @@ export const listWorkspaces = async () => (await run<Workspace[]>("readonly", (t
 export async function createWorkspace(name: string, content?: WorkspaceContent): Promise<string> {
   const w = newWorkspace(crypto.randomUUID(), cleanName(name), content?.settings);
   await run("readwrite", (tx) => {
-    tx.objectStore("workspaces").add(w);
+    tx.objectStore("workspaces").add({ ...w, projects: content?.projects ?? [] });
     for (const c of content?.capsules ?? []) tx.objectStore("workspace_capsules").add({ ...c, workspace_id: w.id });
     for (const x of content?.executions ?? []) tx.objectStore("executions").add({ ...x, workspace_id: w.id });
   });
@@ -131,6 +132,13 @@ export function openWorkspace(id: string) {
     info: () => run<Workspace | undefined>("readonly", (tx) => tx.objectStore("workspaces").get(id)),
     rename: async (name: string) => { const n = cleanName(name); await change((w, tx) => { tx.objectStore("workspaces").put({ ...w, name: n }); }); },
     saveSettings: (s: Settings) => change((w, tx) => { tx.objectStore("workspaces").put({ ...w, settings: { ...w.settings, ...s } }); }),
+    saveProject: (project: Project) => change((w, tx) => {
+      const others = (w.projects ?? []).filter(p => p.id !== project.id);
+      tx.objectStore("workspaces").put({ ...w, projects: [project, ...others] });
+    }),
+    deleteProject: (id: string) => change((w, tx) => {
+      tx.objectStore("workspaces").put({ ...w, projects: w.projects?.filter(p => p.id !== id) });
+    }),
     saveTeam: (team: TeamSession) => change((w, tx) => { tx.objectStore("workspaces").put({ ...w, team }); }),
     listCapsules: async () => (await list<Entry>("workspace_capsules")).sort((a, b) => b.imported_at.localeCompare(a.imported_at)),
     getCapsule: (digest: string) => get<Entry>("workspace_capsules", digest),

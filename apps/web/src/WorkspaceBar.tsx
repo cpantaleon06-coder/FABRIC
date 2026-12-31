@@ -62,7 +62,7 @@ export function WorkspaceBar({ engine }: { engine: any }) {
         <details onToggle={(e) => { if (e.currentTarget.open) attempt(count); }}>
           <summary>Manage this workspace and its data</summary>
           <ul>
-            {held && <li>Capsules: {held.capsules}. Saved runs: {held.runs}. It signs its receipts with its own key <code>{held.key.slice(0, 19)}</code>, which cannot be exported.</li>}
+            {held && <li>Capsules: {held.capsules}. Saved runs: {held.runs}. It signs its receipts with its own key <code style={{ overflowWrap: "anywhere" }}>{held.key}</code>, which cannot be exported.</li>}
             <li>Each workspace keeps its own capsules, runs, key and choices. Anyone who can use this browser profile can open them all.</li>
             <li>Model requests go to {modelDestination(engine)}. Saving here does not make the model local.</li>
             <li>All workspaces in this browser share the AI model settings and your provider key. No backup holds them.</li>

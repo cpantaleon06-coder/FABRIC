@@ -2,8 +2,17 @@
 
 ## Unreleased
 
+- Add the `fabric` command (`packages/cli`): `fabric open` serves the workspace on your computer, and
+  `fabric task` keeps a task board that agents share, where a task is done only when a second agent passes
+  the same check (`docs/use/cli.md`).
+- Add drafts, web agent handoffs with a one-time permission, and a second reader for receipts in Python
+  (`packages/verify-python`).
 - Add `runTeam`, `assessTeam`, `buildTeamReport` and `verifyTeamReport` to `@fabric/exec`: a team of agents
-  under one budget of model calls, with sessions that resume and a report that can be checked (`docs/team.md`).
+  under one budget of model calls, with sessions that resume and a report that can be checked (`docs/design/team.md`).
+- Add an optional daily quota per visitor to the hosted model service (`docs/operate/deployment.md`). It is off by default.
+- Reorder the repository. `bench` and `e2e` are under `tests/`, `audit` is `packages/verify-python`, the command moved
+  out of `packages/core`, and `scripts/` and `docs/` are grouped by purpose. The names `@fabric/core` and
+  `@fabric/exec` and what they export are unchanged.
 
 ## 0.1.0-alpha.2
 

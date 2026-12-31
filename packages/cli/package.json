@@ -1,0 +1,23 @@
+{
+  "name": "@fabric/cli",
+  "version": "0.1.0-alpha.2",
+  "description": "The fabric command: the workspace, the shared task board and checks as capsules.",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "fabric": "src/cli.ts"
+  },
+  "scripts": {
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fabric/core": "workspace:*"
+  },
+  "devDependencies": {
+    "vitest": "^4.1.12"
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  }
+}

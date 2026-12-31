@@ -207,28 +207,15 @@ importers:
         specifier: ^7.1.0
         version: 7.3.8(yaml@2.9.1)
 
-  bench:
+  packages/cli:
     dependencies:
       '@fabric/core':
         specifier: workspace:*
-        version: link:../packages/core
-      '@fabric/exec':
-        specifier: workspace:*
-        version: link:../packages/exec
+        version: link:../core
     devDependencies:
       vitest:
         specifier: ^4.1.12
         version: 4.1.12(vite@7.3.8(yaml@2.9.1))
-
-  e2e:
-    dependencies:
-      '@fabric/core':
-        specifier: workspace:*
-        version: link:../packages/core
-    devDependencies:
-      playwright-core:
-        specifier: ^1.57.0
-        version: 1.66.1
 
   packages/core:
     dependencies:
@@ -252,6 +239,29 @@ importers:
       vitest:
         specifier: ^4.1.12
         version: 4.1.12(vite@7.3.8(yaml@2.9.1))
+
+  tests/bench:
+    dependencies:
+      '@fabric/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@fabric/exec':
+        specifier: workspace:*
+        version: link:../../packages/exec
+    devDependencies:
+      vitest:
+        specifier: ^4.1.12
+        version: 4.1.12(vite@7.3.8(yaml@2.9.1))
+
+  tests/e2e:
+    dependencies:
+      '@fabric/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+    devDependencies:
+      playwright-core:
+        specifier: ^1.57.0
+        version: 1.66.1
 
 packages:
 

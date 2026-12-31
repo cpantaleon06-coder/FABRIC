@@ -1,6 +1,6 @@
 // The site's actions. agent-manifest.json loads this module through "actions.module",
 // and the runtime offers the names in "actions.agentTools" as website_<name> tools.
-// The bench (bench/src/harness.ts) imports this same file, so both run the same actions.
+// The bench (tests/bench/src/harness.ts) imports this same file, so both run the same actions.
 // Kestrel Parts is a demonstration shop: all its data is synthetic (made up), so a model can only
 // answer from tool results. None of it is product functionality or real commercial data.
 // shortcut: the partner's address is its local one (here, the network file and the manifest), replace all three with its https URL before hosting.

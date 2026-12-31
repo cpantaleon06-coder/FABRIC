@@ -1,0 +1,37 @@
+/* The workspace: the shared board on yellow, then the drafts on white. */
+#studio > header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding: 14px var(--edge); background: var(--ink); color: #fff; }
+#studio > header strong { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.03em; }
+#studio > header :is(a, button) { font: inherit; min-height: 44px; display: inline-flex; align-items: center; padding: 0; border: 0; background: none; color: #fff; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+#studio > header a { margin-left: auto; }
+#studio > header :focus-visible { outline-color: var(--sun); }
+
+.columns { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px 16px; margin: 32px 0 56px; align-items: start; }
+.fabric .columns h2 { font-size: 1.2rem; letter-spacing: -0.01em; padding-bottom: 10px; border-bottom: 4px solid var(--ink); }
+.columns h2 span { font-weight: 600; }
+.columns article { margin-top: 12px; padding: 14px 16px; border: 3px solid var(--ink); border-radius: 14px; background: #fff; overflow-wrap: anywhere; }
+.fabric .columns article h3 { font-size: 1.05rem; margin: 0; }
+.columns article p { margin: 6px 0 0; line-height: 1.4; }
+.columns article.pass { border-top: 12px solid #23a551; }
+.columns article.fail { border-top: 12px solid #d92c20; }
+.columns article.cannot { border-top: 12px solid var(--coral); }
+.columns > section > .note { margin-top: 12px; }
+.band.sun .note { color: inherit; }
+#board .split { align-items: start; }
+#board form { display: grid; gap: 16px; justify-items: start; margin-top: 16px; }
+#board form label { display: grid; gap: 6px; width: 100%; }
+#board form :is(input, select) { width: 100%; }
+#board > .note { margin-top: 40px; }
+:is(#board, #install) pre { margin: 20px 0 0; padding: 16px 18px; border: 3px solid var(--ink); border-radius: 14px; background: #fff; color: var(--ink); font-size: 0.95rem; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+#install a:is(:link, :visited) { color: #fff; }
+
+.drafts nav { display: flex; flex-wrap: wrap; gap: 10px; margin: 24px 0; }
+.fabric .drafts nav button { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fabric section.drafts:not(#assistant) nav button[aria-current="true"] { background: var(--sun); }
+.drafts label { font-weight: 700; }
+.drafts textarea { box-sizing: border-box; display: block; width: 100%; margin: 8px 0; padding: 12px 14px; font: inherit; font-weight: 400; color: var(--ink); background: #fff; border: 2px solid var(--ink); border-radius: 12px; resize: vertical; }
+.drafts textarea:is(:disabled, :read-only) { background: var(--wash); border-color: #8a95ad; opacity: 1; }
+.drafts .three { margin-bottom: 24px; }
+.drafts small { color: var(--muted); overflow-wrap: anywhere; }
+
+@media (max-width: 1000px) { .columns { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .columns { grid-template-columns: minmax(0, 1fr); } }
