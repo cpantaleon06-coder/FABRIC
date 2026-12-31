@@ -57,7 +57,7 @@ the new version returns.
 
 ## Backup
 
-*Export a backup* writes one JSON file, `fabric.workspace/1`: name, picks, drafts, capsules and
+*Save a backup* writes one JSON file, `fabric.workspace/1`: name, picks, drafts, capsules and
 executions. Imported drafts say *Imported*, because nothing can check who wrote them. It has no signing key, no provider key and no workspace id. It is not encrypted, and it
 holds the agents' answers.
 

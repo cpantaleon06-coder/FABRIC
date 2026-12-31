@@ -5,15 +5,16 @@ import { CannotRerun, networkRef, rerunOnMyModel, siteNetworks, type SiteNetwork
 import { download as save } from "./download.ts";
 import type { Entry } from "./store.ts";
 import { modelDestination, workspace } from "./workspace.ts";
-import { openTool, Tool } from "./Tool.tsx";
+import { askOf } from "./Quick.tsx";
+import { lookOf, WORD } from "./Machine.tsx";
+import { Deep, openTool, Tool } from "./Tool.tsx";
 
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
 const short = (digest: string) => digest.replace("sha256:", "").slice(0, 12);
 const version = (digest: string) => digest.slice(0, 19); // as Run and verify shows a network's version
 
 function VerdictBadge({ verdict }: { verdict: Verdict }) {
-  const cls = verdict === "PASS" ? "pass" : verdict === "FAIL" ? "fail" : "cannot";
-  return <span className={`verdict ${cls}`}>{verdict}</span>;
+  return <span className={`verdict ${lookOf(verdict)}`}>{WORD[verdict]}</span>;
 }
 
 function Cell({ title, grade, note }: { title: string; grade: Grade | null; note: string }) {
@@ -21,7 +22,7 @@ function Cell({ title, grade, note }: { title: string; grade: Grade | null; note
     <div className="cell">
       <h4>{title}</h4>
       {grade ? <VerdictBadge verdict={grade.verdict} /> : <span className="verdict none">Not run</span>}
-      {grade && <p className="reason">{grade.reason}</p>}
+      {grade && grade.verdict !== "PASS" && <p className="reason">{grade.reason}</p>}
       <p className="note">{note}</p>
     </div>
   );
@@ -53,11 +54,11 @@ function RepairForm({ entry, engine, target, onChange }: { entry: Entry; engine:
   }
   return (
     <form className="repair" onSubmit={approve}>
-      <h4>Repair</h4>
+      <h4>Try another AI model</h4>
       <label>Agent <select value={agent} onChange={(e) => setAgent(e.target.value)}>{agents.map((a) => <option key={a}>{a}</option>)}</select></label>
-      <label>Substitute model <input value={model} onChange={(e) => setModel(e.target.value)} required placeholder={engine?.publisherFundedLLM ? "@cf/openai/gpt-oss-120b" : "a model your provider offers"} /></label>
-      <p className="note">For this run only, {agent || "the agent"} uses {model.trim() || "the substitute model"} instead of {mine.setup.model}. The other agents, the exam and its grading stay the same.{mine.setup.network_digest !== target.digest && " This site's network changed since that run: the repair uses the version shown above."}</p>
-      <button disabled={running || !model.trim() || !engine}>{running ? "Running the repair…" : "Approve and run the repair"}</button>
+      <label>Model to use <input value={model} onChange={(e) => setModel(e.target.value)} required placeholder={engine?.publisherFundedLLM ? "@cf/openai/gpt-oss-120b" : "a model your provider offers"} /></label>
+      <p className="note">Only this time, {agent || "the agent"} uses {model.trim() || "that model"} instead of {mine.setup.model}. The question and the rule stay the same.{mine.setup.network_digest !== target.digest && " This site's agent changed since your run: the new version is used."}</p>
+      <button disabled={running || !model.trim() || !engine}>{running ? "Running…" : "Approve and run"}</button>
       {problem && <p className="warn">{problem}</p>}
     </form>
   );
@@ -71,17 +72,18 @@ function RerunTarget({ capsule, engine, target }: { capsule: Capsule; engine: an
   const theirs = capsule.setup.network_digest;
   return (
     <div className="rerun">
-      <h4>What a re-run uses</h4>
-      <ul>
-        <li>The author ran <code>{asked.name}</code> from <code>{asked.site}</code>, version {theirs ? <code>{version(theirs)}</code> : "not recorded"}.</li>
-        {typeof target === "string" ? <li>{target}</li> : <li>A re-run here uses <code>{target.name}</code> from <code>{target.site}</code>, version <code>{version(target.digest)}</code>.</li>}
-      </ul>
-      {typeof target !== "string" && (
+      {typeof target === "string" ? <p>{target}</p> : (
         <p>
-          <strong>{!theirs ? "The versions cannot be compared." : theirs === target.digest ? "Same version of the network." : "Different version of the network: a different result may come from the network, not only from the model."}</strong>{" "}
-          The tools and their data are this site's.{engine && ` The exam's text and that data go to ${modelDestination(engine)}.`}
+          Your run uses the agent of {new URL(target.site).host}: {!theirs ? "the file does not say if it is the same version" : theirs === target.digest ? "the same version as the author's" : "a different version from the author's"}.
+          {engine && ` The question and the shop's data go to ${modelDestination(engine)}.`}
         </p>
       )}
+      <Deep title="Which version, exactly">
+      <ul>
+        <li>The author ran <code>{asked.name}</code> from <code>{asked.site}</code>, version {theirs ? <code>{version(theirs)}</code> : "not recorded"}.</li>
+        {typeof target !== "string" && <li>A re-run here uses <code>{target.name}</code> from <code>{target.site}</code>, version <code>{version(target.digest)}</code>.</li>}
+      </ul>
+      </Deep>
     </div>
   );
 }
@@ -94,7 +96,7 @@ function CapsuleCard({ entry, engine, startupFailed, networks, onChange }: { ent
   const cmp = mine ? compareRuns(capsule, mine) : null;
   const isExam = capsule.check.kind === "exam";
   const name = capsule.check.kind === "exam" ? networkRef(capsule.check.network_url).name : "";
-  const target = typeof networks === "string" ? networks : networks.find((n) => n.name === name) ?? `This site publishes no network named ${name}, so it cannot re-run this check.`;
+  const target = typeof networks === "string" ? networks : networks.find((n) => n.name === name) ?? `This site has no agent named ${name}, so it cannot run this test.`;
 
   async function run() {
     if (typeof target === "string") return;
@@ -116,25 +118,25 @@ function CapsuleCard({ entry, engine, startupFailed, networks, onChange }: { ent
   return (
     <article className="capsule" aria-labelledby={`c-${short(capsule.digest)}`}>
       <header>
-        <h3 id={`c-${short(capsule.digest)}`}>{capsule.claim}</h3>
+        <h3 id={`c-${short(capsule.digest)}`}>{(capsule.check.kind === "exam" && askOf(capsule.check.exam_id)) || capsule.claim}</h3>
         <p className="meta">
-          From {capsule.author?.agent ?? "an unnamed agent"} · {new Date(capsule.created_at).toLocaleString()} · capsule {short(capsule.digest)} ·{" "}
+          From {capsule.author?.agent ?? "an unnamed agent"} · {new Date(capsule.created_at).toLocaleDateString()} ·{" "}
           {entry.intact ? <span className="seal ok">Seal intact</span> : <span className="seal bad">Changed after it was written</span>}
         </p>
       </header>
 
       <div className="cells">
-        <Cell title="Author says" grade={capsule.result} note={`on ${capsule.setup.model}${capsule.setup.provider ? ` via ${capsule.setup.provider}` : ""}`} />
-        <Cell title="Re-graded here" grade={entry.regraded} note="the check's fixed code on the author's own output, no model" />
-        <Cell title="Your run" grade={yours} note={mine ? `on ${mine.setup.model}${mine.setup.provider ? ` via ${mine.setup.provider}` : ""}` : isExam ? "the same check, run in this browser" : "a command check runs where code can run"} />
-        {entry.repaired && <Cell title="Repaired run" grade={entry.repaired.result} note={entry.repaired.claim.split(",")[0]} />}
+        <Cell title="Author says" grade={capsule.result} note="What the file says." />
+        <Cell title="Checked here" grade={entry.regraded} note="The same answer, tested by Fabric. No AI." />
+        <Cell title="Your result" grade={yours} note={mine ? "Your agent's answer to the same question." : isExam ? "Run it to see what your agent says." : "This test runs in a terminal, not here."} />
+        {entry.repaired && <Cell title="With the other model" grade={entry.repaired.result} note={`It used ${entry.repaired.setup.model}.`} />}
       </div>
 
       {cmp && (
         <p className="compare" role="status">
-          {cmp.agree == null ? "One side could not check, so the results cannot be compared." : cmp.agree ? "Your result agrees with the author's." : "Your result differs from the author's."}{" "}
-          {cmp.sameNetwork === false && "This site's network differs from the one the author ran. "}
-          {cmp.sameModel ? "Same model." : `Different model: ${capsule.setup.model} vs ${mine!.setup.model}.`}
+          {cmp.agree == null ? "One of the two could not be checked, so they cannot be compared." : cmp.agree ? "Your result agrees with the author's." : "Your result differs from the author's."}{" "}
+          {cmp.sameNetwork === false && "This site's agent is a different version. "}
+          {cmp.sameModel ? "Both used the same AI model." : `The AI models are different: ${capsule.setup.model} and ${mine!.setup.model}.`}
         </p>
       )}
 
@@ -142,21 +144,22 @@ function CapsuleCard({ entry, engine, startupFailed, networks, onChange }: { ent
       <div className="actions">
         {isExam ? (
           <button onClick={run} disabled={running || !entry.intact || !engine || typeof target === "string"}>
-            {running ? "Running the check…" : mine ? "Run the check here again" : "Run the check here"}
+            {running ? "Running…" : mine ? "Run it again" : "Run it with my agent"}
           </button>
         ) : (
           <code className="cmd">pnpm capsule rerun {capsule.id}.capsule.json --yes</code>
         )}
-        {mine && <button className="ghost" onClick={() => download(mine)}>Download my capsule</button>}
+        {mine && <button className="ghost" onClick={() => download(mine)}>Download my result</button>}
         <button className="ghost" onClick={async () => { await workspace.deleteCapsule(entry.digest); onChange(); }}>Remove</button>
       </div>
-      {isExam && entry.intact && !engine && <p className="note" role="status">{startupFailed ? "The assistant could not load, so nothing can run. Reload this page to try again." : "Connecting to the assistant before running checks…"}</p>}
+      {isExam && entry.intact && !engine && <p className="note" role="status">{startupFailed ? "The agent could not load. Reload this page to try again." : "Getting the agent ready…"}</p>}
       {mine && mine.result.verdict !== "PASS" && typeof target !== "string" && <RepairForm entry={entry} engine={engine} target={target} onChange={onChange} />}
-      {entry.repaired && <button className="ghost" onClick={() => download(entry.repaired!)}>Download the repair capsule</button>}
-      {!entry.intact && <p className="warn">This capsule changed after it was written, so Fabric does not re-run it.</p>}
+      {entry.repaired && <button className="ghost" onClick={() => download(entry.repaired!)}>Download that result</button>}
+      {!entry.intact && <p className="warn">Someone changed this file after it was written, so Fabric does not run it.</p>}
 
-      <details>
-        <summary>Output, evidence and setup</summary>
+      <Deep>
+        <p>{capsule.claim} Capsule <code>{short(capsule.digest)}</code>, {new Date(capsule.created_at).toLocaleString()}.</p>
+        <p>The rule: {entry.regraded.reason}.</p>
         <h4>Author's output</h4>
         <pre>{capsule.output.text || "(empty)"}</pre>
         <h4>Check</h4>
@@ -166,7 +169,7 @@ function CapsuleCard({ entry, engine, startupFailed, networks, onChange }: { ent
         <h4>Setup</h4>
         <pre>{JSON.stringify(capsule.setup, null, 2)}</pre>
         {mine && (<><h4>Your output</h4><pre>{mine.output.text || "(empty)"}</pre></>)}
-      </details>
+      </Deep>
     </article>
   );
 }
@@ -179,7 +182,7 @@ export function CapsulePanel({ engine, startupFailed, sent, saved }: { engine: a
   const input = useRef<HTMLInputElement>(null);
   const [networks, setNetworks] = useState<SiteNetwork[] | string>("Reading this site's networks…");
   useEffect(() => { siteNetworks().then(setNetworks).catch((e) => setNetworks(`This site's networks could not be read (${e.message}). Reload this page to try again.`)); }, []);
-  const refresh = () => workspace.listCapsules().then(setEntries).catch((e) => setMessages([`Could not read saved capsules: ${e.message}`]));
+  const refresh = () => workspace.listCapsules().then(setEntries).catch((e) => setMessages([`Could not read your saved files: ${e.message}`]));
   useEffect(() => void refresh(), [saved]);
   useEffect(() => {
     if (!sent) return;
@@ -195,16 +198,16 @@ export function CapsulePanel({ engine, startupFailed, sent, saved }: { engine: a
       let data: unknown;
       try { data = JSON.parse(await file.text()); } catch { notes.push(`${file.name}: not JSON.`); continue; }
       const v = await verifyCapsule(data);
-      if (!v.ok) { notes.push(`${file.name}: not a valid capsule (${v.errors.slice(0, 3).join("; ")}).`); continue; }
+      if (!v.ok) { notes.push(`${file.name}: not a Fabric file (${v.errors.slice(0, 3).join("; ")}).`); continue; }
       // The same capsule again keeps the visitor's run and repair of it. A changed copy that names an
       // intact capsule's digest never replaces it.
       const known = await workspace.getCapsule(v.capsule.digest);
-      if (known?.intact && !v.intact) { notes.push(`${file.name}: a changed copy of a capsule already here; the intact one is kept.`); continue; }
+      if (known?.intact && !v.intact) { notes.push(`${file.name}: a changed copy of a file already here; the original is kept.`); continue; }
       const same = known?.intact && v.intact;
       try {
         await workspace.putCapsule({ ...(same ? known : {}), digest: v.capsule.digest, capsule: v.capsule, intact: v.intact, regraded: await regrade(v.capsule), imported_at: same ? known!.imported_at : new Date().toISOString() });
       } catch (err) { notes.push(`${file.name}: not saved (${(err as Error).message}).`); continue; }
-      notes.push(`${file.name}: ${same ? "already here; your runs of it are kept" : "imported"}${v.intact ? "" : ", but it changed after it was written"}.`);
+      notes.push(`${file.name}: ${same ? "already here; your results are kept" : "added"}${v.intact ? "" : ", but it changed after it was written"}.`);
     }
     setMessages(notes);
     refresh();
@@ -212,10 +215,9 @@ export function CapsulePanel({ engine, startupFailed, sent, saved }: { engine: a
 
   return (
     <>
-    <Tool id="capsules" title="Check a file" about="Did someone send you their agent's work? See if it holds up.">
+    <Tool id="capsules" title="Check a file" about="Did someone send you their agent's work? See if it is right.">
       <p>
-        This file is a capsule: an agent's work plus the check it must pass. Import one to compare three things: what its author says, what
-        the check says about the author's own output, and what you get when you run it here.
+        Open the file. Fabric tests its answer again, and you can ask your own agent the same question.
       </p>
       <div
         className={`drop ${dragging ? "over" : ""}`}
@@ -223,9 +225,9 @@ export function CapsulePanel({ engine, startupFailed, sent, saved }: { engine: a
         onDragLeave={() => setDragging(false)}
         onDrop={(e) => { e.preventDefault(); setDragging(false); importFiles(e.dataTransfer.files); }}
       >
-        <label htmlFor="capsule-files">Import capsule files</label>
+        <label htmlFor="capsule-files">Choose a file</label>
         <input id="capsule-files" ref={input} type="file" accept=".json,application/json" multiple onChange={(e) => { const files = e.target.files ? [...e.target.files] : []; e.target.value = ""; if (files.length) importFiles(files); }} />
-        <p className="note">Or drop them here. They stay in this browser.</p>
+        <p className="note">Or drop it here. It stays in this browser.</p>
       </div>
       {messages.length > 0 && <ul className="messages" role="status">{messages.map((m, i) => <li key={i}>{m}</li>)}</ul>}
       {entries.map((e) => <CapsuleCard key={e.digest} entry={e} engine={engine} startupFailed={startupFailed} networks={networks} onChange={refresh} />)}

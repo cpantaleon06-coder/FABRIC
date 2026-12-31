@@ -3,14 +3,13 @@
 import { compareRuns, EXAMS, regrade, sealCapsule, verifyCapsule, type Capsule, type Grade } from "@fabric/core";
 import { useEffect, useMemo, useState } from "react";
 import example from "./example.capsule.json"; // written by this project's own test runs (bench), unchanged
-import { DISPLAY, lookOf, Machine, Robot } from "./Machine.tsx";
+import { DISPLAY, lookOf, Machine, Robot, WORD } from "./Machine.tsx";
 import { canAsk, plainAnswer } from "./Quick.tsx";
 import { networkRef, rerunOnMyModel, siteNetworks, type SiteNetwork } from "./rerun.ts";
 import { openTool } from "./Tool.tsx";
 import { modelDestination, workspace } from "./workspace.ts";
 
 const LOOKUP = EXAMS.find((e) => e.id === "E2-lookup")!;
-const WORD: Record<Grade["verdict"], string> = { PASS: "Correct", FAIL: "Wrong", "CANNOT CHECK": "Could not check" };
 const Badge = ({ grade }: { grade: Grade }) => <span className={`verdict ${lookOf(grade.verdict)}`}>{WORD[grade.verdict]}</span>;
 
 function AnswerYourself() {

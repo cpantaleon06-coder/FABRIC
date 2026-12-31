@@ -79,18 +79,18 @@ try {
   const wb = page.locator("#workbench");
   const rows = page.locator("#history tbody tr");
   const goTo = async (name) => { await Promise.all([page.waitForEvent("load"), page.locator("#workspace-pick").selectOption({ label: name })]); await page.locator("#workspace-pick option:checked", { hasText: name }).waitFor({ state: "attached" }); };
-  const runButton = wb.getByRole("button", { name: "Inspect, run and verify" });
-  const manage = () => page.locator("#workspace summary").click();
+  const runButton = wb.getByRole("button", { name: "Run the test" });
+  const manage = () => page.locator("#workspace > details > summary").click();
   await page.locator("#workspace-pick:enabled").waitFor();
   check("the page opens in the Personal Workspace, with no account", (await page.locator("#workspace-pick option:checked").innerText()) === "Personal Workspace");
   await page.locator("#assistant-status", { hasText: "Assistant connected." }).waitFor();
   check("the page says where the model's requests go before a run", /go to generativelanguage\.googleapis\.com/.test(await page.locator("#model-destination").innerText()), await page.locator("#model-destination").innerText());
   await runButton.click();
-  await rows.first().filter({ hasText: "DETERMINISTICALLY_VERIFIED" }).waitFor({ timeout: 60000 });
+  await rows.first().filter({ hasText: "Passed" }).waitFor({ timeout: 60000 });
   const executionId = await page.locator("#monitor code").first().innerText();
   await wb.locator("form.repair input").fill("checked by hand");
-  await wb.getByRole("button", { name: "Record review" }).click();
-  await rows.first().filter({ hasText: "HUMAN_APPROVED" }).waitFor();
+  await wb.getByRole("button", { name: "Save my answer" }).click();
+  await rows.first().filter({ hasText: "Approved by a person" }).waitFor();
 
   await page.reload();
   await rows.first().waitFor();
@@ -107,13 +107,13 @@ try {
   await page.reload();
   await rows.nth(1).waitFor();
   const cut = (await rows.first().innerText()).replace(/\s+/g, " ");
-  check("an interrupted execution is kept as not finished and not verified", /Not finished/.test(cut) && /not verified/.test(cut) && /fabric_bench/.test(cut) && !/COMPLETED|VERIFIED/.test(cut), cut);
+  check("an interrupted execution is kept as not finished and not verified", /Not finished/.test(cut) && !/Passed|COMPLETED|VERIFIED/.test(cut), cut);
   await rows.first().getByRole("button", { name: /^Open/ }).click();
   const cutOpen = await page.locator("#monitor").innerText();
-  check("an interrupted execution keeps the events it had, and shows no result or receipt", /Status: RUNNING/.test(cutOpen) && /Not finished/.test(cutOpen) && (await page.locator("#verification-status").count()) === 0 && (await page.locator("button", { hasText: "Download receipt" }).count()) === 0, cutOpen.split("\n")[0]);
+  check("an interrupted execution keeps the events it had, and shows no result or receipt", /Status: RUNNING/.test(cutOpen) && /fabric_bench/.test(cutOpen) && /Nothing here was checked/.test(await page.locator("#run-result").innerText()) && (await page.locator("#verification-status").count()) === 0 && (await page.locator("button", { hasText: "Download receipt" }).count()) === 0, cutOpen.split("\n")[0]);
   hang = false;
 
-  const [dl] = await (async () => { await manage(); return Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export a backup" }).click()]); })();
+  const [dl] = await (async () => { await manage(); return Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Save a backup" }).click()]); })();
   const backupText = readFileSync(await dl.path(), "utf8");
   const backup = JSON.parse(backupText);
   const kept = backup.executions.find((x) => x.receipt);
@@ -125,7 +125,7 @@ try {
   await page.locator("#workspace-new").fill("Client A");
   await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Create and open" }).click()]);
   await page.locator("#workspace-pick option:checked", { hasText: "Client A" }).waitFor({ state: "attached" });
-  await page.locator("#workspace summary").waitFor();
+  await page.locator("#workspace > details > summary").waitFor();
   check("a new workspace opens empty: no runs of another workspace are shown", (await rows.count()) === 0 && (await page.locator("article.capsule").count()) === 0);
   await page.locator("#runtime-pick, #manifest-url").first().waitFor();
   await page.locator("#exam-pick").selectOption("E1-math");

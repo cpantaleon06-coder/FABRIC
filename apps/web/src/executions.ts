@@ -44,6 +44,13 @@ export function fromRecord(r: ExecutionRecord): SavedRun {
   };
 }
 
+// The color is what the code found: a person's approval does not turn it green.
+const statusClass = (s?: string) => (!s ? "none" : s === "VERIFICATION_FAILED" ? "fail" : /^(DETERMINISTICALLY|INDEPENDENTLY)_VERIFIED$/.test(s) ? "pass" : "cannot");
+// A run's result in the words of the page. A failed check can be about the answer or about the record, so it does not say "Wrong".
+const PLAIN: Record<string, [string, string]> = { pass: ["pass", "Passed"], fail: ["fail", "Did not pass"] };
+export const resultOf = (r: { completed_at: string | null; verification?: { technical_status?: string } | null }): [string, string] =>
+  (!r.completed_at ? ["cannot", "Not finished"] : PLAIN[statusClass(r.verification?.technical_status)] ?? ["cannot", "Could not check"]);
+
 const text = (...xs: unknown[]) => xs.every((x) => typeof x === "string");
 const all = (xs: unknown, ok: (x: any) => boolean) => Array.isArray(xs) && xs.every((x) => !!x && ok(x));
 

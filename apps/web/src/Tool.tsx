@@ -3,10 +3,13 @@ import type { ReactNode } from "react";
 
 export function openTool(id: string) {
   const target = document.getElementById(id);
-  const tool = target?.closest("details");
-  if (tool) tool.open = true;
-  (tool ?? target)?.scrollIntoView();
+  const nearest = target?.closest("details");
+  for (let d = nearest; d; d = d.parentElement?.closest("details")) d.open = true;
+  (nearest ?? target)?.scrollIntoView();
 }
+
+// What only an expert needs: closed, and never the only place that says something went wrong.
+export const Deep = ({ title = "Technical details", children }: { title?: string; children: ReactNode }) => <details className="deep"><summary>{title}</summary>{children}</details>;
 
 export function Tool({ id, title, about, children }: { id: string; title: string; about: string; children: ReactNode }) {
   return (

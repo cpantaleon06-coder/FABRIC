@@ -1,5 +1,7 @@
 import { familyTree, ledgerTotals, type Capsule, type LedgerNode } from "@fabric/core";
-import { Tool } from "./Tool.tsx";
+import { askOf } from "./Quick.tsx";
+import { lookOf, WORD } from "./Machine.tsx";
+import { Deep, Tool } from "./Tool.tsx";
 
 const short = (digest: string) => digest.replace("sha256:", "").slice(0, 12);
 const usd = (n: number) => `$${n < 0.01 ? n.toFixed(4) : n.toFixed(2)}`;
@@ -31,19 +33,34 @@ function Node({ node, parent }: { node: LedgerNode; parent?: Capsule }) {
   );
 }
 
+// The same tree in plain words.
+function Plain({ node }: { node: LedgerNode }) {
+  const c = node.capsule;
+  const l = node.link;
+  return (
+    <li>
+      <div className="ledger-node">
+        <span className={`verdict ${lookOf(c.result.verdict)}`}>{WORD[c.result.verdict]}</span>{" "}
+        <strong>{(c.check.kind === "exam" && askOf(c.check.exam_id)) || c.claim}</strong>
+        <p className="note">{l ? "Run again" : "First file"} · {new Date(c.created_at).toLocaleDateString()}{l && ` · ${l.agree == null ? "cannot be compared" : l.agree ? "same result" : "different result"}`}</p>
+      </div>
+      {node.children.length > 0 && <ul>{node.children.map((n) => <Plain key={n.capsule.digest} node={n} />)}</ul>}
+    </li>
+  );
+}
+
 export function Ledger({ capsules }: { capsules: Capsule[] }) {
   const t = ledgerTotals(capsules);
   const tokens = t.prompt_tokens + t.completion_tokens;
   return (
-    <Tool id="ledger" title="History" about="Where each file came from, and what it cost.">
-      <p>
-        Every capsule in this workspace, as a family tree. A re-run or a repair sits under the capsule it came from. That link is part of
-        each capsule's seal.
-      </p>
+    <Tool id="ledger" title="History" about="Your files, and every time they were run again.">
       {t.capsules === 0 ? (
-        <p className="note">No capsules yet. Import one in Check a file; your runs and repairs of it appear here too.</p>
+        <p className="note">Nothing yet. Open a file in Check a file, and it appears here.</p>
       ) : (
         <>
+          <p>Each new run is under the file it came from.</p>
+          <ul className="ledger-tree">{familyTree(capsules).map((n) => <Plain key={n.capsule.digest} node={n} />)}</ul>
+          <Deep>
           <p id="ledger-summary" role="status">
             {t.capsules} capsule{t.capsules === 1 ? "" : "s"} in {t.families} famil{t.families === 1 ? "y" : "ies"}.{" "}
             {t.priced ? `Recorded cost ${usd(t.usd)} for ${t.priced}.` : "No cost recorded."}
@@ -51,6 +68,7 @@ export function Ledger({ capsules }: { capsules: Capsule[] }) {
             {tokens > 0 && ` ${tokens.toLocaleString()} tokens (${t.prompt_tokens.toLocaleString()} in, ${t.completion_tokens.toLocaleString()} out).`}
           </p>
           <ul className="ledger-tree">{familyTree(capsules).map((n) => <Node key={n.capsule.digest} node={n} />)}</ul>
+          </Deep>
         </>
       )}
     </Tool>

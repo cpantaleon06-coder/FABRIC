@@ -77,6 +77,6 @@ export async function saveKey(page, url, key) {
   await page.waitForLoadState("load");
 }
 
-// The page's tools are closed until a visitor opens them. Checks of a tool open them all.
+// The page's tools and their technical details are closed until a visitor opens them. Checks of a tool open them all.
 export const openTools = (context) =>
-  context.addInitScript(() => new MutationObserver(() => document.querySelectorAll("details.tool:not([open])").forEach((d) => { d.open = true; })).observe(document, { childList: true, subtree: true }));
+  context.addInitScript(() => new MutationObserver(() => document.querySelectorAll("details:is(.tool, .deep):not([open])").forEach((d) => { d.open = true; })).observe(document, { childList: true, subtree: true }));
