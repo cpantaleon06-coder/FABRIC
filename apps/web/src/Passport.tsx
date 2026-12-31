@@ -1,6 +1,7 @@
 // This site's agent passport (agent-facts.json): who the agent is, and one score per model and
 // task type, each backed by capsules a visitor can import and re-run.
 import { useEffect, useState } from "react";
+import { Tool } from "./Tool.tsx";
 
 export function Passport() {
   const [p, setP] = useState<any>(null);
@@ -11,8 +12,7 @@ export function Passport() {
   const scores: any[] = p.fabric?.scores ?? [];
   const titles: Record<string, string> = Object.fromEntries((p.fabric?.exams ?? []).map((e: any) => [e.id, e.title]));
   return (
-    <section id="passport" className="capsules" aria-labelledby="passport-heading">
-      <h2 id="passport-heading">Agent passport</h2>
+    <Tool id="passport" title="Agent scores" about="How the shop's agent did in its tests, model by model.">
       <p>
         {p.label}: {p.description} Version {p.version}. The fields follow NANDA AgentFacts (<a href="agent-facts.json">agent-facts.json</a>).
         There is no overall score: each one below is for one model and one task type.
@@ -31,6 +31,6 @@ export function Passport() {
         </table></div>
       ) : <p>No scores yet.</p>}
       {p.fabric?.excluded?.length > 0 && <p className="note">{p.fabric.excluded.length} capsules were left out (changed, or their output does not support their claim).</p>}
-    </section>
+    </Tool>
   );
 }

@@ -19,7 +19,7 @@ file) are not used for any of it.
 | What it is | The FABRIC application, which is also the agent site **Kestrel Parts** | **Ostrava Belts**, an independent agent site. It is not part of FABRIC. |
 | Deployment root | The contents of `apps/web/dist/` after `pnpm build`, served at the **root of an origin** (the built page loads `/assets/...`, so a subpath does not work as built) | The contents of `apps/partner/` after `pnpm build` (which writes its `runtime/` copy), at the root of **another host name** |
 | Public manifest | `<main site>/agent-manifest.json` | `<partner site>/agent-manifest.json` |
-| Networks | `fabric_bench.network.json`, `fabric_desk.network.json` | `ostrava_belts.network.json` |
+| Networks | `fabric_bench.network.json`, `fabric_desk.network.json`, `kestrel_{finance,legal,research}.network.json` | `ostrava_belts.network.json` |
 | Browser runtime | `<main site>/runtime/` (copied from `vendor/agentic-web/runtime/`) | `<partner site>/runtime/` (same copy) |
 | User interface | `<main site>/` (`index.html`, React) | `<partner site>/` (`index.html`) |
 | URL | https://fabric-kestrel.pages.dev/ (local: `http://127.0.0.1:4173/`) | https://ostrava-belts.pages.dev/ (local: `http://localhost:4174/`) |
@@ -31,8 +31,8 @@ runtime keeps the visitor's key in a host cookie, which any site on that host na
 
 | File | Role | Read by other origins |
 | --- | --- | --- |
-| `agent-manifest.json` (main) | The site's public index of networks (spec §3.3): names `fabric_bench` and `fabric_desk`, the model router, `allowed_peers`, `peer_policy`, and the site actions module | Yes: CORS required |
-| `fabric_bench.network.json`, `fabric_desk.network.json` | The network definitions the manifest names | Yes: CORS required |
+| `agent-manifest.json` (main) | The site's public index of networks (spec §3.3): names `fabric_bench`, `fabric_desk` and the team's three `kestrel_*` networks, the model router, `allowed_peers`, `peer_policy`, and the site actions module | Yes: CORS required |
+| `fabric_bench.network.json`, `fabric_desk.network.json`, `kestrel_*.network.json` | The network definitions the manifest names | Yes: CORS required |
 | `site-actions.js` (main) | The site's actions module (`actions.module`), loaded by the page's own runtime | No: no CORS |
 | `agent-facts.json` (main) | FABRIC's passport, in NANDA AgentFacts fields: who the agent is and one score per model and exam. An extra discovery file, **not part of the spec** and not a replacement for the manifest | By FABRIC's Discovery on other pages: see the host settings |
 | `runtime/**` | The official browser runtime: `index.js`, `engine.js`, `runner.js`, `sandbox-worker.js`, `generated/agent-runner.bundle.js` and the files they import | No: same origin only. `sandbox-worker.js` gets its own CSP |
@@ -115,7 +115,7 @@ section 4, "Default inference"), so a judge needs no key and no account:
   binding. There is no key or secret to store.
 
 Its limits: only requests from the site's own page or with no `Origin`, two models (the second
-is for repairs), 32,000 characters a request, 2,048 output tokens, and 100 calls a day for
+is for repairs), 32,000 bytes a request, 2,048 output tokens, and 100 calls a day for
 each visitor (an exam takes about 3). The visitor's IP address, or an IPv6 network, is the key
 of that counter in Cloudflare's cache for up to a day. The counter is per data center and not
 atomic, so it stops casual overuse, not an attack. The hard limit is the account's: on the
@@ -159,7 +159,7 @@ HTTP, on the simulated machines, with an `Origin` header from another site:
 
 | Path | Status | Type | CORS |
 | --- | --- | --- | --- |
-| main `/agent-manifest.json`, `/fabric_bench.network.json`, `/fabric_desk.network.json` | 200 | `application/json` | `*` |
+| main `/agent-manifest.json`, `/fabric_bench.network.json`, `/fabric_desk.network.json`, `/kestrel_*.network.json` | 200 | `application/json` | `*` |
 | main `/agent-facts.json` | 200 | `application/json` | none (the spec's server does not add it) |
 | main `/`, `/site-actions.js`, `/runtime/index.js`, `engine.js`, `runner.js`, `generated/agent-runner.bundle.js` | 200 | `text/html`, `text/javascript` | none |
 | main and partner `/runtime/sandbox-worker.js` | 200 | `text/javascript` | none; CSP as above |
@@ -209,7 +209,7 @@ Before hosting:
 After hosting (replace `MAIN` and `PARTNER`):
 
 ```bash
-for f in agent-manifest.json fabric_bench.network.json fabric_desk.network.json agent-facts.json site-actions.js runtime/sandbox-worker.js; do curl -sI -H "Origin: https://example.org" "https://MAIN/$f" | grep -iE "^HTTP|^content-type|^access-control-allow-origin|^content-security-policy"; done
+for f in agent-manifest.json fabric_bench.network.json fabric_desk.network.json kestrel_finance.network.json kestrel_legal.network.json kestrel_research.network.json agent-facts.json site-actions.js runtime/sandbox-worker.js; do curl -sI -H "Origin: https://example.org" "https://MAIN/$f" | grep -iE "^HTTP|^content-type|^access-control-allow-origin|^content-security-policy"; done
 ```
 
 ```bash
@@ -249,10 +249,49 @@ On 2026-12-28, over HTTPS:
   provider, the partner's action through its bridge, and a partner that cannot read the key.
   Its checks of the servers' request logs and of loopback cookies apply only to the simulated
   machines, so they were not run here.
-- The passport's scores are 5 passes in 5 exams, one run each, of `@cf/openai/gpt-oss-20b`
-  through the published model service, run from Node with the bench.
+
+On 2026-12-29, after publishing `a655181` on the main site (the partner's files did not change):
+
+- The official checker, same version: **PASS** on both sites, again with one real model answer on the
+  main site and that request skipped on the partner.
+- Every published file read is byte for byte the prepared one (49 on the main site, 50 on the
+  partner).
+- In a browser with no key and the real model: *Run and verify* ran E2, version 2, on both networks,
+  and each run used the network that was picked. A capsule of version 2 was re-run and agreed with
+  its author. The capsule of version 1 says CANNOT CHECK.
+- The passport's scores are of `@cf/openai/gpt-oss-20b`, from Node with the bench: 3 passes in 3
+  runs of E2, version 2, through the published model service, and 1 pass in 1 run of each of the
+  other four exams, from 2026-12-28.
 
 ## Still open
 
 1. Changes to the sites need a new prepare and upload: hosting is not linked to Git. A change
    to `fabric_bench.network.json` also needs new exam runs (checklist step 3).
+
+
+## Optional per-visitor D1 quota
+
+Use a dedicated preview project first. Initialize a separate D1 database named fabric-quota with
+scripts/quota.sql. Set FABRIC_REQUIRE_QUOTA=1 and FABRIC_QUOTA_DB_ID to that database UUID
+in the build environment when running scripts/host-sites.mjs. Check the generated wrangler.json
+for QUOTA and REQUIRE_QUOTA before each upload. Configure QUOTA_SECRET as a private Pages secret
+in the target environment using independent random material. Do not place it in the static bundle.
+Keep the same secret throughout a UTC day. Changing it resets visitor counters.
+
+One conditional SQLite upsert reserves each model call, including failed attempts. The visitor
+identifier is a daily HMAC of the IP or IPv6 /64. Only day, identifier and count are stored.
+Older days are purged probabilistically on active requests. Idle databases retain rows until
+cleanup. Shared networks share quota. This is not authentication or a global spending cap.
+With the quota flag, binding or secret present, incomplete configuration returns 503 before AI.
+With all three absent the pre-existing cache mode remains enabled. Verify in preview with a
+test binding before production. Confirm 503 for missing configuration and 429 after 100 calls
+using a simulated AI binding. Do not spend real AI quota on load tests.
+
+## WEB-LM330 permissions
+
+Only the browser workbench exercise uses this policy. The default is interactive. The next run
+can instead block the partner or preapprove the exact displayed request once for 60 seconds.
+A grant is in memory, bound to one engine and one full partner URL. Revocation prevents unused
+contact or invocation. It cannot recall an already transmitted request. The signed log records
+mode and decision. No authorization extends to other runs, assistant chat, model costs or the
+partner's internal actions. The browser is not a trusted server-side enforcement boundary.

@@ -117,7 +117,7 @@ runtime and site actions. The archive bundles only the parser and validator depe
 
 In a source checkout, `pnpm pack-check` runs the isolated installation and consumer
 tests and discards the temporary project. `pnpm sdk:pack` retains the exact archives tested.
-The CLI remains in the source checkout. Package publishing stays disabled for this alpha.
+The standalone CLI has its own archive. See docs/cli.md in the source checkout. Package publishing stays disabled for this alpha.
 The archive version tracks the software. The capsule schema version and each exam's
 version are separate compatibility checks.
 

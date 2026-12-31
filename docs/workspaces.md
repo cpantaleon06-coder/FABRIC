@@ -84,7 +84,7 @@ the time in it is the computer's own.
 - On loopback hosts the runtime mirrors the provider key to a cookie that any port of that host can
   read, so give each local site its own host name.
 - A saved run opens with its report and receipt, not with the inspection shown before it. Sites
-  found in *Discover* are not saved; the last manifest picked is.
+  found in *Find agents* are not saved; the last manifest picked is.
 
 A version for several organizations would need what a browser cannot give: identity, membership,
 authorization and storage isolation enforced by a server. None of it is started.

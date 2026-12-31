@@ -45,6 +45,8 @@ CHECK, never FAIL.
 
 ## For coding agents (Claude Code, Codex)
 
+See [the standalone CLI guide](cli.md) for installation, machine-readable output and CI artifacts.
+
 After finishing a task, write a capsule whose check is the command that tests it:
 
 ```bash
@@ -68,7 +70,7 @@ pnpm capsule rerun work.capsule.json --model their-model --agent codex --out min
 from the file. Exit codes: 0 PASS, 1 FAIL, 3 CANNOT CHECK or a changed capsule.
 
 The bench (`pnpm bench`) writes one exam capsule per run to
-`bench/results/<time>/capsules/`. Import them in the site under "Check a capsule".
+`bench/results/<time>/capsules/`. Import them in the site under *Check a file*.
 Importing a capsule that is already in the workspace keeps your run and repair of it, and a
 changed copy never replaces an intact capsule with the same digest. Running a capsule again
 replaces your earlier run and drops the repair of that run.
@@ -86,7 +88,7 @@ replaces your earlier run and drops the repair of that run.
 
 ## Ledger
 
-The site's Ledger section shows every capsule in the active workspace (imported, re-run or repaired)
+The site's *History* tool shows the ledger: every capsule in the active workspace (imported, re-run or repaired)
 as family trees (`familyTree` in `packages/core/src/ledger.ts`). The `parent` field is inside
 each capsule's seal, so the tree needs no other record. Each child says how it differs from
 its parent (model, network digest) and whether the two verdicts agree. A capsule whose parent

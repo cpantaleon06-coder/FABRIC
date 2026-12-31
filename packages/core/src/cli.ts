@@ -4,47 +4,72 @@
 //       Run the command, then write a sealed capsule: PASS when it exits 0 (or --expect N).
 //   pnpm capsule verify <file>
 //       Check the schema and the seal, and re-grade an exam capsule's own output.
-//   pnpm capsule rerun <file> [--yes] [--model M] [--agent A] [--out F]
+//   fabric rerun <file> [--yes] [--model M] [--agent A] [--out F]
 //       Run a command capsule's check again here and write a child capsule. The command
 //       comes from the file, so it is only printed unless --yes is given.
 //
 // Exit codes: 0 PASS, 1 FAIL, 3 CANNOT CHECK or a changed capsule, 2 usage error.
 import { spawnSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { agentFingerprint, buildPassport, regrade, validatePassport, sealCapsule, sha256, verifyCapsule, type Capsule, type Grade } from "./index.ts";
+import { compareRuns, canonicalJson, agentFingerprint, buildPassport, regrade, validatePassport, sealCapsule, sha256, verifyCapsule, type Capsule, type Grade } from "./index.ts";
 
 const LOG_TAIL = 4000; // characters of output kept in the capsule; the whole log is hashed
 
-const usage = (msg: string): never => {
-  console.error(`${msg}\nUsage: pnpm capsule command --claim TEXT [--model M] [--agent A] [--out FILE] [--expect N] -- CMD...\n       pnpm capsule verify FILE\n       pnpm capsule rerun FILE [--yes] [--model M] [--agent A] [--out FILE]
-       pnpm capsule passport --site DIR --url SITE_URL [--out FILE] CAPSULE...`);
-  process.exit(2);
+const usage = (msg: string, code = 2): never => {
+  console.error(`${msg}\nUsage: fabric run --claim TEXT [--no-log] [--revision SHA] [--model M] [--agent A] [--out FILE] [--expect N] -- CMD...\n       fabric inspect|verify FILE [--json]\n       fabric compare PARENT CHILD [--json]\n       fabric help\n       fabric rerun FILE [--yes] [--digest SHA] [--no-log] [--revision SHA] [--model M] [--agent A] [--out FILE]
+       fabric passport --site DIR --url SITE_URL [--out FILE] CAPSULE...`);
+  process.exit(code);
 };
 const exitFor = (g: Grade) => (g.verdict === "PASS" ? 0 : g.verdict === "FAIL" ? 1 : 3);
 
-const { values: opt, positionals } = parseArgs({
-  allowPositionals: true,
-  options: {
-    claim: { type: "string" },
-    model: { type: "string", default: "unknown" },
-    agent: { type: "string" },
-    out: { type: "string" },
-    expect: { type: "string", default: "0" },
-    yes: { type: "boolean", default: false },
-    site: { type: "string" },
-    url: { type: "string" },
-  },
-});
+function argumentsForCli() {
+  try {
+    return parseArgs({
+      allowPositionals: true,
+      options: {
+        json: { type: "boolean" },
+        help: { type: "boolean", short: "h" },
+        version: { type: "boolean", short: "v" },
+        "no-log": { type: "boolean" },
+        revision: { type: "string" },
+        digest: { type: "string" },
+        claim: { type: "string" },
+        model: { type: "string", default: "unknown" },
+        agent: { type: "string" },
+        out: { type: "string" },
+        expect: { type: "string", default: "0" },
+        yes: { type: "boolean", default: false },
+        site: { type: "string" },
+        url: { type: "string" },
+      },
+    });
+  } catch (err: any) { return usage(err.message); }
+}
+const { values: opt, positionals } = argumentsForCli();
 const [verb, ...rest] = positionals;
+if (opt.help || verb === "help") usage("Fabric CLI", 0);
+if (opt.version) {
+  console.log(JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version);
+  process.exit(0);
+}
+if (opt.revision !== undefined && !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(opt.revision)) usage("Use a full Git commit ID");
+if (opt.json && !["inspect", "verify", "compare"].includes(verb)) usage("--json requires inspect, verify or compare");
+
+const encodeCommand = (argv: string[]) => argv.map((a) => (/^[\w@%+=:,./-]+$/.test(a) ? a : JSON.stringify(a))).join(" ");
 
 // Run a command with no shell, so the capsule's command is exactly what ran.
 async function runCommand(argv: string[], expect: number, base: { claim: string; parent?: string }): Promise<Capsule> {
+  const command = encodeCommand(argv);
+  if (opt.out && existsSync(opt.out)) usage("Choose a new output file");
+  if ((opt.agent ?? process.env.FABRIC_AGENT ?? "").length > 200 || !opt.model || opt.model.length > 200) usage("Invalid agent or model label");
+  if (argv.some(a => a.includes("\0"))) usage("An argument contains a null byte");
+  if (!argv[0] || command.length > 3900) usage("Expected a nonempty command of at most 3900 characters");
+  if (!Number.isInteger(expect) || expect < 0 || expect > 255) usage("--expect must be an exit code from 0 to 255");
   const t0 = performance.now();
   const r = spawnSync(argv[0], argv.slice(1), { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
   const log = `${r.stdout ?? ""}${r.stderr ?? ""}${r.error ? String(r.error) : ""}`;
   const code = r.status;
-  const command = argv.map((a) => (/^[\w@%+=:,./-]+$/.test(a) ? a : JSON.stringify(a))).join(" ");
   const limits = {};
   const result: Grade =
     r.error ? { verdict: "CANNOT CHECK", reason: `could not complete the command: ${r.error.message}` }
@@ -58,8 +83,9 @@ async function runCommand(argv: string[], expect: number, base: { claim: string;
     ...(base.parent ? { parent: base.parent } : {}),
     author: { agent: opt.agent ?? process.env.FABRIC_AGENT ?? "unknown" },
     claim: base.claim,
-    output: { text: log.slice(-LOG_TAIL) },
-    evidence: [{ kind: "log", ref: `${command} (${Math.round(performance.now() - t0)} ms, ${log.length} characters of output)`, sha256: await sha256(log) }],
+    output: opt["no-log"] ? { files: [] } : { text: log.slice(-LOG_TAIL) },
+    evidence: [{ kind: "log", ref: `${command} (${Math.round(performance.now() - t0)} ms, ${log.length} characters of output)`, sha256: await sha256(log) },
+      ...(opt.revision ? [{ kind: "quote" as const, ref: "git:" + opt.revision }] : [])],
     check: { kind: "command", command, expect_exit_code: expect },
     setup: { model: opt.model!, tools: [], limits, agent_fingerprint: await agentFingerprint({ network: { command }, model: opt.model!, tools: [], limits }) },
     cost: { usd: null },
@@ -69,7 +95,7 @@ async function runCommand(argv: string[], expect: number, base: { claim: string;
 
 function save(capsule: Capsule) {
   const text = JSON.stringify(capsule, null, 2) + "\n";
-  if (opt.out) writeFileSync(opt.out, text);
+  if (opt.out) writeFileSync(opt.out, text, { flag: "wx", mode: 0o600 });
   else process.stdout.write(text);
   console.error(`${capsule.result.verdict}: ${capsule.result.reason}${opt.out ? ` (wrote ${opt.out})` : ""}`);
 }
@@ -83,31 +109,64 @@ async function load(file: string) {
   }
   const v = await verifyCapsule(data);
   if (!v.ok) {
-    console.error(`Not a valid capsule:\n  ${v.errors.join("\n  ")}`);
+    if (opt.json) console.log(JSON.stringify({ intact: false, errors: v.errors }));
+    else console.error(`Not a valid capsule:\n  ${v.errors.join("\n  ")}`);
     process.exit(3);
   }
   return v;
 }
 
-if (verb === "command") {
-  if (!opt.claim) usage("--claim is required");
+function revisionOf(c: Capsule) {
+  return c.evidence.find(e => e.kind === "quote" && /^git:(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(e.ref))?.ref.slice(4) ?? null;
+}
+
+if (verb === "command" || verb === "run") {
+  if (!opt.claim?.trim() || opt.claim.length > 2000) usage("Give a claim of 1 to 2000 characters");
   if (!rest.length) usage("Give the command after --");
+  if (!/^\d+$/.test(opt.expect)) usage("--expect requires a numeric exit code");
   const c = await runCommand(rest, Number(opt.expect), { claim: opt.claim! });
   save(c);
-  process.exit(exitFor(c.result));
-} else if (verb === "verify") {
-  if (!rest[0]) usage("Give a capsule file");
+  process.exitCode = exitFor(c.result);
+} else if (verb === "verify" || verb === "inspect") {
+  if (rest.length !== 1) usage("Give one capsule file");
   const { capsule, intact } = await load(rest[0]);
-  console.log(`Seal: ${intact ? "intact" : "CHANGED after it was written"}`);
-  console.log(`Author says: ${capsule.result.verdict} (${capsule.result.reason}) on ${capsule.setup.model}`);
-  const g = await regrade(capsule);
-  console.log(`Re-graded here: ${g.verdict} (${g.reason})`);
-  process.exit(intact ? exitFor(g) : 3);
+  const grade = verb === "verify" && intact ? await regrade(capsule) : null;
+  const summary = { intact, digest: capsule.digest, revision: revisionOf(capsule), agent: capsule.author?.agent, check: capsule.check, recorded: capsule.result, grade };
+  if (opt.json) console.log(JSON.stringify(summary));
+  else {
+    console.log("Seal: " + (intact ? "intact" : "CHANGED after it was written"));
+    console.log("Check: " + JSON.stringify(capsule.check));
+    console.log("Digest: " + capsule.digest);
+    console.log("Author says: " + capsule.result.verdict);
+    if (grade) console.log("Re-graded here: " + grade.verdict + " (" + grade.reason + ")");
+  }
+  process.exitCode = !intact ? 3 : grade ? exitFor(grade) : 0;
+} else if (verb === "compare") {
+  if (rest.length !== 2) usage("Give a parent and its re-run");
+  const [a, b] = await Promise.all(rest.map(load));
+  const parent = a.capsule, child = b.capsule;
+  const linked = a.intact && b.intact && child.parent === parent.digest &&
+    canonicalJson(parent.check) === canonicalJson(child.check);
+  const describe = (c: Capsule) => ({ digest: c.digest, agent: c.author?.agent, verdict: c.result.verdict,
+    revision: revisionOf(c) });
+  const compared = compareRuns(parent, child);
+  const knownModels = ![parent.setup.model, child.setup.model].includes("unknown");
+  const comparison = linked ? { ...compared, sameModel: knownModels ? compared.sameModel : null } : null;
+  const report = { linked, parent: describe(parent), child: describe(child), comparison };
+  if (opt.json) console.log(JSON.stringify(report));
+  else console.log(linked ? "Recorded results: " + parent.result.verdict + " -> " + child.result.verdict
+    : "Cannot compare: check both seals, the parent digest and the command.");
+  process.exitCode = !comparison || comparison.agree === null ? 3 :
+    comparison.agree && child.result.verdict === "PASS" ? 0 : 1;
 } else if (verb === "rerun") {
-  if (!rest[0]) usage("Give a capsule file");
+  if (rest.length !== 1) usage("Give one capsule file");
   const { capsule, intact } = await load(rest[0]);
   if (!intact) {
     console.error("The capsule changed after it was written; not re-running it.");
+    process.exit(3);
+  }
+  if (opt.digest !== undefined && opt.digest !== capsule.digest) {
+    console.error("This capsule differs from the reviewed digest.");
     process.exit(3);
   }
   if (capsule.check.kind !== "command") {
@@ -115,16 +174,21 @@ if (verb === "command") {
     process.exit(3);
   }
   // The file names the command: show it, and run it only when the person says so.
-  console.error(`The capsule's check runs:\n  ${capsule.check.command}`);
+  console.error("Check: " + JSON.stringify(capsule.check) + "\nDigest: " + capsule.digest);
   if (!opt.yes) {
     console.error("Read it, then run again with --yes to run it here.");
     process.exit(3);
   }
-  const argv = JSON.parse(`[${capsule.check.command.match(/"(?:[^"\\]|\\.)*"|\S+/g)!.map((t) => (t.startsWith('"') ? t : JSON.stringify(t))).join(",")}]`);
+  let argv: string[];
+  try {
+    argv = JSON.parse(`[${capsule.check.command.match(/"(?:[^"\\]|\\.)*"|\S+/g)!.map((t) => (t.startsWith('"') ? t : JSON.stringify(t))).join(",")}]`);
+  } catch { usage("Malformed command"); }
+  if (encodeCommand(argv) !== capsule.check.command) usage("Unexpected command encoding");
+  if (capsule.output.text === undefined) opt["no-log"] = true;
   const mine = await runCommand(argv, capsule.check.expect_exit_code ?? 0, { claim: capsule.claim, parent: capsule.digest });
   console.error(`Author says: ${capsule.result.verdict} on ${capsule.setup.model}. Your result: ${mine.result.verdict} on ${mine.setup.model}.`);
   save(mine);
-  process.exit(exitFor(mine.result));
+  process.exitCode = exitFor(mine.result);
 } else if (verb === "passport") {
   // Write the site's passport (agent-facts.json) from capsules; untrusted ones are listed, not scored.
   if (!opt.site || !opt.url) usage("--site and --url are required");

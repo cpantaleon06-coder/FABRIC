@@ -1,0 +1,44 @@
+{
+  "llm_config": {
+    "model_name": "gemini-3.5-flash-lite"
+  },
+  "metadata": {
+    "description": "The finance agent of the Kestrel Parts team. Prices parts and computes totals."
+  },
+  "max_steps": 12,
+  "tools": [
+    {
+      "name": "finance_agent",
+      "function": {
+        "description": "Prices parts and computes totals, from the shop's own data.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "request": {
+              "type": "string",
+              "description": "The request in plain language."
+            }
+          },
+          "required": [
+            "request"
+          ]
+        }
+      },
+      "instructions": "You are the finance agent of a team at Kestrel Parts.\nFacts come only from website_* tool results. Never guess.\nUse website_calculate for every calculation. Do not compute numbers yourself.\nWhen the user asks for an exact format, answer in that format only.",
+      "tools": [
+        "website_lookup_part",
+        "website_calculate"
+      ]
+    },
+    {
+      "name": "website_lookup_part",
+      "toolbox": "website_lookup_part",
+      "instructions": ""
+    },
+    {
+      "name": "website_calculate",
+      "toolbox": "website_calculate",
+      "instructions": ""
+    }
+  ]
+}

@@ -22,7 +22,7 @@ describe("judge:check report", () => {
 
   it("returns success only when every line passed", () => {
     const all = Object.fromEntries(["Environment", "Unit tests", "Type checking", "Build", "Official conformance", "Simulated machines", "Public files", "Runtime files", "CORS", "Discovery",
-      "Browser execution", "Verification", "Receipt checks", "Partner interaction", "Capsules", "Saved executions", "Storage migration", "Workspace isolation", "No key in logs", "Cleanup"].map((l) => [l, { status: "PASS" }]));
+      "Browser execution", "Verification", "Receipt checks", "Partner interaction", "Capsules", "Agent team", "Saved executions", "Storage migration", "Workspace isolation", "No key in logs", "Cleanup"].map((l) => [l, { status: "PASS" }]));
     expect(exitCode(all)).toBe(0);
     expect(exitCode({ ...all, Discovery: { status: "NOT TESTED" } })).toBe(1);
     expect(exitCode({ ...all, CORS: undefined })).toBe(1);

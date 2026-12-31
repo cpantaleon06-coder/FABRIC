@@ -25,8 +25,6 @@ body { margin: 0; }
 ::selection { background: #cbd8fb; color: var(--ink); }
 .fabric { font: 16px/1.55 system-ui, sans-serif; color: var(--ink); padding-bottom: 64px; accent-color: var(--blue); }
 .fabric > * { margin-inline: var(--edge); }
-.fabric > section { margin-block: 0; padding-block: 56px 40px; scroll-margin-top: 52px; }
-.fabric > section + section { border-top: 1px solid var(--line); }
 .fabric h2 { font-size: 1.85rem; line-height: 1.2; letter-spacing: -0.015em; margin: 0 0 12px; text-wrap: balance; }
 .fabric h3 { font-size: 1.2rem; line-height: 1.3; margin: 40px 0 12px; }
 .fabric p { max-width: 72ch; }
@@ -40,20 +38,36 @@ body { margin: 0; }
 .masthead p { color: #d5def8; margin: 0 0 16px; }
 .masthead .lead { font-size: clamp(1.2rem, 2.2vw, 1.5rem); line-height: 1.4; color: #fff; max-width: 40em; text-wrap: pretty; }
 .masthead strong { color: #fff; }
-.go { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
-.go a { display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; border-radius: 6px; border: 1px solid #fff; color: #fff; font-weight: 600; text-decoration: none; }
-.go a:first-child { background: #fff; color: var(--blue-deep); }
-.go a:hover { background: #d5def8; color: var(--blue-deep); }
 
-.fabric > .sections { position: sticky; top: 0; z-index: 5; margin: 0; padding-inline: var(--edge); background: #fff; border-bottom: 1px solid var(--line); display: flex; gap: 24px; overflow-x: auto; white-space: nowrap; }
-.sections a { display: inline-flex; align-items: center; min-height: 48px; color: var(--ink); text-decoration: none; font-weight: 500; }
-.sections a:hover { color: var(--blue); text-decoration: underline; text-underline-offset: 6px; }
+/* The first screen: one question, one button, the answer in large type. */
+.fabric > #quick { padding-block: 40px 32px; }
+.ask { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; max-width: 760px; margin-bottom: 12px; }
+.ask label { grid-column: 1 / -1; font-weight: 600; }
+.fabric section:not(#assistant) .ask :is(select, button) { min-height: 52px; font-size: 1.1rem; }
+.answer { max-width: 760px; box-sizing: border-box; margin-top: 24px; padding: 24px; background: var(--wash); border-radius: 8px; overflow-wrap: anywhere; }
+.answer .said { margin: 0; color: var(--muted); }
+.answer .says { margin: 4px 0 20px; font-size: 1.5rem; line-height: 1.35; white-space: pre-line; text-wrap: pretty; }
+.answer ul { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 10px; }
+.answer li { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: 12px; align-items: baseline; }
+.answer .verdict { justify-self: start; }
+.fabric section:not(#assistant) button.link { min-height: 44px; padding: 0; border: 0; background: none; color: var(--blue); text-decoration: underline; text-underline-offset: 3px; }
+.fabric section:not(#assistant) button.link:hover:enabled { background: none; color: var(--blue-deep); }
 
-.fabric > .workspace { padding-block: 12px; }
-.fabric > .workspace + section { border-top: 1px solid var(--line); }
-.workspace .actions { margin: 0 0 8px; }
-.workspace label { font-weight: 600; }
-.workspace ul { max-width: 72ch; padding-left: 20px; margin: 0 0 16px; }
+/* Every other tool is one row until it is opened. */
+.fabric > .more { margin: 48px var(--edge) 12px; }
+.tool { border-top: 1px solid var(--line); }
+.tool > summary { padding: 16px 0 16px 28px; cursor: pointer; list-style: none; position: relative; }
+.tool > summary::-webkit-details-marker { display: none; }
+.tool > summary::before { content: ""; position: absolute; left: 4px; top: 25px; width: 8px; height: 8px; border: solid var(--blue); border-width: 0 2px 2px 0; rotate: -45deg; }
+.tool[open] > summary::before { rotate: 45deg; }
+.tool > summary h2 { font-size: 1.25rem; margin: 0; }
+.tool > summary:hover h2 { color: var(--blue); }
+.tool > summary span { color: var(--muted); }
+.tool > section { padding-block: 8px 48px; }
+
+#workspace .actions { margin: 0 0 8px; }
+#workspace label { font-weight: 600; }
+#workspace ul { max-width: 72ch; padding-left: 20px; margin: 0 0 16px; }
 .scores .actions { margin: 0; flex-wrap: nowrap; }
 
 .note { color: var(--muted); font-size: 0.9rem; margin: 0; overflow-wrap: anywhere; }
@@ -72,7 +86,7 @@ body { margin: 0; }
 .fabric section:not(#assistant) summary { cursor: pointer; padding-block: 10px; font-weight: 500; }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 8px; align-items: center; }
 
-.drop { border: 2px dashed #8a95ad; border-radius: 8px; padding: 20px; display: grid; gap: 10px; justify-items: start; }
+.drop { border: 2px dashed #8a95ad; border-radius: 8px; padding: 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; justify-items: start; }
 .drop.over { border-color: var(--blue); background: var(--wash); }
 .drop label { font-weight: 600; }
 
@@ -83,7 +97,7 @@ body { margin: 0; }
 .seal.ok { color: var(--pass); }
 .seal.bad { color: var(--fail); }
 
-.verdict { display: inline-block; font-weight: 700; font-size: 0.85rem; padding: 2px 10px; border-radius: 4px; border: 1px solid; }
+.verdict { display: inline-block; white-space: nowrap; font-weight: 700; font-size: 0.85rem; padding: 2px 10px; border-radius: 4px; border: 1px solid; }
 .verdict.pass { color: var(--pass); background: #e9f7ee; }
 .verdict.fail { color: var(--fail); background: #fdeceb; }
 .verdict.cannot { color: var(--cannot); background: #fff6e0; }
@@ -131,10 +145,45 @@ body { margin: 0; }
 #ledger .ledger-node { padding: 8px 0; overflow-wrap: anywhere; }
 #ledger .ledger-node .note { margin: 4px 0 0; }
 
+/* The team's graph: buttons placed over their lines, in the same 1010 x 440 space. */
+.graph { position: relative; min-width: 940px; aspect-ratio: 1010 / 440; }
+.graph svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.graph path { fill: none; stroke: #8a95ad; stroke-width: 1.5; }
+.graph path.used { stroke: var(--blue); stroke-width: 2; }
+.graph path.tip { fill: var(--blue); stroke: none; }
+.graph path.busy { stroke-dasharray: 7 6; animation: flow 0.7s linear infinite; }
+.graph text { font: 600 13px system-ui, sans-serif; fill: var(--muted); }
+@keyframes flow { to { stroke-dashoffset: -13; } }
+.fabric section:not(#assistant) .graph button { position: absolute; translate: -50% -50%; width: 13.4%; min-height: 60px; padding: 6px 8px; display: grid; align-content: center; gap: 2px; line-height: 1.25; font-size: 0.9rem; background: #fff; color: var(--ink); border: 1.5px solid #8a95ad; border-radius: 8px; }
+.fabric section:not(#assistant) .graph button:not([aria-pressed="true"]):hover:enabled { background: var(--wash); }
+.graph button small { font-weight: 500; font-size: 0.78rem; color: var(--muted); }
+.fabric section:not(#assistant) .graph button.busy { border-color: var(--blue); }
+.fabric section:not(#assistant) .graph button.pass { border-color: var(--pass); }
+.fabric section:not(#assistant) .graph button.fail { border-color: var(--fail); }
+.fabric section:not(#assistant) .graph button.cannot { border-color: var(--cannot); }
+.graph button.pass small { color: var(--pass); }
+.graph button.fail small { color: var(--fail); }
+.graph button.cannot small { color: var(--cannot); }
+.fabric section:not(#assistant) .graph button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+.graph button[aria-pressed="true"] small { color: #d5def8; }
+#team .cell .scores td { overflow-wrap: normal; }
+/* The graph and the step it opens are one panel. */
+#team .board { margin: 24px 0 0; padding: 12px; background: var(--wash); border: 1px solid var(--line); border-radius: 8px 8px 0 0; }
+#team-detail { margin-bottom: 24px; padding: 20px 24px; background: #fff; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 8px 8px; }
+#team-status { margin: 24px 0 0; font-weight: 600; }
+#team-status.pass { color: var(--pass); }
+#team-status.fail { color: var(--fail); }
+#team-status.cannot { color: var(--cannot); }
+#team-answer { margin: 6px 0 0; max-width: 48ch; font-size: 1.4rem; line-height: 1.4; text-wrap: pretty; }
+/* The challenge's stylesheet makes the chat 720 px tall, which hides the settings below it. */
+#agent-app.ns-composed-app [data-ns-slot="chat"] { height: min(720px, 70vh); min-height: 440px; }
+#team input[type="number"] { width: 90px; }
+
 @media (max-width: 760px) {
   .fabric > .masthead { padding-block: 40px 32px; }
-  .fabric > section { padding-block: 40px 28px; }
-  .fabric > .sections { gap: 14px; font-size: 0.95rem; }
+  .ask { grid-template-columns: minmax(0, 1fr); }
+  .answer { padding: 20px 16px; }
+  .answer li { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .scores { min-width: 720px; }
   .scores caption { position: sticky; left: 0; max-width: calc(100vw - 32px); }
   .capsule { padding: 16px; }
@@ -143,4 +192,10 @@ body { margin: 0; }
   .actions > :is(input, select, button) { flex: 1 1 100%; }
   .scores .actions > button { flex: none; }
 }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .graph path.busy { animation: none; } }
+
+.agent-desk { margin-block: 24px; border-top: 3px solid var(--blue); padding-block: 12px; }
+.agent-desk article { border-top: 1px solid var(--line); margin-top: 20px; padding-block: 14px; overflow-wrap: anywhere; }
+.handoff-grid { display: grid; grid-template-columns: 1fr 1.4fr 1fr; gap: 16px; background: var(--wash); margin-block: 12px; padding: 16px; font-size: .91rem; }
+.handoff-grid b { color: var(--blue-deep); }
+@media(max-width: 760px) { .handoff-grid { grid-template-columns: minmax(0,1fr); } }

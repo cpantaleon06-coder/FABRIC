@@ -35,7 +35,7 @@ export function siteOrigin(value) {
 }
 
 // Cloudflare Pages sends CORS on every file: take it off, then allow only the public agent files.
-export const headersFile = (cors) => "/*\n  ! Access-Control-Allow-Origin\n" + cors.map((f) => `/${f}\n  Access-Control-Allow-Origin: *\n`).join("") + WORKER;
+export const headersFile = (cors) => "/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n  Permissions-Policy: camera=(), microphone=(), geolocation=()\n  ! Access-Control-Allow-Origin\n" + cors.map((f) => `/${f}\n  Access-Control-Allow-Origin: *\n`).join("") + WORKER;
 
 const networks = (dir) => readdirSync(dir).filter((f) => f.endsWith(".network.json"));
 
@@ -67,7 +67,11 @@ export async function prepare({ web, partner, dist, partnerDir, out, capsules = 
   cpSync(path.join(ROOT, "apps/web/model-service.js"), path.join(webOut, "_worker.js"));
   writeFileSync(path.join(webOut, "_routes.json"), JSON.stringify({ version: 1, include: ["/api/*"], exclude: [] }) + "\n");
   // Read by Wrangler from this folder and not published: it gives the service its model binding.
-  writeFileSync(path.join(out, "wrangler.json"), JSON.stringify({ name: new URL(webOrigin).hostname.split(".")[0], pages_build_output_dir: "./web", compatibility_date: "2026-12-01", ai: { binding: "AI" } }, null, 2) + "\n");
+  const db = process.env.FABRIC_QUOTA_DB_ID;
+  if (db && !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(db)) throw new Error("Invalid FABRIC_QUOTA_DB_ID");
+  if (process.env.FABRIC_REQUIRE_QUOTA === "1" && !db) throw new Error("Missing FABRIC_QUOTA_DB_ID");
+  const quota = db ? {d1_databases:[{binding:"QUOTA", database_id:db, database_name:"fabric-quota"}], vars:{REQUIRE_QUOTA:"1"}} : {};
+  writeFileSync(path.join(out, "wrangler.json"), JSON.stringify({ name: new URL(webOrigin).hostname.split(".")[0], pages_build_output_dir: "./web", compatibility_date: "2026-12-01", ai: { binding: "AI" }, ...quota }, null, 2) + "\n");
 
   const network = JSON.parse(readFileSync(path.join(webOut, "fabric_bench.network.json"), "utf8"));
   const digest = await networkDigest(network);

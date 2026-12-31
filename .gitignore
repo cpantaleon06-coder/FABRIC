@@ -31,3 +31,16 @@ submission/
 !/CHANGELOG.md
 !/CONTRIBUTING.md
 !/ROADMAP.md
+
+# Share only the two Fabric project skills. Local agent settings remain private.
+!/.agents/skills/fabric-check/SKILL.md
+!/.claude/
+.claude/*
+!/.claude/skills/
+.claude/skills/*
+!/.claude/skills/fabric-check/
+.claude/skills/fabric-check/*
+!/.claude/skills/fabric-check/SKILL.md
+/.fabric/
+# Offline audit caches
+audit/__pycache__/

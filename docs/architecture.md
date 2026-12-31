@@ -24,7 +24,7 @@ actually performed. FABRIC answers each of these with a separate, recorded resul
 | Execution-assurance component | `packages/exec` (`@fabric/exec`) | The product. Inspection, requirements, compatibility, envelopes, runtime contract and registry, lifecycle, event log, verification, provenance, receipts and their signatures, discovery. |
 | Capsule system | `packages/core` (`@fabric/core`) | Complementary. Work capsules and their seal, exams graded by fixed code, the run loop, passports, teams, credit and the ledger. `@fabric/exec` uses its hashing, canonical JSON and exams. |
 | Browser runtime | `vendor/agentic-web/runtime/` (copied to each site's `/runtime/` at build) | The official Open Agentic Web runtime, vendored once and unchanged (commit and provenance in `SOURCE.md`). It runs networks in a site's page and asks for consent before each partner call. FABRIC never edits it. |
-| Applications | `apps/web/src`, `apps/partner`, `bench`, `e2e` | Demonstrations and checks. The web app renders what the packages return (*Run and verify*, *Discover*, capsules, ledger, passport); it holds the page's consent gate (`gate.ts`), and the workspaces, with their signing keys and saved runs, in IndexedDB. The partner is a second site on its own origin. |
+| Applications | `apps/web/src`, `apps/partner`, `bench`, `e2e` | Demonstrations and checks. The web app renders what the packages return (*Run and verify*, *Find agents*, capsules, ledger, passport); it holds the page's consent gate (`gate.ts`), and the workspaces, with their signing keys and saved runs, in IndexedDB. The partner is a second site on its own origin. |
 
 ### `@fabric/exec`
 
@@ -118,11 +118,13 @@ the same execution-assurance layer.
 | --- | --- | --- |
 | `fabric_bench` | Kestrel Parts (`apps/web`) | The main network. Inspection finds its site actions and its partner, so it needs `http.origin` on top of `network.execute` and `site.actions`. On the official runtime it runs with restrictions: the partner must be in `allowed_peers`, and the visitor agrees on a consent card (once, or always for that partner) before it is contacted. Fabric's own engine reports it as `INCOMPATIBLE` instead of running it. The exams run on this network. |
 | `fabric_desk` | Kestrel Parts (`apps/web`) | The same assistant without the partner call: a second capability profile. `pnpm networks` makes its file from `fabric_bench`, and a test fails if the two drift apart. Both runtimes can run it, so the compatibility matrix shows the difference between the two networks and between the two runtimes. |
+| `kestrel_finance`, `kestrel_legal`, `kestrel_research` | Kestrel Parts (`apps/web`) | The specialists of the agent team, one agent each with only the tools of its task (`docs/team.md`). `pnpm networks` makes them too |
 | `ostrava_belts` | Ostrava Belts (`apps/partner`) | The independent partner. It supplies the lead-time capability through its own action, which runs in its own bridge frame on its own origin. It never sees the visitor's chat, the main site's instructions or the key. Seen from Kestrel Parts, its network is another origin's, so both runtimes refuse to run it there (`ORIGIN_BLOCKED`): it is reached as a partner. |
 
-The story, in the order the page shows it:
+The first screen (`Quick.tsx`) runs one exam and words its result plainly; the other tools stay closed
+below it (`Tool.tsx`). The whole story, step by step:
 
-1. **Discover** a site and read what it publishes, each other origin only after you allow it.
+1. **Find** a site and read what it publishes, each other origin only after you allow it.
 2. **Inspect** a network in *Run and verify*: hashes, agents, site tools, partners.
 3. **Check compatibility**: `fabric_bench` needs the partner, so one runtime runs it under
    restrictions and the other reports that it cannot; `fabric_desk` runs on both.
