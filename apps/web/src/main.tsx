@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
+import type { Capsule } from "@fabric/core";
 import "../../partner/assistant.css"; // the challenge's own stylesheet, unchanged; fabric.css sets its colors
 import { CapsulePanel } from "./CapsulePanel.tsx";
 import { Discovery } from "./Discovery.tsx";
@@ -18,7 +19,8 @@ function App() {
   const [startupFailed, setStartupFailed] = useState(false);
   const [target, setTarget] = useState<{ url: string; at: number } | null>(null);
 
-  const [saved, setSaved] = useState(0); // runs the team saved, so Run and verify lists them
+  const [saved, setSaved] = useState(0); // runs another section saved, so the tools list them
+  const [sent, setSent] = useState<{ capsule: Capsule } | null>(null); // the example file, for Check a file
 
   useEffect(() => { if (location.hash) openTool(location.hash.slice(1)); }, []); // a link to one tool opens it
 
@@ -43,12 +45,7 @@ function App() {
 
   return (
     <main className="fabric">
-      <header className="masthead">
-        <h1>Fabric</h1>
-        <p className="lead">An AI agent gave an answer. Check it yourself.</p>
-        <p>Pick a question for the agent of Kestrel Parts, an example shop with made-up data. Fixed rules check its answer, not another AI.</p>
-      </header>
-      <Workbench engine={engine} startupFailed={startupFailed} target={target} saved={saved}>
+      <Workbench engine={engine} startupFailed={startupFailed} target={target} saved={saved} onOpen={(capsule) => setSent({ capsule })} onSaved={() => setSaved((n) => n + 1)}>
         <h2 className="more">More tools</h2>
         <Tool id="assistant" title="Ask the assistant" about="Chat with the shop's agent, or choose another AI model.">
           <p>
@@ -70,7 +67,7 @@ function App() {
           </div>
         </Tool>
         <Team engine={engine} startupFailed={startupFailed} onSaved={() => setSaved((n) => n + 1)} />
-        <CapsulePanel engine={engine} startupFailed={startupFailed} />
+        <CapsulePanel engine={engine} startupFailed={startupFailed} sent={sent} saved={saved} />
         <Discovery onInspect={(url) => setTarget({ url, at: Date.now() })} />
         <Passport />
         <WorkspaceBar engine={engine} />

@@ -5,7 +5,7 @@ import { CannotRerun, networkRef, rerunOnMyModel, siteNetworks, type SiteNetwork
 import { download as save } from "./download.ts";
 import type { Entry } from "./store.ts";
 import { modelDestination, workspace } from "./workspace.ts";
-import { Tool } from "./Tool.tsx";
+import { openTool, Tool } from "./Tool.tsx";
 
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
 const short = (digest: string) => digest.replace("sha256:", "").slice(0, 12);
@@ -171,7 +171,8 @@ function CapsuleCard({ entry, engine, startupFailed, networks, onChange }: { ent
   );
 }
 
-export function CapsulePanel({ engine, startupFailed }: { engine: any; startupFailed: boolean }) {
+// sent: a file another section opens here, imported like any other. saved: changes when another section saves a run.
+export function CapsulePanel({ engine, startupFailed, sent, saved }: { engine: any; startupFailed: boolean; sent: { capsule: Capsule } | null; saved: number }) {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [messages, setMessages] = useState<string[]>([]);
   const [dragging, setDragging] = useState(false);
@@ -179,7 +180,12 @@ export function CapsulePanel({ engine, startupFailed }: { engine: any; startupFa
   const [networks, setNetworks] = useState<SiteNetwork[] | string>("Reading this site's networks…");
   useEffect(() => { siteNetworks().then(setNetworks).catch((e) => setNetworks(`This site's networks could not be read (${e.message}). Reload this page to try again.`)); }, []);
   const refresh = () => workspace.listCapsules().then(setEntries).catch((e) => setMessages([`Could not read saved capsules: ${e.message}`]));
-  useEffect(() => void refresh(), []);
+  useEffect(() => void refresh(), [saved]);
+  useEffect(() => {
+    if (!sent) return;
+    importFiles([new File([JSON.stringify(sent.capsule)], `${sent.capsule.id}.capsule.json`)]);
+    openTool("capsules");
+  }, [sent]);
 
   // Each file is untrusted: size limit, JSON parse, schema, then the seal.
   async function importFiles(files: FileList | File[]) {

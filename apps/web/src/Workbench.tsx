@@ -1,12 +1,13 @@
 // The execution workbench: runtime explorer, artifact inspector, execution monitor, result
 // verification and receipt explorer. All logic lives in @fabric/exec; this file renders it.
-import { EXAMS, sha256 } from "@fabric/core";
+import { EXAMS, sha256, type Capsule } from "@fabric/core";
 import {
   browserRuntime, buildReceipt, directRuntime, keyIdOf, publicKeyOf, signReceipt, compatibilityReport, evaluateCompatibility, examValidator, inspectArtifact, referentialIntegrity, requirementsOf, RuntimeRegistry,
   lastStatus, peersOf, runLifecycle, verifyReceipt, verifyResult, type CompatibilityResult, type HumanReview, type Receipt, type Inspection, type LifecycleRun,
 } from "@fabric/exec";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { download } from "./download.ts";
+import { Explain, Limits } from "./Explain.tsx";
 import { fromRecord, toRecord, type ExecutionRecord, type RunMeta, type SavedRun } from "./executions.ts";
 import { gate } from "./gate.ts";
 import { Quick } from "./Quick.tsx";
@@ -26,8 +27,9 @@ const save = (run: LifecycleRun, meta: RunMeta) => workspace.putExecution(toReco
 const remember = (s: Settings) => workspace.saveSettings(s).catch(() => {}); // a pick that cannot be saved still works
 
 // target: a manifest picked in Discover, inspected here when it changes. saved: changes when another section saves a run.
-// children: the other tools, shown between the first screen and this one, the most technical.
-export function Workbench({ engine, startupFailed, target, saved, children }: { engine: any; startupFailed: boolean; target?: { url: string; at: number } | null; saved?: number; children?: ReactNode }) {
+// children: the other tools, shown between the explanations and this one, the most technical.
+// onOpen and onSaved: the example file, opened in Check a file, or run on the visitor's agent.
+export function Workbench({ engine, startupFailed, target, saved, onOpen, onSaved, children }: { engine: any; startupFailed: boolean; target?: { url: string; at: number } | null; saved?: number; onOpen: (c: Capsule) => void; onSaved: () => void; children?: ReactNode }) {
   const base = new URL("./", document.baseURI).href;
   const registry = useMemo(() => {
     const r = new RuntimeRegistry();
@@ -54,6 +56,7 @@ export function Workbench({ engine, startupFailed, target, saved, children }: { 
   const [history, setHistory] = useState<ExecutionRecord[]>([]);
   const [running, setRunning] = useState(false);
   const [quick, setQuick] = useState<string | null>(null); // the first screen's last run, or "stopped"
+  const [live, setLive] = useState<LifecycleRun | null>(null); // that run while it works
   const [review, setReview] = useState<HumanReview["decision"]>("APPROVED");
   const [why, setWhy] = useState("");
   const [checked, setChecked] = useState<{ name: string; valid: boolean; problems: string[]; notes: string[] } | null>(null);
@@ -109,6 +112,7 @@ export function Workbench({ engine, startupFailed, target, saved, children }: { 
     const picked = simple ? { manifestUrl: base + "agent-manifest.json", networkName: "fabric_bench", runtimeId: "oaw-browser" } : { manifestUrl, networkName, runtimeId };
     if (simple) { setManifestUrl(picked.manifestUrl); setNetworkName(picked.networkName); setRuntimeId(picked.runtimeId); }
     setQuick(null);
+    setLive(null);
     const exam = EXAMS.find((e) => e.id === examId)!;
     setRunning(true);
     setChecked(null);
@@ -133,7 +137,7 @@ export function Workbench({ engine, startupFailed, target, saved, children }: { 
           onConsent: async ({ origin, text }) => (window.confirm(`Allow this page to contact ${origin}? It will receive only: "${text.slice(0, 140)}"`) ? "allow" : "decline"),
         },
         validators: [examValidator(exam), referentialIntegrity],
-        onEvent: (x) => { live = x; snapshot(); setRun({ ...x, meta }); },
+        onEvent: (x) => { live = x; snapshot(); setLive({ ...x }); setRun({ ...x, meta }); },
       });
       clearInterval(timer);
       const ended: SavedRun = { ...r, receipt: await sign(r.receipt), meta: { ...meta, completed_at: new Date().toISOString() } };
@@ -196,7 +200,9 @@ export function Workbench({ engine, startupFailed, target, saved, children }: { 
 
   return (
     <>
-    <Quick engine={engine} startupFailed={startupFailed} examId={examId} onPick={pickExam} onRun={() => execute(true)} running={running} run={run?.execution_id === quick ? run : null} stopped={quick === "stopped"} />
+    <Quick engine={engine} startupFailed={startupFailed} examId={examId} onPick={pickExam} onRun={() => execute(true)} running={running} run={run?.execution_id === quick ? run : null} stopped={quick === "stopped"} live={live} />
+    <Explain engine={engine} busy={running} onTry={(id) => { pickExam(id); document.getElementById("quick")!.scrollIntoView(); }} onOpen={onOpen} onSaved={onSaved} />
+    <div className="band tools">
     {children}
     <Tool id="workbench" title="Run and verify" about="For experts: every step, check and receipt.">
       <p>Choose an agent network, run one test on it, and see what the result proves and what it does not.</p>
@@ -344,6 +350,8 @@ export function Workbench({ engine, startupFailed, target, saved, children }: { 
         </details>
       ))}
     </Tool>
+    </div>
+    <Limits />
     </>
   );
 }

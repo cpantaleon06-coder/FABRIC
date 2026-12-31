@@ -98,7 +98,7 @@ in `.cache/judge/`.
 
 | | What you get |
 | --- | --- |
-| **First screen** | One question, one button, and the result in plain words. Every other tool is closed below it until you open it |
+| **First screen** | One question, one button, and a machine that shows the answer, what the rule wants and the result in plain words. Below it, answer in the agent's place, break the seal of a real capsule, and run its test on your own model. Every other tool is closed until you open it |
 | **Run and verify** | Inspect a network with its hashes pinned, see which runtime can run it, run it on the official runtime or on Fabric's own engine, verify the answer in six separate stages, and export a receipt signed by your workspace's key. `docs/exec.md` |
 | **Find agents** | Find agent sites from one URL or the challenge's public list, and read their networks, partners and passport. Each other origin is read only after you allow it. `docs/discovery.md` |
 | **Work capsules** | A piece of agent work with the check it must pass. Import one and see *Author says*, *Re-graded here* and *Your run*. If your run fails, pick a substitute model for one agent, and see the change before it runs. `docs/capsules.md` |

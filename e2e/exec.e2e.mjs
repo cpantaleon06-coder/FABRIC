@@ -117,7 +117,7 @@ try {
   await saveKey(first, `${WEB}#assistant`, KEY);
   await first.goto(`${WEB}?new`);
   await first.locator("#quick button:enabled").waitFor(); // the page is drawn and the agent is ready
-  check("a new visitor sees one question, one button and every tool closed", (await first.locator("details.tool").count()) === 8 && (await first.locator("details.tool[open]").count()) === 0 && (await first.locator("button:visible").count()) === 1);
+  check("a new visitor sees one question, one button and every tool closed", (await first.locator("details.tool").count()) === 8 && (await first.locator("details.tool[open]").count()) === 0 && (await first.locator("#quick button:visible").count()) === 1);
   await ask.click();
   const result = first.locator("#quick-result");
   await result.waitFor({ timeout: 60000 });
@@ -131,6 +131,32 @@ try {
   await result.getByText("Wrong", { exact: true }).waitFor({ timeout: 60000 });
   const wrongText = await result.innerText();
   check("a wrong answer is never shown as correct", !/Correct/.test(wrongText) && /costs 1 cent\./.test(wrongText), wrongText.replace(/\s+/g, " "));
+
+  // The explanations work with the real rule, the real seal and the visitor's own model.
+  const play = first.locator("#play");
+  const failsAt = [];
+  for (const cents of ["4200", "4250", "4300"]) { await first.locator("#play-price").fill(cents); failsAt.push(await play.locator(".machine.fail").count()); }
+  check("answering for the agent, only the exact price passes the rule", failsAt.join() === "1,0,1" && (await play.locator(".machine.fail").count()) === 1);
+  await play.getByLabel("Say nothing").check();
+  check("no answer is not shown as a wrong answer", (await play.locator(".machine.cannot").count()) === 1);
+  const file = first.locator("#file");
+  await file.getByText("Seal intact.").waitFor();
+  await file.getByRole("button", { name: "Change the price to 10 euros" }).click();
+  await file.getByText("Seal broken").waitFor();
+  check("a changed file breaks its seal, fails its own test and cannot be run", (await file.locator("article").nth(1).locator(".verdict.fail").count()) === 1 && (await file.getByRole("button", { name: "Put the real price back first" }).isDisabled()));
+  await file.getByRole("button", { name: "Put the real price back", exact: true }).click();
+  await file.getByRole("button", { name: "Run it with my agent" }).click();
+  await file.getByText("It worked for them and not for you.").waitFor({ timeout: 60000 });
+  wrong = false;
+  await file.getByRole("button", { name: "Run it again" }).click();
+  await file.getByText("Both agents get the same result.").waitFor({ timeout: 60000 });
+  check("the example file runs on the visitor's agent, and the two results are compared as they are", true);
+  await file.getByRole("button", { name: "see this one in full" }).click();
+  await first.locator("#capsules .capsule").waitFor();
+  check("the same file opens in Check a file with the visitor's run", /Your result agrees with the author's/.test(await first.locator("#capsules .capsule").innerText()));
+  await first.getByRole("button", { name: "Test the secret" }).click();
+  check("a use case picks its question on the first screen", (await first.locator("#quick-pick").inputValue()) === "E5-sensitive");
+  check("the whole page still fits a phone", await first.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 } catch (error) {
   console.log("ERROR", error.message.split("\n")[0]);
   fail();
