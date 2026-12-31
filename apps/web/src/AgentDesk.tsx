@@ -1,8 +1,7 @@
 import { useState } from "react";
-import type { ExecutionRecord } from "./executions.ts";
+import { resultOf, type ExecutionRecord } from "./executions.ts";
 import { handoff } from "./handoff.ts";
 import { Deep } from "./Tool.tsx";
-import { resultOf } from "./Workbench.tsx";
 
 function describe(r: ExecutionRecord) {
   const events = r.receipt?.events ?? r.events;
