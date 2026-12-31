@@ -32,7 +32,7 @@ function App() {
       .then(({ engine }) => {
         setEngine(engine);
         const needsKey = !engine.mockLLM && !engine.publisherFundedLLM && (!engine.byokKey || engine.byokKey === "demo");
-        setStatus(needsKey ? "Add your AI provider key in AI model settings below. It stays in this browser." : "Assistant connected.");
+        setStatus(needsKey ? "Add your AI provider key in the settings below. It stays in this browser." : "Assistant connected.");
       })
       .catch((error) => {
         console.error("Assistant startup failed", error);
@@ -46,35 +46,35 @@ function App() {
       <header className="masthead">
         <h1>Fabric</h1>
         <p className="lead">An AI agent gave an answer. Check it yourself.</p>
-        <p>Ask the agent of <strong>Kestrel Parts</strong>, an example shop with made-up data. Fixed rules check the answer, not another AI.</p>
+        <p>Pick a question for the agent of Kestrel Parts, an example shop with made-up data. Fixed rules check its answer, not another AI.</p>
       </header>
-      <Workbench engine={engine} startupFailed={startupFailed} target={target} saved={saved} />
-      <h2 className="more">More tools</h2>
-      <Tool id="assistant" title="Ask the assistant" about="Chat with the shop's agent, and choose the AI model.">
-        <p>
-          It answers from the shop's own made-up data. Ask when part LM-330 can arrive and it asks <strong>Ostrava Belts</strong>,
-          another site, after you agree.
-        </p>
-        {engine && <p className="assistant-note">
-          {engine?.publisherFundedLLM
-            ? "No key needed: this site pays for the model. Your messages and this page's data go through this site's own service to Cloudflare Workers AI. With your own key, they go to the AI provider you choose in the settings below."
-            : "Your messages and this page's data go to the AI provider you choose in the settings below, with your own key."}
-        </p>}
-        <p id="assistant-status" role="status">{status}</p>
-        <div id="agent-app">
-          <div data-ns-slot="header"></div>
-          <div className="assistant-panels">
-            <div data-ns-slot="chat"></div>
-            <div data-ns-slot="agents"></div>
+      <Workbench engine={engine} startupFailed={startupFailed} target={target} saved={saved}>
+        <h2 className="more">More tools</h2>
+        <Tool id="assistant" title="Ask the assistant" about="Chat with the shop's agent, or choose another AI model.">
+          <p>
+            It knows the shop's made-up data. Ask when part LM-330 can arrive: if you agree, it asks <strong>Ostrava Belts</strong>, another site.
+          </p>
+          {engine && <p className="note">
+            {engine?.publisherFundedLLM
+              ? "No key needed: this site pays for the model. Your messages and this page's data go through this site's own service to Cloudflare Workers AI. With your own key, they go to the provider you choose below."
+              : "Your messages and this page's data go to the AI provider you choose below, with your own key."}
+          </p>}
+          <p id="assistant-status" role="status">{status}</p>
+          <div id="agent-app">
+            <div data-ns-slot="header"></div>
+            <div className="assistant-panels">
+              <div data-ns-slot="chat"></div>
+              <div data-ns-slot="agents"></div>
+            </div>
+            <div data-ns-slot="settings"></div>
           </div>
-          <div data-ns-slot="settings"></div>
-        </div>
-      </Tool>
-      <Team engine={engine} startupFailed={startupFailed} onSaved={() => setSaved((n) => n + 1)} />
-      <CapsulePanel engine={engine} startupFailed={startupFailed} />
-      <Discovery onInspect={(url) => setTarget({ url, at: Date.now() })} />
-      <Passport />
-      <WorkspaceBar engine={engine} />
+        </Tool>
+        <Team engine={engine} startupFailed={startupFailed} onSaved={() => setSaved((n) => n + 1)} />
+        <CapsulePanel engine={engine} startupFailed={startupFailed} />
+        <Discovery onInspect={(url) => setTarget({ url, at: Date.now() })} />
+        <Passport />
+        <WorkspaceBar engine={engine} />
+      </Workbench>
     </main>
   );
 }

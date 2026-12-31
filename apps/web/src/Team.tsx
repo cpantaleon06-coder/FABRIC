@@ -143,13 +143,13 @@ export function Team({ engine, startupFailed, onSaved }: { engine: any; startupF
   const networks = [...new Set([...QUOTE.tasks.map((t) => t.network), QUOTE.reviewer])];
 
   return (
-    <Tool id="team" title="Agent team" about="Three agents share one job, and code checks every fact.">
+    <Tool id="team" title="Agent team" about="Three agents share one job. Code checks every fact.">
       <p>
-        <strong>{QUOTE.goal}</strong> Three agents work at the same time, each with only the tools of its task. Fixed code hands out the
-        work and checks every fact against the shop's own record. A fact that does not match goes to an independent reviewer.
+        <strong>{QUOTE.goal}</strong> Three agents work at the same time, each with only the tools of its task. Fixed code checks every
+        fact against the shop's own record. If one does not match, an independent agent does the task again.
       </p>
       <div className="actions">
-        <label htmlFor="team-budget">Shared budget, in model calls</label>
+        <label htmlFor="team-budget">Shared budget (model calls)</label>
         <input id="team-budget" type="number" min={2} max={60} step={1} value={budget} disabled={running || started} onChange={(e) => setBudget(e.target.valueAsNumber)} />
         {running ? <button onClick={() => stop.current?.abort()}>Stop the team</button>
           : a?.status === "INCOMPLETE" ? <button disabled={!engine} onClick={() => go(false)}>Resume the team</button>

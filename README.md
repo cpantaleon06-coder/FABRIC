@@ -161,4 +161,6 @@ docs            architecture, exec, capsules, discovery, workspaces, performance
 Apache 2.0, see `LICENSE`. The runtime comes from
 [agentic-web](https://github.com/cognizant-ai-labs/agentic-web) and its base
 [nsdeploy](https://github.com/cognizant-ai-lab/nsdeploy), both Apache 2.0. The passport uses the
-[NANDA AgentFacts schema](https://github.com/projnanda/agentfacts-format).
+[NANDA AgentFacts schema](https://github.com/projnanda/agentfacts-format). The page's typeface is
+[Manrope](https://github.com/googlefonts/manrope), under the SIL Open Font License 1.1
+(`apps/web/src/fonts/OFL.txt`).

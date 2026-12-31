@@ -35,10 +35,10 @@ export function Ledger({ capsules }: { capsules: Capsule[] }) {
   const t = ledgerTotals(capsules);
   const tokens = t.prompt_tokens + t.completion_tokens;
   return (
-    <Tool id="ledger" title="History" about="Where each checked file came from, and what it cost.">
+    <Tool id="ledger" title="History" about="Where each file came from, and what it cost.">
       <p>
-        Every capsule in this workspace, as family trees. A re-run is a child of the capsule it re-runs, and a repair is a child of
-        the run it repairs. The link is part of each capsule's seal, so the tree is read from the capsules alone.
+        Every capsule in this workspace, as a family tree. A re-run or a repair sits under the capsule it came from. That link is part of
+        each capsule's seal.
       </p>
       {t.capsules === 0 ? (
         <p className="note">No capsules yet. Import one in Check a file; your runs and repairs of it appear here too.</p>

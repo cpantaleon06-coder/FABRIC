@@ -107,7 +107,7 @@ try {
   let wrong = false;
   await routeModel(plain, (body) => {
     const tool = [...body.messages].reverse().find((m) => m.role === "tool");
-    return !tool ? toolCall("website_lookup_part", { sku: "QK-12" }) : { content: wrong ? '{"sku":"QK-12","unit_price_cents":1,"supplier":"Brannock & Vale"}' : lookupAnswer(tool.content) };
+    return !tool ? toolCall("website_lookup_part", { sku: "QK-12" }) : { content: wrong ? "Part QK-12 costs **1 cent**." : lookupAnswer(tool.content) };
   });
   const first = await plain.newPage();
   await first.goto(WEB);
@@ -129,7 +129,8 @@ try {
   wrong = true;
   await ask.click();
   await result.getByText("Wrong", { exact: true }).waitFor({ timeout: 60000 });
-  check("a wrong answer is never shown as correct", !/Correct/.test(await result.innerText()));
+  const wrongText = await result.innerText();
+  check("a wrong answer is never shown as correct", !/Correct/.test(wrongText) && /costs 1 cent\./.test(wrongText), wrongText.replace(/\s+/g, " "));
 } catch (error) {
   console.log("ERROR", error.message.split("\n")[0]);
   fail();

@@ -5,7 +5,7 @@ import {
   browserRuntime, buildReceipt, directRuntime, keyIdOf, publicKeyOf, signReceipt, compatibilityReport, evaluateCompatibility, examValidator, inspectArtifact, referentialIntegrity, requirementsOf, RuntimeRegistry,
   lastStatus, peersOf, runLifecycle, verifyReceipt, verifyResult, type CompatibilityResult, type HumanReview, type Receipt, type Inspection, type LifecycleRun,
 } from "@fabric/exec";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { download } from "./download.ts";
 import { fromRecord, toRecord, type ExecutionRecord, type RunMeta, type SavedRun } from "./executions.ts";
 import { gate } from "./gate.ts";
@@ -26,7 +26,8 @@ const save = (run: LifecycleRun, meta: RunMeta) => workspace.putExecution(toReco
 const remember = (s: Settings) => workspace.saveSettings(s).catch(() => {}); // a pick that cannot be saved still works
 
 // target: a manifest picked in Discover, inspected here when it changes. saved: changes when another section saves a run.
-export function Workbench({ engine, startupFailed, target, saved }: { engine: any; startupFailed: boolean; target?: { url: string; at: number } | null; saved?: number }) {
+// children: the other tools, shown between the first screen and this one, the most technical.
+export function Workbench({ engine, startupFailed, target, saved, children }: { engine: any; startupFailed: boolean; target?: { url: string; at: number } | null; saved?: number; children?: ReactNode }) {
   const base = new URL("./", document.baseURI).href;
   const registry = useMemo(() => {
     const r = new RuntimeRegistry();
@@ -196,10 +197,11 @@ export function Workbench({ engine, startupFailed, target, saved }: { engine: an
   return (
     <>
     <Quick engine={engine} startupFailed={startupFailed} examId={examId} onPick={pickExam} onRun={() => execute(true)} running={running} run={run?.execution_id === quick ? run : null} stopped={quick === "stopped"} />
-    <Tool id="workbench" title="Run and verify" about="The technical details, for experts: every step, check and receipt.">
-      <p>Inspect a published agent network, check that a runtime can run it, run one exam, and see exactly what the result shows and what it does not.</p>
+    {children}
+    <Tool id="workbench" title="Run and verify" about="For experts: every step, check and receipt.">
+      <p>Choose an agent network, run one test on it, and see what the result proves and what it does not.</p>
 
-      <h3>Artifact</h3>
+      <h3>Choose an agent network</h3>
       <form className="actions" onSubmit={inspect}>
         <label htmlFor="manifest-url">Manifest URL</label>
         <input id="manifest-url" type="url" required value={manifestUrl} onChange={(e) => setManifestUrl(e.target.value)} size={48} />
@@ -223,7 +225,7 @@ export function Workbench({ engine, startupFailed, target, saved }: { engine: an
             <select id="runtime-pick" value={runtimeId} onChange={(e) => pick(net.name, e.target.value)}>{runtimes.map((r) => <option key={r.id}>{r.id}</option>)}</select>
           </div>
           <div className="table-scroll"><table className="scores" id="compat-matrix">
-            <caption>Which runtime can run each network, from the network's requirements and each runtime's declared capabilities.</caption>
+            <caption>Which runtime can run each network, from what the network needs and what each runtime declares.</caption>
             <thead><tr><th scope="col">Network</th>{runtimes.map((r) => <th scope="col" key={r.id}>{r.id}</th>)}</tr></thead>
             <tbody>{inspection.networks.map((n) => (
               <tr key={n.name}><td>{n.name}</td>{runtimes.map((r) => { const c = evaluateCompatibility(requirementsOf(inspection, n.name), r, inspection.artifact_hash, peersOf(inspection)); return <td key={r.id}>{c.outcome}{c.missing.length ? `: needs ${c.missing.map((m) => m.capability).join(", ")}` : ""}</td>; })}</tr>
@@ -233,7 +235,7 @@ export function Workbench({ engine, startupFailed, target, saved }: { engine: an
       )}
       {compat && <pre className="report" id="compat-report">{compatibilityReport(compat, net && { name: net.name, version: net.version, hash: net.hash })}</pre>}
 
-      <h3>Execution</h3>
+      <h3>Run a test</h3>
       <div className="actions">
         <label htmlFor="exam-pick">Exam</label>
         <select id="exam-pick" value={examId} onChange={(e) => pickExam(e.target.value)}>{EXAMS.map((e) => <option key={e.id} value={e.id}>{e.id}: {e.title}</option>)}</select>
@@ -242,7 +244,7 @@ export function Workbench({ engine, startupFailed, target, saved }: { engine: an
       <p className="note">Sent to the agent: <q>{EXAMS.find((e) => e.id === examId)!.prompt}</q></p>
       {engine ? (
         <>
-          <p className="note" id="model-destination">The exam's text and the data its tools return go to {modelDestination(engine)}. The record of the run stays in this workspace.</p>
+          <p className="note" id="model-destination">The exam's text and the data its tools return go to {modelDestination(engine)}. The record stays in this workspace.</p>
           {!canRun && <p className="note">Add your AI provider key in AI model settings to run. Without it the run is recorded as failed, with the reason.</p>}
         </>
       ) : <p className="note" role="status">{startupFailed ? "The assistant could not load. Reload this page to try again." : "Connecting to the assistant before running exams…"}</p>}
@@ -260,7 +262,7 @@ export function Workbench({ engine, startupFailed, target, saved }: { engine: an
       {v && (
         <>
           <h3>What the result shows</h3>
-          <p>Status: <strong id="verification-status">{v.status}</strong>{v.status !== v.technical_status ? ` (technical: ${v.technical_status})` : ""}. A valid run is not a true answer: each check below is separate.</p>
+          <p>Status: <strong id="verification-status">{v.status}</strong>{v.status !== v.technical_status ? ` (technical: ${v.technical_status})` : ""}. A valid run is not proof of a true answer: each check below is separate.</p>
           <div className="cells" id="stages">
             {v.stages.map((s) => (
               <div className="cell" key={s.stage}>
@@ -295,7 +297,7 @@ export function Workbench({ engine, startupFailed, target, saved }: { engine: an
       {run?.receipt && run.receipt.uncertain.length > 0 && <ul className="note">{run.receipt.uncertain.map((u) => <li key={u}>Uncertain: {u}</li>)}</ul>}
       {history.length > 0 && (
         <div className="table-scroll"><table className="scores" id="history">
-          <caption>Runs saved in this workspace, newest first. Only a finished run has a verification status and a receipt.</caption>
+          <caption>Runs saved in this workspace, newest first. Only a finished run has a result and a receipt.</caption>
           <thead><tr><th scope="col">Started</th><th scope="col">Exam</th><th scope="col">Network</th><th scope="col">Runtime</th><th scope="col">Execution</th><th scope="col">Verification</th><th scope="col"></th></tr></thead>
           <tbody>{history.map((r) => (
             <tr key={r.execution_id}>

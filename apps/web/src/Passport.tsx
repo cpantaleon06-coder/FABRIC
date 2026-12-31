@@ -12,14 +12,14 @@ export function Passport() {
   const scores: any[] = p.fabric?.scores ?? [];
   const titles: Record<string, string> = Object.fromEntries((p.fabric?.exams ?? []).map((e: any) => [e.id, e.title]));
   return (
-    <Tool id="passport" title="Agent scores" about="How the shop's agent did in its tests, model by model.">
+    <Tool id="passport" title="Agent scores" about="How the shop's agent did in its tests.">
       <p>
         {p.label}: {p.description} Version {p.version}. The fields follow NANDA AgentFacts (<a href="agent-facts.json">agent-facts.json</a>).
-        There is no overall score: each one below is for one model and one task type.
+        There is no overall score: each one is for one model and one task.
       </p>
       {scores.length ? (
         <div className="table-scroll"><table className="scores">
-          <caption>Scores from sealed capsules whose own output re-grades to the claimed verdict. Each exam is published with its digest, so another site can tell whether its fixed code grades the same exam.</caption>
+          <caption>Each score comes from sealed capsules, graded again by fixed code. Every exam is published with its digest, so another site can tell if it grades the same one.</caption>
           <thead><tr><th scope="col">Task</th><th scope="col">Model</th><th scope="col">Pass</th><th scope="col">Fail</th><th scope="col">Cannot check</th><th scope="col">Fingerprint</th></tr></thead>
           <tbody>
             {scores.map((s) => (

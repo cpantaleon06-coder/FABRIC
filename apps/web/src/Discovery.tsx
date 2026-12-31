@@ -97,11 +97,11 @@ export function Discovery({ onInspect }: { onInspect: (manifestUrl: string) => v
   const rows = list ?? [];
   const read = rows.map((s) => probes[siteBase(s.url)]).filter((p): p is SiteProbe => !!p && p !== "checking");
   return (
-    <Tool id="discovery" title="Find agents" about="See which sites have an AI agent, and what each one publishes.">
-      <p>Check a site to see its agents and which of its tests Fabric can grade. Fabric only reads public files; it runs nothing a site serves.</p>
+    <Tool id="discovery" title="Find agents" about="See which sites have an AI agent.">
+      <p>See the agents of a site and which of its tests Fabric can grade. Fabric only reads public files. It runs nothing a site serves.</p>
       <div className="table-scroll">
       <table className="scores" id="discovery-table">
-        <caption>Sites checked from this page. Scores in a passport are what the author says; import their capsules to re-grade them.</caption>
+        <caption>Sites checked from this page. Their scores are what the author says: import their capsules to grade them again.</caption>
         <thead><tr><th scope="col">Site</th><th scope="col">Manifest</th><th scope="col">Networks</th><th scope="col">Passport</th><th scope="col">Exams</th><th scope="col"></th></tr></thead>
         <tbody>
           <ProbeRow name="This site" url={home} probe={mine} onCheck={() => check(home)} onInspect={onInspect} />

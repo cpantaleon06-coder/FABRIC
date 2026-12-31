@@ -206,10 +206,10 @@ export function CapsulePanel({ engine, startupFailed }: { engine: any; startupFa
 
   return (
     <>
-    <Tool id="capsules" title="Check a file" about="Got work from someone else's agent? See if it holds up here.">
+    <Tool id="capsules" title="Check a file" about="Did someone send you their agent's work? See if it holds up.">
       <p>
-        The file is called a capsule: a piece of agent work with the check it must pass. Import one to see what its author claims, what the check's
-        fixed code says about the author's own output, and what you get when you run the check here.
+        This file is a capsule: an agent's work plus the check it must pass. Import one to compare three things: what its author says, what
+        the check says about the author's own output, and what you get when you run it here.
       </p>
       <div
         className={`drop ${dragging ? "over" : ""}`}
@@ -219,7 +219,7 @@ export function CapsulePanel({ engine, startupFailed }: { engine: any; startupFa
       >
         <label htmlFor="capsule-files">Import capsule files</label>
         <input id="capsule-files" ref={input} type="file" accept=".json,application/json" multiple onChange={(e) => { const files = e.target.files ? [...e.target.files] : []; e.target.value = ""; if (files.length) importFiles(files); }} />
-        <p className="note">or drop them here. They stay in this workspace, in this browser.</p>
+        <p className="note">Or drop them here. They stay in this browser.</p>
       </div>
       {messages.length > 0 && <ul className="messages" role="status">{messages.map((m, i) => <li key={i}>{m}</li>)}</ul>}
       {entries.map((e) => <CapsuleCard key={e.digest} entry={e} engine={engine} startupFailed={startupFailed} networks={networks} onChange={refresh} />)}

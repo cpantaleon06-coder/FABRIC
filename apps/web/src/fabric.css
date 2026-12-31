@@ -1,115 +1,139 @@
-/* Work-cloth blue for the masthead and actions; green, red and amber are kept for verdicts. */
+/* One typeface, one centered column, white ground. Blue is only for what you can press; green, red
+   and amber are kept for verdicts. */
+@font-face { font-family: "Manrope"; src: url("./fonts/manrope-latin.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
 :root {
-  --ink: #17213a;
-  --muted: #545f78;
-  --blue: #2445a6;
-  --blue-deep: #1a2f73;
-  --line: #d2d9e7;
-  --wash: #f2f5fb;
+  --font: "Manrope", sans-serif;
+  --ink: #0d1530;
+  --muted: #55607c;
+  --blue: #2350f5;
+  --blue-deep: #1638bd;
+  --line: #dbe2f0;
+  --wash: #f4f7fd;
   --pass: #1a7f37;
   --fail: #b42318;
   --cannot: #8a5a00;
-  --edge: max(16px, (100% - 1120px) / 2);
 }
-/* The assistant's colors: the runtime and assistant.css read these variables. */
+/* The assistant's font and colors: the runtime and assistant.css read these variables. */
 #agent-app {
+  --ns-font: var(--font);
   --ns-fg: var(--ink);
   --ns-primary: var(--blue);
   --ns-accent: var(--blue);
   --ns-border: var(--line);
   --ns-msgbg: var(--wash);
   --ns-muted: var(--muted);
+  text-align: start;
 }
+body > dialog, body > dialog h2, .assistant-review { font-family: var(--font); }
 html { scroll-behavior: smooth; }
 body { margin: 0; }
-::selection { background: #cbd8fb; color: var(--ink); }
-.fabric { font: 16px/1.55 system-ui, sans-serif; color: var(--ink); padding-bottom: 64px; accent-color: var(--blue); }
-.fabric > * { margin-inline: var(--edge); }
-.fabric h2 { font-size: 1.85rem; line-height: 1.2; letter-spacing: -0.015em; margin: 0 0 12px; text-wrap: balance; }
-.fabric h3 { font-size: 1.2rem; line-height: 1.3; margin: 40px 0 12px; }
-.fabric p { max-width: 72ch; }
-.fabric code { font-size: 0.92em; overflow-wrap: anywhere; }
+::selection { background: #cfdafe; color: var(--ink); }
+
+/* Two equal columns, the same margin on both sides. Everything but a closed tool takes both. */
+.fabric {
+  font: 16px/1.6 var(--font); color: var(--ink); accent-color: var(--blue); text-align: center;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; grid-auto-flow: row dense;
+  padding: 0 max(16px, (100% - 1120px) / 2) 80px;
+}
+.fabric > :not(.tool), .fabric > .tool[open] { grid-column: 1 / -1; }
+.fabric h2 { font-size: 1.6rem; line-height: 1.25; font-weight: 700; letter-spacing: -0.015em; margin: 0 0 12px; text-wrap: balance; }
+.fabric h3 { font-size: 1.2rem; line-height: 1.3; font-weight: 700; margin: 48px 0 12px; }
+/* Justified text whose last line sits in the center, so a short line is simply centered. Notes and
+   data are only centered: a long address in justified text leaves wide gaps. */
+.fabric p:where(:not(#agent-app *)) { max-width: 68ch; margin-inline: auto; text-align: justify; text-align-last: center; text-wrap: pretty; hyphens: auto; }
+.fabric :is(p:is(.note, .meta, .warn), #team-status, .cell p, .repair p, .rerun p, .compare) { text-align: center; text-wrap: balance; hyphens: none; }
+.fabric ul:where(:not(#agent-app *)) { width: fit-content; max-width: 68ch; margin-inline: auto; text-align: start; }
+.fabric :is(code, pre, q) { font-family: inherit; }
+.fabric code { font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .fabric section a { color: var(--blue); text-underline-offset: 3px; }
 .fabric section a:visited { color: #5b3a8c; }
-.fabric :focus-visible { outline: 3px solid #6f93f2; outline-offset: 2px; }
+.fabric :focus-visible { outline: 3px solid #86a0ff; outline-offset: 2px; }
 
-.fabric > .masthead { margin: 0; padding: 56px var(--edge) 48px; background: var(--blue-deep); color: #fff; }
-.masthead h1 { font-size: clamp(3rem, 8vw, 5rem); line-height: 1; letter-spacing: -0.03em; margin: 0 0 20px; }
-.masthead p { color: #d5def8; margin: 0 0 16px; }
-.masthead .lead { font-size: clamp(1.2rem, 2.2vw, 1.5rem); line-height: 1.4; color: #fff; max-width: 40em; text-wrap: pretty; }
-.masthead strong { color: #fff; }
+.masthead { padding: 72px 0 24px; }
+.masthead h1 { font-size: clamp(3rem, 8vw, 4.75rem); line-height: 1; font-weight: 800; letter-spacing: -0.035em; margin: 0 0 20px; }
+.fabric .masthead .lead { font-size: clamp(1.3rem, 2.6vw, 1.75rem); line-height: 1.35; font-weight: 600; margin-block: 0 12px; text-align: center; text-wrap: balance; hyphens: none; }
+.fabric .masthead p:not(.lead) { max-width: 56ch; margin-block: 0; color: var(--muted); text-align: center; text-wrap: balance; hyphens: none; }
 
 /* The first screen: one question, one button, the answer in large type. */
-.fabric > #quick { padding-block: 40px 32px; }
-.ask { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; max-width: 760px; margin-bottom: 12px; }
-.ask label { grid-column: 1 / -1; font-weight: 600; }
-.fabric section:not(#assistant) .ask :is(select, button) { min-height: 52px; font-size: 1.1rem; }
-.answer { max-width: 760px; box-sizing: border-box; margin-top: 24px; padding: 24px; background: var(--wash); border-radius: 8px; overflow-wrap: anywhere; }
-.answer .said { margin: 0; color: var(--muted); }
-.answer .says { margin: 4px 0 20px; font-size: 1.5rem; line-height: 1.35; white-space: pre-line; text-wrap: pretty; }
-.answer ul { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 10px; }
-.answer li { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: 12px; align-items: baseline; }
-.answer .verdict { justify-self: start; }
+#quick { position: relative; overflow: hidden; width: 100%; max-width: 760px; box-sizing: border-box; margin-inline: auto; padding: 40px; background: var(--wash); border: 1px solid var(--line); border-radius: 20px; }
+#quick[aria-busy="true"]::before { content: ""; position: absolute; inset: 0 0 auto; height: 3px; background: var(--blue); animation: sweep 1.1s ease-in-out infinite; }
+@keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+.ask { display: grid; gap: 12px; max-width: 480px; margin: 0 auto 16px; }
+.ask label { color: var(--muted); }
+.fabric section:not(#assistant) .ask :is(select, button) { width: 100%; min-height: 56px; font-size: 1.1rem; border-radius: 12px; }
+.answer { margin-top: 32px; padding-top: 32px; border-top: 1px solid var(--line); overflow-wrap: anywhere; animation: arrive 0.3s ease-out; }
+@keyframes arrive { from { transform: translateY(8px); } }
+.fabric .answer .said { margin-block: 0; color: var(--muted); }
+.fabric .answer .says { margin-block: 4px 28px; font-size: 1.5rem; line-height: 1.4; font-weight: 600; text-align: center; white-space: pre-line; text-wrap: balance; hyphens: none; }
+.fabric .answer ul { list-style: none; width: auto; max-width: none; margin: 0 0 16px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; text-align: center; }
+.answer li { display: grid; gap: 8px; justify-items: center; align-content: start; color: var(--muted); font-size: 0.95rem; line-height: 1.45; text-wrap: balance; }
+.answer .verdict { font-size: 1rem; padding: 4px 14px; }
 .fabric section:not(#assistant) button.link { min-height: 44px; padding: 0; border: 0; background: none; color: var(--blue); text-decoration: underline; text-underline-offset: 3px; }
 .fabric section:not(#assistant) button.link:hover:enabled { background: none; color: var(--blue-deep); }
 
-/* Every other tool is one row until it is opened. */
-.fabric > .more { margin: 48px var(--edge) 12px; }
-.tool { border-top: 1px solid var(--line); }
-.tool > summary { padding: 16px 0 16px 28px; cursor: pointer; list-style: none; position: relative; }
+/* Every other tool is one card until it is opened; then it takes the whole width. */
+.fabric > .more { margin: 56px 0 8px; }
+.tool { border: 1px solid var(--line); border-radius: 14px; background: #fff; transition: border-color 0.15s ease-out; }
+.tool:not([open]):hover { border-color: var(--blue); }
+.tool > summary { height: 100%; box-sizing: border-box; padding: 24px 20px; cursor: pointer; list-style: none; display: grid; gap: 4px; align-content: center; justify-items: center; border-radius: 14px; }
 .tool > summary::-webkit-details-marker { display: none; }
-.tool > summary::before { content: ""; position: absolute; left: 4px; top: 25px; width: 8px; height: 8px; border: solid var(--blue); border-width: 0 2px 2px 0; rotate: -45deg; }
-.tool[open] > summary::before { rotate: 45deg; }
-.tool > summary h2 { font-size: 1.25rem; margin: 0; }
+.tool > summary::after { content: ""; width: 8px; height: 8px; margin-top: 6px; border: solid var(--blue); border-width: 0 2px 2px 0; rotate: 45deg; }
+.tool[open] > summary { height: auto; }
+.tool[open] > summary::after { margin-top: 12px; rotate: 225deg; }
+.tool > summary h2 { font-size: 1.2rem; margin: 0; }
 .tool > summary:hover h2 { color: var(--blue); }
-.tool > summary span { color: var(--muted); }
-.tool > section { padding-block: 8px 48px; }
+.tool > summary span { color: var(--muted); text-wrap: balance; }
+.tool > section { padding: 8px 32px 40px; }
 
 #workspace .actions { margin: 0 0 8px; }
 #workspace label { font-weight: 600; }
-#workspace ul { max-width: 72ch; padding-left: 20px; margin: 0 0 16px; }
+#workspace ul { padding-left: 20px; margin-block: 0 16px; }
 .scores .actions { margin: 0; flex-wrap: nowrap; }
 
-.note { color: var(--muted); font-size: 0.9rem; margin: 0; overflow-wrap: anywhere; }
-.messages { margin: 12px 0; padding-left: 20px; overflow-wrap: anywhere; }
+.note { color: var(--muted); font-size: 0.9rem; margin-block: 0; overflow-wrap: anywhere; }
+.messages { margin-block: 12px; padding-left: 20px; overflow-wrap: anywhere; }
 .warn { color: var(--fail); }
 
 /* Controls. The runtime styles its own inside #assistant. */
 .fabric section:not(#assistant) :is(button, select, input) { font: inherit; max-width: 100%; box-sizing: border-box; }
-.fabric section:not(#assistant) :is(select, input:not([type="file"])) { min-height: 44px; padding: 0 12px; border: 1px solid #8a95ad; border-radius: 6px; background: #fff; color: inherit; }
-.fabric section:not(#assistant) button { font: inherit; font-weight: 600; min-height: 44px; padding: 0 18px; border-radius: 6px; border: 1px solid var(--blue); background: var(--blue); color: #fff; cursor: pointer; }
+.fabric section:not(#assistant) :is(select, input:where(:not([type="file"]))) { min-height: 44px; padding: 0 12px; border: 1px solid #8a95ad; border-radius: 10px; background: #fff; color: inherit; }
+.fabric section:not(#assistant) select { appearance: none; padding: 0 38px; text-align: center; text-align-last: center; text-overflow: ellipsis; cursor: pointer; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%232350f5' stroke-width='2'/%3E%3C/svg%3E") right 14px center / 12px no-repeat; }
+.fabric section:not(#assistant) button { font: inherit; font-weight: 600; min-height: 44px; padding: 0 20px; border-radius: 10px; border: 1px solid var(--blue); background: var(--blue); color: #fff; cursor: pointer; }
 .fabric section:not(#assistant) button:hover:enabled { background: var(--blue-deep); }
 .fabric section:not(#assistant) button.ghost { background: #fff; color: var(--blue); }
 .fabric section:not(#assistant) button.ghost:hover:enabled { background: var(--wash); }
 .fabric section:not(#assistant) button:disabled { opacity: 0.55; cursor: not-allowed; }
-.fabric ::file-selector-button { font: inherit; font-weight: 600; min-height: 44px; padding: 0 18px; margin-right: 12px; border-radius: 6px; border: 1px solid var(--blue); background: #fff; color: var(--blue); cursor: pointer; }
+.fabric input[type="file"] { field-sizing: content; }
+.fabric ::file-selector-button { font: inherit; font-weight: 600; min-height: 44px; padding: 0 18px; margin-right: 12px; border-radius: 10px; border: 1px solid var(--blue); background: #fff; color: var(--blue); cursor: pointer; }
 .fabric section:not(#assistant) summary { cursor: pointer; padding-block: 10px; font-weight: 500; }
-.actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 8px; align-items: center; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 8px; align-items: center; justify-content: center; }
 
-.drop { border: 2px dashed #8a95ad; border-radius: 8px; padding: 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; justify-items: start; }
+.drop { border: 2px dashed #8a95ad; border-radius: 14px; padding: 28px 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; justify-items: center; }
 .drop.over { border-color: var(--blue); background: var(--wash); }
 .drop label { font-weight: 600; }
 
-.capsule { border: 1px solid var(--line); border-radius: 8px; padding: 24px; margin: 24px 0; }
-.capsule h3 { margin: 0 0 6px; max-width: 60ch; overflow-wrap: anywhere; }
-.meta { margin: 0 0 20px; color: var(--muted); font-size: 0.9rem; }
+.capsule { border: 1px solid var(--line); border-radius: 12px; padding: 24px; margin: 24px 0; }
+.capsule h3 { margin: 0 auto 6px; max-width: 60ch; overflow-wrap: anywhere; }
+.meta { margin-block: 0 20px; color: var(--muted); font-size: 0.9rem; }
 .seal { font-weight: 600; }
 .seal.ok { color: var(--pass); }
 .seal.bad { color: var(--fail); }
 
-.verdict { display: inline-block; white-space: nowrap; font-weight: 700; font-size: 0.85rem; padding: 2px 10px; border-radius: 4px; border: 1px solid; }
+.verdict { display: inline-block; white-space: nowrap; font-weight: 700; font-size: 0.85rem; padding: 2px 10px; border-radius: 6px; border: 1px solid; }
 .verdict.pass { color: var(--pass); background: #e9f7ee; }
 .verdict.fail { color: var(--fail); background: #fdeceb; }
 .verdict.cannot { color: var(--cannot); background: #fff6e0; }
 .verdict.none { color: var(--muted); background: #fff; }
 
-.cell { background: var(--wash); border-radius: 8px; padding: 16px 20px; overflow-wrap: anywhere; }
+.cell { background: var(--wash); border-radius: 12px; padding: 16px 20px; overflow-wrap: anywhere; }
 .cell p { max-width: none; }
 .cell > :first-child { margin-top: 0; }
 .cell > :last-child { margin-bottom: 0; }
-.cell ul { padding-left: 18px; margin: 10px 0 0; }
+.fabric .cell ul { list-style: none; padding: 0; margin-block: 10px 0; text-align: center; }
+.tool > section > .cell { margin-block: 16px; }
 .cells { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
 .cell h4 { margin: 0 0 8px; font-size: 0.95rem; }
+#stages { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 #stages .cell h4::first-letter { text-transform: uppercase; }
 /* A capsule is one comparison: what the author says, next to what you get. The verdict is the headline. */
 .capsule .cells { gap: 0; border-block: 1px solid var(--line); }
@@ -117,33 +141,33 @@ body { margin: 0; }
 .capsule .cell:nth-child(n + 3) { background: var(--wash); }
 .capsule .cell h4 { color: var(--muted); font-weight: 600; }
 .capsule .cell .verdict { font-size: 1.75rem; line-height: 1.2; letter-spacing: -0.01em; padding: 0; border: 0; background: none; }
-.reason { margin: 6px 0 4px; }
-.rerun { margin: 20px 0 0; padding: 16px 20px; background: var(--wash); border-radius: 8px; overflow-wrap: anywhere; }
-.rerun :is(h4, ul) { margin: 0 0 8px; }
+.reason { margin-block: 6px 4px; }
+.rerun { margin: 20px 0 0; padding: 16px 20px; background: var(--wash); border-radius: 12px; overflow-wrap: anywhere; }
+.rerun :is(h4, ul) { margin-block: 0 8px; }
 .rerun ul { padding-left: 18px; }
-.rerun p { margin: 0; }
-.compare { margin: 16px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+.rerun p { margin-block: 0; }
+.compare { margin-block: 16px 0; font-weight: 600; overflow-wrap: anywhere; }
 
 .cmd { background: var(--wash); padding: 10px 12px; border-radius: 6px; }
-.capsule pre, .report { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--wash); padding: 16px; border-radius: 8px; font-size: 0.875rem; line-height: 1.55; }
+.capsule pre, .report { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--wash); padding: 16px; border-radius: 12px; font-size: 0.875rem; line-height: 1.6; text-align: start; }
 .capsule pre { max-height: 240px; overflow: auto; }
 
-.repair { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 16px; margin: 20px 0; padding: 20px; background: var(--wash); border-radius: 8px; }
+.repair { display: flex; flex-wrap: wrap; align-items: end; justify-content: center; gap: 12px 16px; margin: 20px 0; padding: 20px; background: var(--wash); border-radius: 12px; }
 .repair :is(h4, .note, .warn) { flex-basis: 100%; max-width: none; margin: 0; }
 .repair label { display: grid; gap: 4px; font-weight: 500; }
 
 .table-scroll { overflow-x: auto; margin: 16px 0; }
 .scores { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
-.scores caption { text-align: left; font-size: 0.9rem; color: var(--muted); padding-bottom: 10px; }
-.scores :is(th, td) { border-bottom: 1px solid var(--line); padding: 10px 20px 10px 0; text-align: left; vertical-align: top; }
+.scores caption { font-size: 0.9rem; color: var(--muted); padding-bottom: 10px; text-wrap: balance; }
+.scores :is(th, td) { border-bottom: 1px solid var(--line); padding: 10px; text-align: center; vertical-align: middle; }
 .scores th { font-size: 0.9rem; color: var(--muted); font-weight: 600; white-space: nowrap; }
 .scores code { overflow-wrap: normal; }
 .scores .nowrap { white-space: nowrap; }
 
-#ledger .ledger-tree, #ledger .ledger-tree ul { list-style: none; padding-left: 0; }
-#ledger .ledger-tree ul { margin-left: 12px; padding-left: 20px; border-left: 2px solid var(--line); }
+#ledger .ledger-tree, #ledger .ledger-tree ul { list-style: none; padding-left: 0; max-width: none; }
+#ledger .ledger-tree ul { width: auto; margin-left: 12px; padding-left: 20px; border-left: 2px solid var(--line); }
 #ledger .ledger-node { padding: 8px 0; overflow-wrap: anywhere; }
-#ledger .ledger-node .note { margin: 4px 0 0; }
+#ledger .ledger-node .note { margin: 4px 0 0; max-width: none; text-align: start; text-align-last: start; }
 
 /* The team's graph: buttons placed over their lines, in the same 1010 x 440 space. */
 .graph { position: relative; min-width: 940px; aspect-ratio: 1010 / 440; }
@@ -152,9 +176,9 @@ body { margin: 0; }
 .graph path.used { stroke: var(--blue); stroke-width: 2; }
 .graph path.tip { fill: var(--blue); stroke: none; }
 .graph path.busy { stroke-dasharray: 7 6; animation: flow 0.7s linear infinite; }
-.graph text { font: 600 13px system-ui, sans-serif; fill: var(--muted); }
+.graph text { font: 600 13px var(--font); fill: var(--muted); }
 @keyframes flow { to { stroke-dashoffset: -13; } }
-.fabric section:not(#assistant) .graph button { position: absolute; translate: -50% -50%; width: 13.4%; min-height: 60px; padding: 6px 8px; display: grid; align-content: center; gap: 2px; line-height: 1.25; font-size: 0.9rem; background: #fff; color: var(--ink); border: 1.5px solid #8a95ad; border-radius: 8px; }
+.fabric section:not(#assistant) .graph button { position: absolute; translate: -50% -50%; width: 13.4%; min-height: 60px; padding: 6px 8px; display: grid; align-content: center; gap: 2px; line-height: 1.25; font-size: 0.9rem; background: #fff; color: var(--ink); border: 1.5px solid #8a95ad; border-radius: 12px; }
 .fabric section:not(#assistant) .graph button:not([aria-pressed="true"]):hover:enabled { background: var(--wash); }
 .graph button small { font-weight: 500; font-size: 0.78rem; color: var(--muted); }
 .fabric section:not(#assistant) .graph button.busy { border-color: var(--blue); }
@@ -168,28 +192,33 @@ body { margin: 0; }
 .graph button[aria-pressed="true"] small { color: #d5def8; }
 #team .cell .scores td { overflow-wrap: normal; }
 /* The graph and the step it opens are one panel. */
-#team .board { margin: 24px 0 0; padding: 12px; background: var(--wash); border: 1px solid var(--line); border-radius: 8px 8px 0 0; }
-#team-detail { margin-bottom: 24px; padding: 20px 24px; background: #fff; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 8px 8px; }
-#team-status { margin: 24px 0 0; font-weight: 600; }
+#team .board { margin: 24px 0 0; padding: 12px; background: var(--wash); border: 1px solid var(--line); border-radius: 12px 12px 0 0; }
+#team-detail { margin-block: 0 24px; padding: 20px 24px; background: #fff; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 12px 12px; }
+#team-status { margin-block: 24px 0; font-weight: 600; }
 #team-status.pass { color: var(--pass); }
 #team-status.fail { color: var(--fail); }
 #team-status.cannot { color: var(--cannot); }
-#team-answer { margin: 6px 0 0; max-width: 48ch; font-size: 1.4rem; line-height: 1.4; text-wrap: pretty; }
+.fabric #team-answer { margin-block: 6px 0; max-width: 48ch; font-size: 1.4rem; line-height: 1.4; font-weight: 600; text-align: center; text-wrap: balance; }
 /* The challenge's stylesheet makes the chat 720 px tall, which hides the settings below it. */
 #agent-app.ns-composed-app [data-ns-slot="chat"] { height: min(720px, 70vh); min-height: 440px; }
-#team input[type="number"] { width: 90px; }
+#team input[type="number"] { width: 90px; text-align: center; }
+#agent-app :is(button, input, select, textarea) { font-family: inherit; }
 
 @media (max-width: 760px) {
-  .fabric > .masthead { padding-block: 40px 32px; }
-  .ask { grid-template-columns: minmax(0, 1fr); }
-  .answer { padding: 20px 16px; }
-  .answer li { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .fabric { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .masthead { padding-block: 40px 12px; }
+  #quick { padding: 24px 16px; }
+  .fabric section:not(#assistant) .ask select { font-size: 1rem; padding: 0 28px; background-position: right 10px center; }
+  .fabric .answer .says { font-size: 1.3rem; }
+  .fabric .answer ul { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .tool > section { padding: 8px 14px 28px; }
+  #stages { grid-template-columns: minmax(0, 1fr); }
   .scores { min-width: 720px; }
   .scores caption { position: sticky; left: 0; max-width: calc(100vw - 32px); }
   .capsule { padding: 16px; }
   .capsule .cell { padding-inline: 12px; }
   .capsule .cell + .cell { border-top: 1px solid var(--line); }
   .actions > :is(input, select, button) { flex: 1 1 100%; }
-  .scores .actions > button { flex: none; }
+  .actions > input[type="file"], .scores .actions > button { flex: none; }
 }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .graph path.busy { animation: none; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .graph path.busy, #quick::before, .answer { animation: none; } }
