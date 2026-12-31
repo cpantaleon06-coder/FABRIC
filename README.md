@@ -19,6 +19,13 @@ units remaining for an order of 12 at 1,873 cents each from 41 in stock. The dra
 a reload and the downloaded task contained no provider key. One planner call on
 `gemini-3.8-flash` hit the two-minute limit. **Run remaining agents** keeps completed answers.
 
+After building, run `node e2e/studio.live.mjs` with `GEMINI_API_KEY` in the local `.env`
+to repeat the three live calls. This consumes provider quota. The regular browser tests use a scripted model.
+
+For a Linux menu entry, copy `scripts/fabric-workspace.desktop.in` to
+`~/.local/share/applications/fabric-workspace.desktop` and replace `@FABRIC_DIR@` with the absolute
+path to the directory containing `Fabric.sh`.
+
 Web agent handoffs: use **Prepare LM-330 check** to inspect a partner call. See the [offline Python field audit](audit/README.md) for its scope and limitations.
 
 **It worked on my agent. Prove that it works on mine.**
@@ -146,7 +153,7 @@ On the synthetic Kestrel Parts data, graded by fixed code. Few runs; read them a
   JSON, because version 1 also passed an answer that denied the right price. `gemini-3.5-flash-lite`
   passed 3 of 3 on the local network, and `gpt-oss-20b`, the model the hosted site pays for, 3 of 3 on
   the hosted network. The model and engine comparisons below used E2 v1.
-- **Child team** (31 Dec 2026 UTC, local revision b9505af, E2 v2): with one run per exam on
+- **[Child team](docs/gemini-team.md)** (31 Dec 2026 UTC, local revision b9505af, E2 v2): with one run per exam on
   `gemini-3.5-flash-lite`, parts passed 3/5, accounts 2/5 and their combined team 5/5.
 - **Two models** (5 exams, 3 repeats): `gemini-3.5-flash-lite` passed 14 of 15 and
   `gemini-3.1-flash-lite` 15 of 15. The gap is too small to make claims about models.

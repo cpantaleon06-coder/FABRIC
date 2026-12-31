@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Fabric Workspace
+Comment=Plan, review and combine agent work
+Exec="@FABRIC_DIR@/Fabric.sh"
+Icon=applications-development
+Terminal=false
+Categories=Office;
