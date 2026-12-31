@@ -90,3 +90,7 @@
 #studio .desk aside details details label {display:block;margin:10px 0;font-size:14px}
 #studio .desk .agent-limit {display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px}
 #studio .desk .agent-limit input {width:72px;padding:6px}
+#studio .adaptive {margin:16px 0;padding:8px 14px;background:white;border:1px solid #ccd5e4;border-radius:10px}
+#studio .desk .adaptive fieldset {display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:14px 0}
+#studio .adaptive section {border-top:1px solid #dce2ed;padding:12px 0}
+#studio .adaptive summary {color:#214ec2}

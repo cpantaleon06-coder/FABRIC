@@ -12,6 +12,13 @@ Manual answers also work offline after the page loads. Required phrases check ex
 Download a task as JSON to import it on another device. A revision keeps the previous task.
 Exports include notes and sources. Answers may quote source material even when direct input is off.
 All roles share the configured provider. A cancellation discards late results but cannot reverse billing.
+After synthesis open Adaptive review. Invite specific roles to read the full draft, including any
+quoted material. This loop omits direct memory, source files and tools. Each round requests
+structured reviews in pairs, then asks the editor for one revision only when needed. After a
+split vote only dissenting roles return. Approval applies to the draft each role actually read.
+Repeated drafts and local regressions stop the loop. Save a proposal as a separate task before
+leaving. Existing request budgets and the optional editor approval apply to every round.
+
 Role tools are off by default. Enable exact line search or draft checks on a tool-capable model.
 To allow a second opinion, enable consultations on both the editor and each willing contributor.
 Only the editor can request one critique per contributor per run. A critique receives the role, goal and its prior answer.

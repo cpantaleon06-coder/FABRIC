@@ -10,8 +10,12 @@ try {
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
   page.on("pageerror", console.error);
-  const calls = [];
+  const calls = [], reviews = [];
   await routeModel(context, body => {
+    if(body.messages[0].content.startsWith("Treat supplied data")){
+      reviews.push(body.messages[0].content);
+      return {content:[JSON.stringify({decision:"revise",change:"clarify"}),"Updated draft",JSON.stringify({decision:"approve"})][reviews.length-1]};
+    }
     calls.push(body.messages[0].content);
     return { content: "Reply " + calls.length };
   });
@@ -65,6 +69,13 @@ try {
   await page.getByText("Draft ready", {exact:true}).waitFor();
   assert.equal(calls.length, 5);
   assert.ok(calls[4].includes("Reply 3") && calls[4].includes("Reply 4"));
+  await page.getByText("Adaptive review",{exact:true}).click();
+  await page.getByLabel("Invite Planner").check();
+  await page.getByText("Start review",{exact:true}).click();
+  await page.getByText(/Active reviewers approved/).waitFor();
+  assert.equal(reviews.length,3);
+  assert.ok(reviews[2].includes("Updated draft"));
+  assert.equal(await page.getByLabel("Edit result",{exact:true}).inputValue(),"Reply 5");
   await page.reload();
   await page.getByText("Draft ready", {exact:true}).waitFor();
   assert.equal(await page.getByText("Role 2 · 2 / 5 calls used",{exact:true}).count(),1);

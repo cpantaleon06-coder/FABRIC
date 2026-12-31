@@ -1,3 +1,4 @@
+import {ReviewLoop} from "./ReviewLoop.tsx";
 import {AgentError,assess,debit,left,solve} from "./capabilities.ts";
 import {agents, inputs, execute, prompt, type Agent} from "./harness.ts";
 import { evaluateText, restoreProject, revised } from "./project.ts";
@@ -99,6 +100,19 @@ export function Studio({ engine, children }: { engine: any; children: ReactNode 
     return save({ ...p, answers, sources });
   }
 
+  async function reserve(j:number){
+    const p=current.current;
+    const updated=debit(agents(p),j);
+    if(!await save({...p,agents:updated},j)) throw new AgentError("Could not reserve a call. Reload before retrying.");
+  }
+
+  async function chat(j:number,input:string,tools:unknown[],signal:AbortSignal){
+    const chosen=team[j].model.trim()||model;
+    const result=await engine.top.llm.chat({model:chosen,origin:location.origin,
+      ...(tools.length?{tools}:{}),messages:[{role:"user",content:input}],signal});
+    return {...result,model:result.model||chosen};
+  }
+
   async function run(target?:number) {
     if(controller.current || !ready || !valid) return;
     const control=new AbortController();
@@ -109,17 +123,8 @@ export function Studio({ engine, children }: { engine: any; children: ReactNode 
     try {
       await execute({project,target,signal:control.signal,controls:controls.current,
         invoke:(i,text,signal)=>solve({project,team,index:i,text,signal,
-          reserve:async j=>{
-            const p=current.current;
-            const updated=debit(agents(p),j);
-            if(!await save({...p,agents:updated},j)) throw new AgentError("Could not reserve a call. Reload before retrying.");
-          },
-          chat:async(j,input,tools)=>{
-            const chosen=team[j].model.trim()||model;
-            const result=await engine.top.llm.chat({model:chosen,origin:location.origin,
-              ...(tools.length?{tools}:{}),messages:[{role:"user",content:input}],signal});
-            return {...result,model:result.model||chosen};
-          },
+          reserve,
+          chat:(j,input,tools)=>chat(j,input,tools,signal),
           note:state=>{
             const time=new Date().toLocaleTimeString();
             setLog(old=>[{i,state,time},...old].slice(0,200));
@@ -247,6 +252,31 @@ export function Studio({ engine, children }: { engine: any; children: ReactNode 
         <p>{assess(project.answers[last],team[last],project.required).passed?"Editor checks passed":"Editor checks need attention"} · minimum {team[last].minimum??1} words</p>
         <p>{checks.length ? checks.filter(c=>c.found).length+" of "+checks.length+" required phrases found." : "No phrase checks requested."} Factual accuracy needs your review.</p>
         {checks.map(c=><div key={c.term}>{c.found ? "Found" : "Missing"} · {c.term}</div>)}
+        {last>0 && <ReviewLoop key={project.id} original={project.answers[last]} goal={project.goal}
+          roles={project.roles} required={project.required??""} minimum={team[last].minimum??1}
+          names={names} busy={busy} ready={!!ready} gate={!!project.reviewGate}
+          begin={()=>{
+            const c=new AbortController();
+            controller.current=c;
+            setBusy(true);setError("");
+            return c.signal;
+          }}
+          end={()=>{controller.current=null;setBusy(false)}}
+          request={async(i,text,signal)=>{
+            await reserve(i);
+            signal.throwIfAborted();
+            const combined=AbortSignal.any([signal,AbortSignal.timeout(120000)]);
+            const result=await chat(i,text,[],combined);
+            combined.throwIfAborted();
+            if(result.finishReason!=="stop"||result.toolCalls?.length||!result.content?.trim())
+              throw new AgentError("Incomplete response. Review stopped.");
+            return result.content;
+          }}
+          accept={draft=>{
+            const next={...project,id:crypto.randomUUID(),answers:[...project.answers.slice(0,last),draft],
+              sources:[...project.sources.slice(0,last),"Reviewed revision"]};
+            select(next);void save(next);
+          }}/>}
         <textarea aria-label="Edit result" rows={12} disabled={busy} value={project.answers[last]} onChange={e=>edit(last,e.target.value)}/>
         <button disabled={busy} onClick={()=>{const next={...revised(project),notes:project.answers[last]};select(next);void save(next);editor.current?.focus()}}>Use as new document</button>
         <button className="ghost" onClick={()=>navigator.clipboard.writeText(project.answers[last]).then(()=>setNotice("Result copied"),()=>setError("Clipboard unavailable."))}>Copy result</button>

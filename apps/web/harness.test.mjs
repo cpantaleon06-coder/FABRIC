@@ -104,3 +104,48 @@ test("no dispatch after exhausted budget, including retries",async()=>{
  await assert.rejects(solve(s),/budget/);assert.equal(s.calls.length,0);
  s.team[3].limit=-1;assert.throws(()=>restoreProject(s.project));
 });
+
+import {reviewLoop} from "./src/reviewLoop.ts";
+function loop(){
+ const calls=[],history=[];
+ return {calls,history,goal:"goal",required:"keep",minimum:1,original:"keep A",roles:["writer","critic","editor"],
+  rounds:3,reviewers:[0,1],signal:new AbortController().signal,update:r=>history.push(r),
+  request:async(i,text)=>{
+    calls.push(i);
+    if(i===2) return "keep B";
+    return JSON.stringify(i===1&&!text.includes("keep B")?{decision:"revise",change:"clarify"}:{decision:"approve"});
+  }};
+}
+test("split vote prunes resolved roles and stops before redundant edits",async()=>{
+ const l=loop();
+ assert.match(await reviewLoop(l),/approved/);
+ assert.deepEqual(l.calls,[0,1,2,1]);
+ assert.equal(l.original,"keep A");
+});
+test("approval gate and bounded routing",async()=>{
+ const l=loop();
+ assert.match(await reviewLoop({...l,approve:async()=>false}),/declined/);
+ assert.deepEqual(l.calls,[0,1]);
+ await assert.rejects(reviewLoop({...l,reviewers:[2]}));
+ await assert.rejects(reviewLoop({...l,rounds:6}));
+});
+test("reject malformed votes, repetition and local regressions",async()=>{
+ const l=loop();
+ await assert.rejects(reviewLoop({...l,request:async()=>"invalid"}),/JSON/);
+ for(const [candidate,reason] of [["keep   A",/Repeated/],["lost",/Discarded/]]){
+   assert.match(await reviewLoop({...l,request:async(i,t)=>i===2?candidate:l.request(i,t)}),reason);
+ }
+ assert.ok(!l.history.some(r=>r.candidate));
+});
+test("stop discards late reviews and prevents the editor call",async()=>{
+ const l=loop(),control=new AbortController();
+ await assert.rejects(reviewLoop({...l,signal:control.signal,request:async(i,t)=>{
+   const v=await l.request(i,t);control.abort();return v;
+ }}));
+ assert.ok(!l.calls.includes(2));
+});
+test("one round cannot silently approve a new draft",async()=>{
+ const l=loop();
+ assert.match(await reviewLoop({...l,rounds:1}),/limit/);
+ assert.equal(l.history.at(-1).candidate,"keep B");
+});
