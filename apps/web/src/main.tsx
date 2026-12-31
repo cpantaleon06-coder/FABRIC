@@ -53,7 +53,7 @@ function App() {
   }, []);
 
   const assistant = (
-    <Tool id="assistant" title={WORKSPACE_BUILD ? "Review a document" : studio ? "Model connection" : "Ask the assistant"} about={WORKSPACE_BUILD ? "Paste text for a separate review, or change model settings." : studio ? "Choose a provider and manage your key." : "Chat with the shop's agent, or choose another AI model."}>
+    <Tool expanded={WORKSPACE_BUILD || undefined} id="assistant" title={WORKSPACE_BUILD ? "Review a document" : studio ? "Model connection" : "Ask the assistant"} about={WORKSPACE_BUILD ? "Paste text for a separate review, or change model settings." : studio ? "Choose a provider and manage your key." : "Chat with the shop's agent, or choose another AI model."}>
       {!studio && <p>
         It knows the shop's made-up data. Ask when part LM-330 can arrive: if you agree, it asks <strong>Ostrava Belts</strong>, another site.
       </p>}
