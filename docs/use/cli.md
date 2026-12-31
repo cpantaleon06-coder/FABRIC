@@ -40,8 +40,14 @@ For a menu entry, copy `packages/cli/fabric-workspace.desktop.in` to
 ## A team of agents with memory
 
 *Agents that share work*, in the same page, takes one goal. The first agent shares it out while it works, and each one
-remembers its own work for the next time. It needs Python 3.10 or newer; without it the rest of Fabric works. It uses the hosted
-site's free model unless the project's `.env` names another. [How it works, and its limits](../design/harness.md).
+remembers its own work for the next time. It needs Python 3.10 or newer; without it the rest of Fabric works.
+[How it works, and its limits](../design/harness.md).
+
+## The model
+
+The whole page works without a key: it uses the hosted site's free model, about 100 calls a day, and what you send to
+an agent goes to that site. If the project's `.env` or your environment names a model, the free one is off: the team uses
+yours, and the rest of the page asks for a provider in *Model settings*.
 
 ## Share tasks between agents
 

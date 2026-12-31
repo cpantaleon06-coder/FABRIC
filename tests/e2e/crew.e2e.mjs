@@ -49,6 +49,7 @@ const errors = [];
 try {
   browser = await launch();
   let { page, url, crew, card } = await open();
+  check("a project with its own model never uses the free one", !(await (await fetch(new URL("/agent-manifest.json", url))).json()).llm_router.publisher_funded);
   const start = () => crew.getByRole("button", { name: "Start the team" });
 
   await crew.locator("#crew-goal").fill("Plan the student visit");

@@ -13,6 +13,7 @@ import { Team } from "./Team.tsx";
 import { openTool, Tool } from "./Tool.tsx";
 import { Workbench } from "./Workbench.tsx";
 import { WorkspaceBar } from "./WorkspaceBar.tsx";
+import { modelDestination } from "./workspace.ts";
 import "./fabric.css";
 
 declare const WORKSPACE_BUILD: boolean;
@@ -62,7 +63,7 @@ function App() {
       </p>}
       {engine && <p className="note">
         {engine?.publisherFundedLLM
-          ? "No key needed: this site pays for the model. Your messages and this page's data go through this site's own service to Cloudflare Workers AI. With your own key, they go to the provider you choose below."
+          ? `No key needed: the model is paid for you. Your messages and this page's data go to ${modelDestination(engine)}. With your own key, they go to the provider you choose below.`
           : "Your messages and this page's data go to the AI provider you choose below, with your own key."}
       </p>}
       <p id="assistant-status" role="status">{status}</p>

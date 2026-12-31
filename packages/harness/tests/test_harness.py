@@ -223,7 +223,9 @@ class HarnessTest(unittest.TestCase):
     def test_reads_replies(self):
         self.assertEqual(read_reply("just text")["answer"], "just text")
         self.assertEqual(read_reply('```json\n{"answer":"a","remember":[1,"n"]}\n```'), {"answer": "a", "remember": ["n"]})
-        for bad in ("", "{broken", '{"answer":""}', '{"delegate":[]}'):
+        self.assertEqual(read_reply('We need {JSON}. That is right.\n{"delegate":[{"to":"A","task":"two\nlines"}]} Done.'), {"delegate": [{"to": "A", "task": "two\nlines"}]})
+        self.assertEqual(read_reply('Use {"a": 1} here')["answer"], 'Use {"a": 1} here')
+        for bad in ('I will ask: {"delegate": [{"to": "A", "task": "cut', "{" * 100_000, "", "{broken", '{"answer":""}', '{"delegate":[]}'):
             self.assertIsNone(read_reply(bad))
 
 
@@ -292,14 +294,22 @@ class ModelTest(unittest.TestCase):
 class ProgramTest(unittest.TestCase):
     def test_answers_a_line_with_a_line(self):
         with tempfile.TemporaryDirectory() as folder:
-            asks = [{"id": 1, "method": "info"}, {"id": 2, "method": "db"}, {"id": 3, "method": "job"}, {"id": 4, "method": "job", "params": {"id": "no"}}]
+            asks = [{"id": 1, "method": "info"}, {"id": 2, "method": "db"}, {"id": 3, "method": "job"}, {"id": 4, "method": "job", "params": {"id": "no"}}, {"id": 5, "method": "delete", "params": {"id": ["no"]}}]
             out = subprocess.run([sys.executable, str(ROOT / "main.py"), folder], input="".join(json.dumps(a) + "\n" for a in asks) + "not json\n", capture_output=True, text=True, timeout=20)
             replies = [json.loads(line) for line in out.stdout.splitlines()]
             self.assertEqual(len(replies[0]["result"]["agents"]), 4)
-            self.assertEqual([r.get("error") for r in replies[1:4]], ["unknown request", "the request is not complete", "this work does not exist any more"])
-            self.assertIn("error", replies[4])
+            self.assertEqual([r.get("error") for r in replies[1:5]], ["unknown request", "the request is not complete", "this work does not exist any more", "the request is not complete"])
+            self.assertIn("error", replies[5])
             self.assertEqual(Path(folder, ".fabric/harness/.gitignore").read_text(), "*\n")
             self.assertEqual(Path(folder, ".fabric/harness/harness.db").stat().st_mode & 0o077, 0)
+
+
+    def test_windows_opened_at_once(self):
+        for _ in range(3):
+            with tempfile.TemporaryDirectory() as folder:
+                windows = [subprocess.Popen([sys.executable, str(ROOT / "main.py"), folder], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE) for _ in range(6)]
+                teams = [json.loads(w.communicate(b'{"id":1,"method":"info"}\n', timeout=20)[0])["result"]["agents"] for w in windows]
+                self.assertEqual([[a["name"] for a in t] for t in teams], [["Lead", "Analyst", "Critic", "Writer"]] * 6)
 
 
 if __name__ == "__main__":

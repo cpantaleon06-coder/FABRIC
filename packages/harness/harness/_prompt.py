@@ -9,17 +9,26 @@ def clean(text):
     return text.encode("utf-16", "surrogatepass").decode("utf-16", "replace")
 
 
+def _find(content):
+    """The first JSON object that is a reply. Models write a sentence or a fence around it, and line breaks inside it."""
+    decoder = json.JSONDecoder(strict=False)
+    for start in [m.start() for m in re.finditer(r"\{", content)][:50]:
+        try:
+            found = decoder.raw_decode(content, start)[0]
+        except (ValueError, RecursionError):
+            continue
+        if "delegate" in found or "answer" in found:
+            return found
+
+
 def read_reply(content):
     """{"delegate": [...]}, {"answer": ..., "remember": [...]}, or None if it is not one of them."""
     content = clean(content).strip()
     if not content:
         return None
-    try:
-        reply = json.loads(re.sub(r"^```(?:json)?\s*|\s*```$", "", content))
-    except (ValueError, RecursionError):
-        return None if content[0] in "{`" else {"answer": content, "remember": []}  # plain text is an answer
-    if not isinstance(reply, dict):
-        return {"answer": content, "remember": []}
+    reply = _find(content)
+    if reply is None:  # plain text is an answer; a broken request is not
+        return None if content[0] in "{`" or re.search(r'"(delegate|answer)"\s*:', content) else {"answer": content, "remember": []}
     if isinstance(reply.get("delegate"), list) and reply["delegate"]:
         parts = [p if isinstance(p, dict) else {} for p in reply["delegate"]]
         return {"delegate": [{"to": clean(str(p.get("to", ""))).strip(), "task": clean(str(p.get("task", ""))).strip()} for p in parts]}

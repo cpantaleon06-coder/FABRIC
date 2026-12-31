@@ -1,6 +1,7 @@
 """One SQLite file for each project: .fabric/harness/harness.db. Git ignores the folder."""
 import sqlite3
 import threading
+import time
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -28,9 +29,16 @@ class Db:
         self.connection = sqlite3.connect(folder / "harness.db", check_same_thread=False, isolation_level=None, timeout=10)
         self.connection.row_factory = sqlite3.Row
         self.lock = threading.RLock()
-        for pragma in ("journal_mode = WAL", "foreign_keys = ON", "secure_delete = ON"):
-            self.connection.execute("PRAGMA " + pragma)
-        self.connection.executescript(SCHEMA)
+        for left in range(50, -1, -1):
+            try:
+                for pragma in ("journal_mode = WAL", "foreign_keys = ON", "secure_delete = ON"):
+                    self.connection.execute("PRAGMA " + pragma)
+                self.connection.executescript(SCHEMA)
+                break
+            except sqlite3.OperationalError:  # SQLite does not wait when two windows make the file at once
+                if not left:
+                    raise
+                time.sleep(0.1)
 
     @contextmanager
     def tx(self):

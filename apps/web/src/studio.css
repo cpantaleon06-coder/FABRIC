@@ -26,7 +26,6 @@
 
 .drafts nav { display: flex; flex-wrap: wrap; gap: 10px; margin: 24px 0; }
 .fabric .drafts nav button { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fabric section.drafts:not(#assistant) nav button[aria-current="true"] { background: var(--sun); }
 .drafts label { font-weight: 700; }
 .drafts textarea { box-sizing: border-box; display: block; width: 100%; margin: 8px 0; padding: 12px 14px; font: inherit; font-weight: 400; color: var(--ink); background: #fff; border: 2px solid var(--ink); border-radius: 12px; resize: vertical; }
 .drafts textarea:is(:disabled, :read-only) { background: var(--wash); border-color: #8a95ad; opacity: 1; }
@@ -61,14 +60,14 @@
 #studio .desk .brief {background:none;padding:0;margin:18px 0;display:block}
 #studio .desk .strip,#studio .desk .actions {display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
 #studio .desk fieldset {padding:0;border:0;margin:0 auto 0 0;min-width:0}
-#studio .desk :is(button,.file-action) {font:inherit;font-size:14px;font-weight:600;line-height:1.4;min-height:36px;border-radius:8px;padding:7px 10px;border:1px solid #d5deea;background:white;color:#25334d;box-shadow:none;text-decoration:none;cursor:pointer}
+#studio .desk :is(button,.file-action) {box-sizing:border-box;font:inherit;font-size:14px;font-weight:600;line-height:1.4;min-height:36px;border-radius:8px;padding:7px 10px;border:1px solid #d5deea;background:white;color:#25334d;box-shadow:none;text-decoration:none;cursor:pointer}
 #studio .desk button:disabled {opacity:.55;cursor:default}
 #studio .desk button:enabled:hover {background:#e2ecff;color:#183465}
 #studio .desk nav button {max-width:100%;text-align:left}
-#studio .desk nav button[aria-current=true] {background:#dbe7ff;color:#163f91}
+#studio .desk nav button.ghost[aria-current=true] {background:#dbe7ff;color:#163f91}
 #studio .desk nav>button:first-of-type,#studio .paper>.actions>button:first-child {background:#214ec2;color:white}
 #studio .desk textarea {border:1px solid #ced7e5;border-radius:8px;font:inherit}
-#studio .desk textarea.sheet {min-height:42vh;font:1.12rem/1.8 Georgia,serif;border:0;border-block:1px solid #dee4ee;border-radius:0;padding:20px 4px}
+#studio .desk textarea.sheet {min-height:42vh;font-size:1.05rem;line-height:1.7;border:0;border-block:1px solid #dee4ee;border-radius:0;padding:20px 4px}
 #studio .desk summary {cursor:pointer;font-weight:600;padding:12px 0}
 #studio .desk .three {display:block}
 #studio .desk aside details {padding:4px 14px;background:white;border:1px solid #dae1ee;border-radius:12px;margin-bottom:10px}

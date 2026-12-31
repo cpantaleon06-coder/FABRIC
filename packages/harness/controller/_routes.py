@@ -1,5 +1,6 @@
 """Requests in, replies out. It checks nothing about the work itself: brain does."""
 import json
+import sqlite3
 import sys
 import traceback
 
@@ -19,7 +20,7 @@ def serve(project, lines, out):
             if request["method"] not in METHODS:
                 raise ValueError("unknown request")
             reply["result"] = getattr(brain, request["method"])(**request.get("params", {}))
-        except (ValueError, TypeError, KeyError) as error:  # what the page sent
+        except (ValueError, TypeError, KeyError, OverflowError, sqlite3.ProgrammingError) as error:  # what the page sent
             reply["error"] = str(error)
             if not isinstance(error, ValueError):
                 reply["error"] = "the request is not complete"

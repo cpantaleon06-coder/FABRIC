@@ -19,6 +19,7 @@ workspaces exist, and receipts do not name them.
 | Consents to contact another site, chat | In memory, until the page reloads |
 | Model requests, with a provider key | The provider set in *AI model settings*, called from the browser |
 | Model requests, with no key, on the hosted site | This site's function, then Cloudflare Workers AI |
+| Model requests, with no key, in `fabric open` | The hosted site's function, then Cloudflare Workers AI. Off when the project names its own model |
 | Calls to a partner site | That site, after the person agrees |
 
 The task board that agents share (`fabric open`, `docs/use/cli.md`) is not in here: it is the folder

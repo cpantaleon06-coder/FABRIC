@@ -2,7 +2,7 @@
 // the project's task board and its team of agents (packages/harness). The page can never run a command.
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -47,16 +47,50 @@ async function board(req: http.IncomingMessage, res: http.ServerResponse, projec
   } catch (err: any) { json(res, 400, { error: err.message }); }
 }
 
+// The hosted site's free model (apps/web/model-service.js), so that the page works without a key, as the team does.
+// Not when the person chose a model for this project: then nothing goes to that service.
+const FREE = { url: "https://fabric-kestrel.pages.dev/api/v1", model: "@cf/openai/gpt-oss-20b" };
+export function usesFreeModel(project: string, env = process.env): boolean {
+  if (env.FABRIC_MODEL_URL || env.FABRIC_MODEL || env.FABRIC_MODEL_KEY) return false;
+  try { return !/^\s*(export\s+)?FABRIC_MODEL\w*[ \t]*=[ \t]*\S/m.test(readFileSync(path.join(project, ".env"), "utf8")); } catch { return true; }
+}
+
+// The same two changes that scripts/site/host-sites.mjs makes for the hosted site.
+function published(file: string, host: string): unknown {
+  const data = JSON.parse(readFileSync(path.join(WEB, file), "utf8"));
+  if (file === "agent-manifest.json") Object.assign(data.llm_router, { base_url: `http://${host}/api/v1`, publisher_funded: true });
+  else data.llm_config.model_name = FREE.model;
+  return data;
+}
+
+async function chat(req: http.IncomingMessage, res: http.ServerResponse) {
+  const stop = new AbortController();
+  res.on("close", () => stop.abort());
+  const body = JSON.stringify(await read(req, 32_000));
+  // Nothing of the visitor goes along but the request itself.
+  const r = await fetch(FREE.url + "/chat/completions", { method: "POST", redirect: "error", headers: { "Content-Type": "application/json" }, body, signal: stop.signal });
+  res.writeHead(r.status, { "Content-Type": r.headers.get("Content-Type") ?? "application/json", "Cache-Control": "no-store" });
+  for await (const part of r.body ?? []) res.write(part);
+  res.end();
+}
+
 export async function openWorkspace(project: string, port: number): Promise<{ url: string; note: string; close: () => void }> {
   if (!existsSync(path.join(WEB, "index.html"))) throw new Error("The site is not built. Run pnpm build first.");
   const children: ChildProcess[] = [];
   const token = randomBytes(24).toString("base64url");
   const host = `127.0.0.1:${port}`;
   const team = harness(HARNESS, project);
+  const free = usesFreeModel(project);
   let files = "";
   const server = http.createServer((req, res) => {
     // Another site can point its own name at this computer; only this exact address is answered.
     if (req.headers.host !== host) return json(res, 403, { error: "Open the address that fabric open printed." });
+    if (free && req.url === "/api/v1/chat/completions" && req.method === "POST") {
+      // The runtime calls this without the token, so only this page's own origin may.
+      if (req.headers.origin !== `http://${host}`) return json(res, 403, { error: "Only the workspace page can use this." });
+      return void chat(req, res).catch((err) => { if (res.headersSent) res.destroy(); else res.writeHead(502, { "Content-Type": "text/plain; charset=utf-8" }).end(err.message === "This is too long." ? err.message : "The free model did not answer. Try again, or add your own key in AI model settings."); });
+    }
+    if (free && req.method === "GET" && /^\/(agent-manifest|[\w-]+\.network)\.json$/.test(req.url!) && existsSync(path.join(WEB, req.url!))) return json(res, 200, published(req.url!.slice(1), host));
     if (req.url?.startsWith("/api/")) {
       if (req.headers.authorization !== `Bearer ${token}`) return json(res, 401, { error: "Open the address that fabric open printed." });
       if (req.url === "/api/team" && req.method === "POST")

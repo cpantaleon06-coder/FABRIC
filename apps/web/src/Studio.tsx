@@ -74,6 +74,18 @@ export function Studio({ engine, children }: { engine: any; children: ReactNode 
       setProjects(w.projects ?? []);
       if (w.projects?.length) select(w.projects[0]);
     }).catch(e => setError(e.message));
+    // Another window may have changed this workspace: coming back here shows what it saved, so nothing old is saved over it.
+    const refresh = async () => {
+      const seen = current.current;
+      const list = (await workspace.info())?.projects;
+      if (!list || controller.current || current.current !== seen) return;
+      setProjects(list);
+      const saved = list.find(p => p.id === seen.id);
+      if (saved && JSON.stringify(saved) !== JSON.stringify(seen)) select(saved);
+    };
+    const onFocus = () => void refresh().catch(e => setError(e.message));
+    addEventListener("focus", onFocus);
+    return () => removeEventListener("focus", onFocus);
   }, []);
 
   async function save(next: Project, charge?:number) {
@@ -86,7 +98,7 @@ export function Studio({ engine, children }: { engine: any; children: ReactNode 
       if (current.current === next) setNotice("Saved locally");
       return true;
     } catch {
-      setError("Could not save. Download your work before closing.");
+      setError("Could not save. If this task is open in another window, reload this one. If not, download your work before closing.");
       return false;
     }
   }
@@ -109,7 +121,9 @@ export function Studio({ engine, children }: { engine: any; children: ReactNode 
   async function chat(j:number,input:string,tools:unknown[],signal:AbortSignal){
     const chosen=team[j].model.trim()||model;
     const result=await engine.top.llm.chat({model:chosen,origin:location.origin,
-      ...(tools.length?{tools}:{}),messages:[{role:"user",content:input}],signal});
+      ...(tools.length?{tools}:{}),messages:[{role:"user",content:input}],signal})
+      // The free service says in plain words why it refused; the runtime passes that on as a plain Error.
+      .catch((e:Error)=>{throw engine.publisherFundedLLM && e.name==="Error" ? new AgentError(e.message) : e});
     return {...result,model:result.model||chosen};
   }
 
