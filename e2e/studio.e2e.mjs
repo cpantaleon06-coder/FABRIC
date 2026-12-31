@@ -30,7 +30,20 @@ try {
   assert.ok(calls[1].includes("Manual notes") && calls[1].includes("Reply 1"));
   await page.getByText("+ New task").click();
   await goal.fill("Second task");
+  let failReviewer = true;
+  await context.route("**/chat/completions", route => {
+    if (failReviewer && route.request().postDataJSON().messages[0].content.startsWith("Identify risks")) {
+      failReviewer = false;
+      return route.abort("connectionfailed");
+    }
+    return route.fallback();
+  });
   await page.getByText("Run team", {exact:true}).click();
+  await page.getByText(/Reviewer. Connection failed/).waitFor();
+  await page.getByText("Run remaining agents").waitFor();
+  assert.equal(calls.length, 3);
+  assert.equal(await page.getByLabel("Planner answer").inputValue(), "Reply 3");
+  await page.getByText("Run remaining agents").click();
   await page.getByText("Draft ready", {exact:true}).waitFor();
   assert.equal(calls.length, 5);
   assert.ok(calls[4].includes("Reply 3") && calls[4].includes("Reply 4"));

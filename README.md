@@ -12,6 +12,13 @@ Without a provider, copy the prompts into other tools and paste the replies back
 draft yourself. To revise earlier work, clear the editor answer first. Tasks are saved in this
 profile and included in **Your data** backups. Use **Verification tools** for the graded shop exercises.
 
+For the Gemini setup tested in Chromium, open **Model settings**, choose Gemini and set
+**Model** to `gemini-3.5-flash-lite` in the advanced settings before saving. In a live run
+on 31 Dec 2026 UTC, the editor received both contributions and returned 22,476 cents and 29
+units remaining for an order of 12 at 1,873 cents each from 41 in stock. The draft survived
+a reload and the downloaded task contained no provider key. One planner call on
+`gemini-3.8-flash` hit the two-minute limit. **Run remaining agents** keeps completed answers.
+
 Web agent handoffs: use **Prepare LM-330 check** to inspect a partner call. See the [offline Python field audit](audit/README.md) for its scope and limitations.
 
 **It worked on my agent. Prove that it works on mine.**

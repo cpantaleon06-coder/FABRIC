@@ -20,6 +20,18 @@ function prompt(p: Project, i: number) {
   return p.roles[i] + "\n\nTask:\n" + p.goal + context;
 }
 
+function failureReason(error: unknown) {
+  if (error instanceof Error) {
+    if (error.name === "TimeoutError") return "Timed out after two minutes. Retry this task.";
+    if (error.name === "ProviderError") return "Connection failed. Check the network and provider address, then retry.";
+    if (error.name === "ProviderHttpError" && "status" in error) {
+      if (error.status === 429) return "Provider limit reached (HTTP 429). Check your quota or retry later.";
+      if (typeof error.status === "number") return `Provider returned HTTP ${error.status}. Check model settings or retry.`;
+    }
+  }
+  return "No complete answer received. Retry this task.";
+}
+
 export function Studio({ engine }: { engine: any }) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [project, setProject] = useState(blank);
@@ -90,8 +102,8 @@ export function Studio({ engine }: { engine: any }) {
         control.signal.throwIfAborted();
         if (!result.content?.trim() || result.finishReason !== "stop") throw new Error();
         await edit(i, result.content, result.model || model);
-      } catch {
-        if (!control.signal.aborted) setError(old => old + " " + names[i] + " could not finish. Check model settings or retry.");
+      } catch (error) {
+        if (!control.signal.aborted) setError(old => [old, names[i] + ". " + failureReason(error)].filter(Boolean).join(" "));
       } finally {
         setWorking(old => old.filter(n => n !== i));
       }
