@@ -22,7 +22,7 @@ function prompt(p: Project, i: number) {
   return p.roles[i] + "\n\nTask:\n" + p.goal + context;
 }
 
-function failureReason(error: unknown) {
+export function failureReason(error: unknown) {
   if (error instanceof Error) {
     if (error.name === "TimeoutError") return "Timed out after two minutes. Retry this task.";
     if (error.name === "ProviderError") return "Connection failed. Check the network and provider address, then retry.";

@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import type { Capsule } from "@fabric/core";
 import "../../partner/assistant.css"; // the challenge's own stylesheet, unchanged; fabric.css sets its colors
 import { CapsulePanel } from "./CapsulePanel.tsx";
+import { Documents } from "./Documents.tsx";
 import { Discovery } from "./Discovery.tsx";
 import { Passport } from "./Passport.tsx";
 import { Studio } from "./Studio.tsx";
@@ -78,6 +79,7 @@ function App() {
       <Workbench engine={engine} startupFailed={startupFailed} target={target} saved={saved} onOpen={(capsule) => setSent({ capsule })} onSaved={() => setSaved((n) => n + 1)}>
         <h2 className="more">More tools</h2>
         {assistant}
+        <Documents engine={engine} saved={saved} onSaved={() => setSaved((n) => n + 1)} />
         <Team engine={engine} startupFailed={startupFailed} onSaved={() => setSaved((n) => n + 1)} />
         <CapsulePanel engine={engine} startupFailed={startupFailed} sent={sent} saved={saved} />
         <Discovery onInspect={(url) => setTarget({ url, at: Date.now() })} />

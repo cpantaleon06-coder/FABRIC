@@ -32,6 +32,8 @@ describe("lifecycle", () => {
   it("names a partner call by the inspected URL, though the runtime's trace gives only a host", () => {
     const ends = [{ phase: "end", kind: "remote_call", peerOrigin: "partner.example.com", network: "belts", status: "ok" }];
     expect(operationsFrom(ends, null, ["https://other.example/x", "https://partner.example.com/belts"])[0].target).toBe("https://partner.example.com/belts");
+    const spent = operationsFrom([{ phase: "end", kind: "model_call", status: "ok", usage: { prompt_tokens: 7, completion_tokens: 2 } }, { phase: "end", kind: "model_call", status: "ok", usage: null }], null);
+    expect(spent.map((o: any) => [o.prompt_tokens, o.completion_tokens])).toEqual([[7, 2], [undefined, undefined]]);
     expect(operationsFrom(ends, null, [])[0].target).toBe("partner.example.com/belts"); // no inspected URL: kept as the trace says
   });
 

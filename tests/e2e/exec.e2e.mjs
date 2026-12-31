@@ -122,7 +122,7 @@ try {
   await saveKey(first, `${WEB}#assistant`, KEY);
   await first.goto(`${WEB}?new`);
   await first.locator("#quick button:enabled").waitFor(); // the page is drawn and the agent is ready
-  check("a new visitor sees one question, one button and every tool closed", (await first.locator("details.tool").count()) === 9 && (await first.locator("details.tool[open]").count()) === 0 && (await first.locator("#quick button:visible").count()) === 1);
+  check("a new visitor sees one question, one button and every tool closed", (await first.locator("details.tool").count()) === 10 && (await first.locator("details.tool[open]").count()) === 0 && (await first.locator("#quick button:visible").count()) === 1);
   await ask.click();
   const result = first.locator("#quick-result");
   await result.waitFor({ timeout: 60000 });

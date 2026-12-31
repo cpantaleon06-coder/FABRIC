@@ -21,3 +21,4 @@ export * from "./discovery.ts";
 export * from "./direct-runtime.ts";
 export * from "./signing.ts";
 export * from "./coordinator.ts";
+export * from "./documents.ts";

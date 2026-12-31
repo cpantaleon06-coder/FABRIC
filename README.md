@@ -115,8 +115,9 @@ in `.cache/judge/`.
 | **Run and verify** | Inspect a network with its hashes pinned, see which runtime can run it, run it on the official runtime or on Fabric's own engine, verify the answer in six separate stages, and export a receipt signed by your workspace's key. `docs/design/exec.md` |
 | **Find agents** | Find agent sites from one URL or the challenge's public list, and read their networks, partners and passport. Each other origin is read only after you allow it. `docs/design/discovery.md` |
 | **Work capsules** | A piece of agent work with the check it must pass. Import one and see *Author says*, *Checked here* and *Your result*. If your run fails, pick a substitute model for one agent, and see the change before it runs. `docs/use/capsules.md` |
-| **History, credit, agent scores** | Family trees of capsules with recorded cost, Shapley credit per tool, and one score per agent, model and task type. No global score |
+| **History, credit, agent scores** | What was done, who decided and what it used. Family trees of capsules with recorded cost, Shapley credit per tool, and one score per agent, model and task type. No global score |
 | **Agent team** | One goal, three agents at once under a shared budget of model calls. Code checks every fact against the shop's own record, a discrepancy goes to a reviewer, and what stays open goes to you. The session survives a closed page. `docs/design/team.md` |
+| **Check documents** | An agent answers from your own documents and must quote them. Code finds each quote in its original, shows where two documents differ, and waits for the approvals you choose. The signed file can be checked again without a model. `docs/design/documents.md` |
 | **Child teams** | Two teams under a new lead, accepted only if the child passes every exam |
 | **Policy** | A consent card before any partner is contacted. Sensitive fields are withheld in code, so no model sees them |
 | **Shared task board** | On your computer: tasks with the command that decides if they are done, taken by one agent and checked again by another. The page shows it live and never runs a command. `docs/use/cli.md` |

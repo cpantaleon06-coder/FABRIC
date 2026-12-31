@@ -258,6 +258,18 @@ label[for="play-price"] { display: block; margin-top: 28px; }
 .repair :is(h4, .note, .warn) { flex-basis: 100%; max-width: none; margin: 0; }
 .repair label { display: grid; gap: 4px; font-weight: 500; }
 
+/* Documents, their quotes and the record of what was done. */
+#documents fieldset { border: 0; margin: 16px 0 0; padding: 0; }
+#documents legend { font-weight: 700; padding: 0; }
+#documents .conflict { margin-block: 12px; }
+#documents :is(.conflict li, #citations li) { margin-block: 10px; overflow-wrap: anywhere; }
+.fabric #documents .conflict button.ghost { display: block; margin-top: 6px; }
+.fabric #review-answer { font-size: 1.25rem; font-weight: 600; line-height: 1.4; white-space: pre-line; overflow-wrap: anywhere; }
+#documents #original pre { max-height: 320px; }
+#documents mark { background: var(--sun); color: inherit; padding: 2px 0; }
+.log { padding-left: 20px; font-size: 0.9rem; overflow-wrap: anywhere; }
+.log li { margin-block: 6px; }
+
 .table-scroll { overflow-x: auto; margin: 16px 0; }
 .scores { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
 .scores caption { font-size: 0.9rem; color: var(--muted); padding-bottom: 10px; text-align: start; text-wrap: balance; }
