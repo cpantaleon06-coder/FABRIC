@@ -12,7 +12,7 @@ const blank = (): Project => ({
   roles: [
     "Propose a concrete solution and the steps to implement it.",
     "Identify risks, missing information and alternatives. Suggest checks.",
-    "Combine both contributions into a final answer. Flag disagreements and uncertainties.",
+    "Combine the supplied contributions into a final answer. Flag disagreements and uncertainties.",
   ],
 });
 

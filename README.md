@@ -9,6 +9,10 @@ Manual answers also work offline after the page loads. Required phrases check ex
 Download a task as JSON to import it on another device. A revision keeps the previous task.
 Source text travels with exports and goes to the selected provider on each model call.
 
+For Pages run `pnpm --dir apps/web build:workspace https://your-host.example` and deploy
+`.cache/workspace`. Use the exact site origin. This build includes only the document workspace
+network. The model service still needs its AI and quota bindings.
+
 The shop exercises below are local regression fixtures. Open `/?lab` on localhost to run them.
 The public workspace does not offer those examples. The compatibility manifest and runtime
 remain available for integration testing.

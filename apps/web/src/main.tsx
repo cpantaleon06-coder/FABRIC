@@ -12,7 +12,8 @@ import { Workbench } from "./Workbench.tsx";
 import { WorkspaceBar } from "./WorkspaceBar.tsx";
 import "./fabric.css";
 
-const studio = !(["localhost", "127.0.0.1", "web.fabric.test"].includes(location.hostname) && new URLSearchParams(location.search).has("lab"));
+declare const WORKSPACE_BUILD: boolean;
+const studio = WORKSPACE_BUILD || !(["localhost", "127.0.0.1", "web.fabric.test"].includes(location.hostname) && new URLSearchParams(location.search).has("lab"));
 let booted = false; // the runtime fills the mount once; React may run effects twice in dev
 
 function App() {
@@ -52,7 +53,7 @@ function App() {
   }, []);
 
   const assistant = (
-    <Tool id="assistant" title={studio ? "Model connection" : "Ask the assistant"} about={studio ? "Choose a provider and manage your key." : "Chat with the shop's agent, or choose another AI model."}>
+    <Tool id="assistant" title={WORKSPACE_BUILD ? "Review a document" : studio ? "Model connection" : "Ask the assistant"} about={WORKSPACE_BUILD ? "Paste text for a separate review, or change model settings." : studio ? "Choose a provider and manage your key." : "Chat with the shop's agent, or choose another AI model."}>
       {!studio && <p>
         It knows the shop's made-up data. Ask when part LM-330 can arrive: if you agree, it asks <strong>Ostrava Belts</strong>, another site.
       </p>}
@@ -62,7 +63,7 @@ function App() {
           : "Your messages and this page's data go to the AI provider you choose below, with your own key."}
       </p>}
       <p id="assistant-status" role="status">{status}</p>
-      <div id="agent-app">
+      <div id="agent-app" data-workspace={WORKSPACE_BUILD}>
         <div data-ns-slot="header"></div>
         <div className="assistant-panels">
           <div data-ns-slot="chat"></div>

@@ -1,0 +1,9 @@
+{
+  "brand":"Fabric",
+  "networks":[{"name":"workspace","front_man":"document_reviewer","hocon":"./workspace.network.json","description":"Review a document against explicit requirements."}],
+  "llm_router":{"mock":false,"publisher_funded":true,"byok_router":"https://generativelanguage.googleapis.com/v1beta/openai"},
+  "allowed_peers":[],
+  "peer_policy":{"mode":"closed","deny_origins":[]},
+  "deployment":{"mode":"static"},
+  "actions":{"version":1,"agentTools":["check_phrase"],"module":"./site-actions.js"}
+}
