@@ -83,3 +83,6 @@
  #studio .desk nav {max-height:170px;overflow:auto}
  #studio .desk nav>* {flex-shrink:0}
 }
+#studio .desk .policy {display:grid;gap:10px;margin:10px 0;font-size:14px}
+#studio .desk .policy :is(input:not([type=checkbox]),select) {display:block;width:100%;min-width:0;padding:7px;border:1px solid #ced7e5;border-radius:6px;background:white;color:inherit}
+#studio .desk aside input[type=checkbox] {width:16px;height:16px;vertical-align:middle;accent-color:#214ec2}

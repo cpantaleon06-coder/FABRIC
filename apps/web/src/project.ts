@@ -1,3 +1,4 @@
+import {validate, inputs} from "./harness.ts";
 import type { Project } from "./store.ts";
 
 export function restoreProject(p: Partial<Project>): Project {
@@ -8,8 +9,11 @@ export function restoreProject(p: Partial<Project>): Project {
       (p.notes !== undefined && typeof p.notes !== "string") ||
       (p.answers.at(-1)?.trim() && p.answers.slice(0,-1).some(a => !a.trim())))
     throw new Error("Invalid task structure");
-  return { id: crypto.randomUUID(), goal: p.goal, roles: p.roles, answers: p.answers,
+  const agents=validate(p,p.roles.length);
+  const restored={ agents, reviewGate:p.reviewGate, id: crypto.randomUUID(), goal: p.goal, roles: p.roles, answers: p.answers,
     notes: p.notes ?? "", required: p.required ?? "", sources: p.answers.map(a => a ? "Imported" : "") };
+  if(restored.answers.some((v,i)=>v.trim() && inputs(restored,i).some(j=>!restored.answers[j].trim()))) throw Error("Missing dependency");
+  return restored;
 }
 
 export function evaluateText(p: Project) {

@@ -4,10 +4,14 @@
 
 The default page opens the workspace. Paste a brief and optional source text, or load a text,
 Markdown or CSV file. Adjust the team before starting. One editor can work alone. With multiple
-roles, contributors run in pairs and the editor sees their answers. All roles use the selected model.
+roles, up to two agents run concurrently. Open a role to override the provider model, add role notes,
+exclude direct document input or select earlier answers. The editor receives all answers.
+Enable Pause before editor to require a separate approval. Cancel individual requests or stop the team.
+Rerunning skips completed answers. The activity log covers the latest run until switching tasks or reloading.
 Manual answers also work offline after the page loads. Required phrases check exact text only.
 Download a task as JSON to import it on another device. A revision keeps the previous task.
-Source text travels with exports and goes to the selected provider on each model call.
+Exports include notes and sources. Answers may quote source material even when direct input is off.
+All roles share the configured provider. A cancellation discards late results but cannot reverse billing.
 
 For Pages run `pnpm --dir apps/web build:workspace https://your-host.example` and deploy
 `.cache/workspace`. Use the exact site origin. This build includes only the document workspace

@@ -107,6 +107,16 @@ try {
   await page.getByText(/2 of 2 required phrases found/).waitFor();
   assert.equal(await page.getByLabel("Planner answer").inputValue(),"Proposal");
   assert.equal(await page.getByRole("button",{name:"Release notes",exact:true}).count(),2);
+  await page.getByText("+ New task").click();
+  await goal.fill("Approval test");
+  await page.getByLabel("Pause before editor").check();
+  await page.getByText("Run team",{exact:true}).click();
+  const approve=page.getByText("Approve and run editor",{exact:true});
+  await page.waitForFunction(()=>[...document.querySelectorAll("button")].some(b=>b.textContent==="Approve and run editor" && !b.disabled));
+  assert.equal(calls.length,7);
+  await approve.click();
+  await page.getByText("Draft ready",{exact:true}).waitFor();
+  assert.equal(calls.length,8);
   check("own source, optional contributors, revision and phrase checks",true);
   check("manual handoff, model calls, a failed call, synthesis, persistence and task switching", true);
 } catch (error) {
