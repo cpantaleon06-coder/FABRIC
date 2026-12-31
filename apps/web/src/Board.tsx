@@ -7,7 +7,7 @@ type Row = { id: string; state: string; holder: string | null; note: string; tas
 type Run = { author?: { agent: string }; result: { verdict: string; reason: string } };
 
 const studio = typeof location !== "undefined" && new URLSearchParams(location.search).has("studio");
-const token = typeof location === "undefined" ? null : new URLSearchParams(location.hash.slice(1)).get("board"); // only `fabric open` gives one
+export const token = typeof location === "undefined" ? null : new URLSearchParams(location.hash.slice(1)).get("board"); // only `fabric open` gives one
 const call = async (init?: RequestInit) => {
   const r = await fetch("/api/board", { ...init, headers: { Authorization: `Bearer ${token}` } });
   const body = await r.json();
@@ -126,7 +126,8 @@ export function Install() {
       <div>
         <h2 id="install-heading">Put your own agents to work together</h2>
         <p>Install Fabric on your computer and open it in a project. Claude Code, Codex and others take tasks from one board, and no task is done until a second agent passes the same check.</p>
-        <p>It needs Node 22.18 or newer, on Linux or macOS. No account and no key. A team shares the board through git.</p>
+        <p>You also get a team of agents that share one goal and remember their work.</p>
+        <p>It needs Node 22.18 or newer, on Linux or macOS, and Python 3.10 or newer for the team. No account and no key. A team shares the board through git.</p>
         {!studio && <p>No agent on your computer? <a href="./?studio">Write a draft with three agents here</a>.</p>}
       </div>
       <div><pre>{steps}</pre><Copy text={steps}>Copy the steps</Copy></div>

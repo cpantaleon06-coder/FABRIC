@@ -1,18 +1,19 @@
 // fabric open: the workspace on this computer, in the browser. It serves the built site and, beside it,
-// the project's task board. The page can read the board and add a task; it can never run a command.
+// the project's task board and its team of agents (packages/harness). The page can never run a command.
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { harness } from "./harness.ts";
 import { addTask, normalCommand, readBoard } from "./tasks.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 // In the installed package the sites are beside dist/; in this repository they are where they are built.
 const packed = existsSync(path.join(here, "../web"));
 const place = (inPackage: string, inRepo: string) => path.resolve(here, packed ? `../${inPackage}` : `../../../${inRepo}`);
-const [SERVER, WEB, PARTNER] = [place("serve_site.mjs", "scripts/check/serve_site.mjs"), place("web", "apps/web/dist"), place("partner", "apps/partner")];
+const [SERVER, HARNESS, WEB, PARTNER] = [place("serve_site.mjs", "scripts/check/serve_site.mjs"), place("harness", "packages/harness"), place("web", "apps/web/dist"), place("partner", "apps/partner")];
 const PARTNER_PORT = 4174; // the site's files name the partner at this address
 
 // The challenge's own site server, unchanged, in its own process. Resolves to its address once it listens.
@@ -30,13 +31,18 @@ function site(folder: string, args: string[], children: ChildProcess[]): Promise
 const json = (res: http.ServerResponse, status: number, body: unknown) =>
   res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }).end(JSON.stringify(body));
 
+async function read(req: http.IncomingMessage, most: number): Promise<any> {
+  const parts: Buffer[] = [];
+  let size = 0;
+  for await (const part of req) { parts.push(part); size += part.length; if (size > most) throw new Error("This is too long."); }
+  return JSON.parse(Buffer.concat(parts).toString());
+}
+
 async function board(req: http.IncomingMessage, res: http.ServerResponse, project: string) {
   if (req.method === "GET") return json(res, 200, { project: path.basename(project), tasks: await readBoard(project) });
   if (req.method !== "POST") return json(res, 405, { error: "Method not allowed" });
-  let body = "";
-  for await (const part of req) { body += part; if (body.length > 20_000) return json(res, 413, { error: "The task is too long." }); }
   try {
-    const { goal, command, after = [] } = JSON.parse(body);
+    const { goal, command, after = [] } = await read(req, 20_000);
     json(res, 201, { id: await addTask(project, { goal, check: { kind: "command", command: normalCommand(command), expect_exit_code: 0 }, after, by: "workspace page" }) });
   } catch (err: any) { json(res, 400, { error: err.message }); }
 }
@@ -46,12 +52,16 @@ export async function openWorkspace(project: string, port: number): Promise<{ ur
   const children: ChildProcess[] = [];
   const token = randomBytes(24).toString("base64url");
   const host = `127.0.0.1:${port}`;
+  const team = harness(HARNESS, project);
   let files = "";
   const server = http.createServer((req, res) => {
     // Another site can point its own name at this computer; only this exact address is answered.
     if (req.headers.host !== host) return json(res, 403, { error: "Open the address that fabric open printed." });
-    if (req.url === "/api/board") {
+    if (req.url?.startsWith("/api/")) {
       if (req.headers.authorization !== `Bearer ${token}`) return json(res, 401, { error: "Open the address that fabric open printed." });
+      if (req.url === "/api/team" && req.method === "POST")
+        return void read(req, 200_000).then(({ method, params }) => team.ask(method, params)).then((result) => json(res, 200, result), (err) => json(res, 400, { error: err.message }));
+      if (req.url !== "/api/board") return json(res, 404, { error: "Not found" });
       return void board(req, res, project).catch((err) => json(res, 500, { error: err.message }));
     }
     if (!files) return json(res, 503, { error: "Fabric is starting." }); // an old tab can ask before the site is up
@@ -59,7 +69,7 @@ export async function openWorkspace(project: string, port: number): Promise<{ ur
     up.on("error", () => { if (!res.headersSent) json(res, 502, { error: "The site server stopped." }); else res.destroy(); });
     req.pipe(up);
   });
-  const close = () => { server.close(); server.closeAllConnections(); for (const c of children) c.kill(); };
+  const close = () => { server.close(); server.closeAllConnections(); team.close(); for (const c of children) c.kill(); };
   try {
     // First, so that a second window fails here, before anything else starts.
     await new Promise<void>((resolve, reject) => { server.once("error", reject); server.listen(port, "127.0.0.1", resolve); });

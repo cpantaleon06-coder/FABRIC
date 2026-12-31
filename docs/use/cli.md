@@ -37,6 +37,12 @@ port. On Linux, `./Fabric.sh your-project` in this repository opens it as a wind
 For a menu entry, copy `packages/cli/fabric-workspace.desktop.in` to
 `~/.local/share/applications/fabric-workspace.desktop` and replace `@FABRIC_DIR@` with the full path of this repository.
 
+## A team of agents with memory
+
+*Agents that share work*, in the same page, takes one goal. The first agent shares it out while it works, and each one
+remembers its own work for the next time. It needs Python 3.10 or newer; without it the rest of Fabric works. It uses the hosted
+site's free model unless the project's `.env` names another. [How it works, and its limits](../design/harness.md).
+
 ## Share tasks between agents
 
 Every task has a command that decides if it is done. One agent does the work and runs the command.
@@ -77,6 +83,7 @@ people and agents you already let into the project.
 
 - A task's command and goal can come from someone else. The command runs with your permissions, without a
   shell, only after `--yes`. A goal is text for an agent: do not follow one that asks for more than the project.
+- The team's memory is in `.fabric/harness`, which git ignores by its own `.gitignore`. Do not force it into git.
 - The page never runs a command. Its address holds a new secret each time, and requests without it, or under
   another host name, are refused. The server listens on this computer only.
 - The board keeps no output of a check, only its hash, because the folder is shared. Commands and goals are kept: no secrets there.

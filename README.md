@@ -154,6 +154,7 @@ in `.cache/judge/`.
 | **Check documents** | An agent answers from your own documents and must quote them. Code finds each quote in its original, shows where two documents differ, and waits for the approvals you choose. The signed file can be checked again without a model. `docs/design/documents.md` |
 | **Child teams** | Two teams under a new lead, accepted only if the child passes every exam |
 | **Policy** | A consent card before any partner is contacted. Sensitive fields are withheld in code, so no model sees them |
+| **Agents that share work** | On your computer: one goal, a team you write. The agents decide who does each part while they work; fixed code keeps the limits. Each remembers its own work by itself. Nobody checks the answer. `docs/design/harness.md` |
 | **Shared task board** | On your computer: tasks with the command that decides if they are done, taken by one agent and checked again by another. The page shows it live and never runs a command. `docs/use/cli.md` |
 | **Drafts** | Three prompts, planner, reviewer and editor, on your model or pasted from other tools. No rule checks a draft, and the page says so |
 | **Ask another site** | One request to the partner, blocked or allowed once, and the evidence that ties the answer to the partner's result. A second reader in Python checks the receipt's fields and signature. `packages/verify-python` |
@@ -191,6 +192,7 @@ apps/partner             Ostrava Belts, the second agent site (static)
 packages/core            capsules, exams, credit, teams, passport
 packages/exec            discovery, inspection, two runtimes, verification, signed receipts
 packages/cli             the fabric command: workspace, shared task board, checks as capsules
+packages/harness         the team of agents with memory that fabric open runs, in Python
 packages/verify-python   a second reader for receipts, in Python
 tests/bench              experiments with real models, in Node, and their unit tests
 tests/e2e                browser checks with a scripted model
