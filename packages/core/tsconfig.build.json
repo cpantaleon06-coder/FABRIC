@@ -4,6 +4,5 @@
     "lib": ["ES2022", "DOM"], "resolveJsonModule": true, "rewriteRelativeImportExtensions": true,
     "declaration": true, "rootDir": "src", "outDir": "dist"
   },
-  "include": ["src"],
-  "exclude": ["src/cli.ts"]
+  "include": ["src"]
 }

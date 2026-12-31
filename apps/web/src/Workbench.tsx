@@ -1,12 +1,13 @@
 // The execution workbench: runtime explorer, artifact inspector, execution monitor, result
 // verification and receipt explorer. All logic lives in @fabric/exec; this file renders it.
-import { EXAMS, sha256, type Capsule } from "@fabric/core";
+import { EXAMS as coreExams, sha256, type Capsule } from "@fabric/core";
 import {
-  browserRuntime, buildReceipt, directRuntime, keyIdOf, publicKeyOf, signReceipt, compatibilityReport, evaluateCompatibility, examValidator, inspectArtifact, referentialIntegrity, requirementsOf, RuntimeRegistry,
+  browserRuntime, buildReceipt, directRuntime, keyIdOf, publicKeyOf, signReceipt, compatibilityReport, evaluateCompatibility, inspectArtifact, requirementsOf, RuntimeRegistry,
   lastStatus, peersOf, runLifecycle, verifyReceipt, verifyResult, type CompatibilityResult, type HumanReview, type Receipt, type Inspection, type LifecycleRun,
 } from "@fabric/exec";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { download } from "./download.ts";
+import { Install } from "./Board.tsx";
 import { Explain, Limits } from "./Explain.tsx";
 import { fromRecord, toRecord, type ExecutionRecord, type RunMeta, type SavedRun } from "./executions.ts";
 import { gate } from "./gate.ts";
@@ -14,6 +15,11 @@ import { Quick } from "./Quick.tsx";
 import type { Settings } from "./store.ts";
 import { openTool, Tool } from "./Tool.tsx";
 import { modelDestination, workspace } from "./workspace.ts";
+import { createPortal } from "react-dom";
+import { AgentDesk } from "./AgentDesk.tsx";
+import { partnerPermission, lookupText, type Mode } from "./permission.ts";
+import { checks, handoff, capture } from "./handoff.ts";
+const EXAMS = [...coreExams, handoff];
 
 export const RUNTIME_VERSION = "2775370b5614"; // the agentic-web commit in vendor/agentic-web/runtime/SOURCE.md
 // Lifecycle steps, by the event type that records each one.
@@ -54,6 +60,10 @@ export function Workbench({ engine, startupFailed, target, saved, onOpen, onSave
   const [runtimeId, setRuntimeId] = useState("oaw-browser");
   const [run, setRun] = useState<SavedRun | null>(null);
   const [history, setHistory] = useState<ExecutionRecord[]>([]);
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => setSlot(document.getElementById("desk-slot")), []);
+  const [mode, setMode] = useState<Mode>("ask");
+  const [grant, setGrant] = useState<ReturnType<typeof partnerPermission> | null>(null);
   const [running, setRunning] = useState(false);
   const [quick, setQuick] = useState<string | null>(null); // the first screen's last run, or "stopped"
   const [live, setLive] = useState<LifecycleRun | null>(null); // that run while it works
@@ -105,7 +115,7 @@ export function Workbench({ engine, startupFailed, target, saved, onOpen, onSave
     }
   }
 
-  const pickExam = (id: string) => { setExamId(id); setQuick(null); remember({ exam_id: id }); };
+  const pickExam = (id: string) => { setMode("ask"); setExamId(id); setQuick(null); remember({ exam_id: id }); };
 
   // simple: the first screen's run, always this site's own network whatever is picked below.
   async function execute(simple = false) {
@@ -113,7 +123,14 @@ export function Workbench({ engine, startupFailed, target, saved, onOpen, onSave
     if (simple) { setManifestUrl(picked.manifestUrl); setNetworkName(picked.networkName); setRuntimeId(picked.runtimeId); }
     setQuick(null);
     setLive(null);
-    const exam = EXAMS.find((e) => e.id === examId)!;
+    const exam = EXAMS.find((e) => e.id === (simple && examId === handoff.id ? "E2-lookup" : examId))!;
+    if (exam === handoff && (runtimeId !== "oaw-browser" || (networkName && networkName !== "fabric_bench") || manifestUrl !== base + "agent-manifest.json")) {
+      setProblem("Choose Prepare LM-330 check in Web agent handoffs to use the local fabric_bench network and browser runtime.");
+      return;
+    }
+    const permit = exam === handoff ? partnerPermission(mode, base, text => window.confirm(text)) : null;
+    setGrant(permit);
+    setMode("ask");
     setRunning(true);
     setChecked(null);
     setProblem(null);
@@ -134,9 +151,12 @@ export function Workbench({ engine, startupFailed, target, saved, onOpen, onSave
         manifestUrl: picked.manifestUrl, network: picked.networkName || undefined, input: exam.prompt, registry, runtimeId: picked.runtimeId, initiatingOrigin: location.origin, fetch: gate.fetch,
         hooks: {
           credentials: engine?.byokKey && engine.byokKey !== "demo" ? { key: engine.byokKey, router: engine.routerOverride, model: engine.modelOverride } : undefined,
-          onConsent: async ({ origin, text }) => (window.confirm(`Allow this page to contact ${origin}? It will receive only: "${text.slice(0, 140)}"`) ? "allow" : "decline"),
+          handoffEvidence: exam === handoff ? capture : undefined,
+          register: permit?.register,
+          consentMode: permit ? mode : undefined,
+          onConsent: permit?.decide ?? (async ({ origin, text }) => (window.confirm(`Allow this page to contact ${origin}? Partner request: "${text}"`) ? "allow" : "decline")),
         },
-        validators: [examValidator(exam), referentialIntegrity],
+        validators: checks(exam),
         onEvent: (x) => { live = x; snapshot(); setLive({ ...x }); setRun({ ...x, meta }); },
       });
       clearInterval(timer);
@@ -152,6 +172,8 @@ export function Workbench({ engine, startupFailed, target, saved, onOpen, onSave
       setProblem(`The run stopped before it could be recorded: ${(err as Error).message}`);
     } finally {
       clearInterval(timer);
+      permit?.revoke();
+      setGrant(null);
       setRunning(false);
       refresh();
     }
@@ -164,7 +186,7 @@ export function Workbench({ engine, startupFailed, target, saved, onOpen, onSave
     // A saved run can be older than this page's exams: never re-check it against another prompt.
     if (!exam || (await sha256(exam.prompt)) !== run.receipt.requested.input_hash) return setProblem(`This page no longer has the exam this run used (${run.meta.exam_id}), so it cannot record a review of it.`);
     const human: HumanReview = { decision: review, reviewer: "this visitor", at: new Date().toISOString(), justification: why.trim() || null };
-    const verification = await verifyResult({ result: run.result, envelope: run.envelope, events: run.log.events, validators: [examValidator(exam), referentialIntegrity], review: human, fetch: gate.fetch });
+    const verification = await verifyResult({ result: run.result, envelope: run.envelope, events: run.log.events, validators: checks(exam), review: human, fetch: gate.fetch });
     await run.log.append("review", "visitor", { decision: human.decision });
     const receipt = await sign(await buildReceipt({ envelope: run.envelope, input: exam.prompt, result: run.result, events: run.log.events, report: verification }));
     const reviewed = { ...run, verification, receipt };
@@ -200,11 +222,17 @@ export function Workbench({ engine, startupFailed, target, saved, onOpen, onSave
 
   return (
     <>
-    <Quick engine={engine} startupFailed={startupFailed} examId={examId} onPick={pickExam} onRun={() => execute(true)} running={running} run={run?.execution_id === quick ? run : null} stopped={quick === "stopped"} live={live} />
+    <Quick engine={engine} startupFailed={startupFailed} examId={examId === handoff.id ? "E2-lookup" : examId} onPick={pickExam} onRun={() => execute(true)} running={running} run={run?.execution_id === quick ? run : null} stopped={quick === "stopped"} live={live} />
     <Explain engine={engine} busy={running} onTry={(id) => { pickExam(id); document.getElementById("quick")!.scrollIntoView(); }} onOpen={onOpen} onSaved={onSaved} />
     <div className="band tools">
     {children}
     <Tool id="workbench" title="Run and verify" about="For experts: every step, check and receipt.">
+      {slot && createPortal(<AgentDesk rows={history} busy={running} open={r => { openTool("workbench"); void openSaved(r); }} prepare={() => {
+        setManifestUrl(base + "agent-manifest.json"); setNetworkName("fabric_bench"); setRuntimeId("oaw-browser");
+        setInspection(null); setCompat(null); setMode("ask"); setExamId(handoff.id); setProblem(null);
+        openTool("workbench"); setQuick(null);
+        document.getElementById("exam-pick")?.focus();
+      }} />, slot)}
       <p>Choose an agent network, run one test on it, and see what the result proves and what it does not.</p>
 
       <h3>Choose an agent network</h3>
@@ -242,6 +270,18 @@ export function Workbench({ engine, startupFailed, target, saved, onOpen, onSave
       {compat && <pre className="report" id="compat-report">{compatibilityReport(compat, net && { name: net.name, version: net.version, hash: net.hash })}</pre>}
 
       <h3>Run a test</h3>
+      {examId === handoff.id && <fieldset disabled={running}>
+        <legend>Ostrava Belts · next run only</legend>
+        <label>Partner permission <select value={mode} onChange={e => setMode(e.target.value as Mode)}>
+          <option value="ask">Ask before contact</option>
+          <option value="once">Allow the exact request once</option>
+          <option value="deny">Block partner contact</option>
+        </select></label>
+        <p>Automatic request: <q>{lookupText}</q> Different wording is blocked. Expires 60 seconds after starting.
+        This limits partner contact, not model calls or the partner’s internal tools.</p>
+      </fieldset>}
+      {grant && <button className="ghost" onClick={() => { grant.revoke(); setGrant(null); }}>Revoke unused permission</button>}
+      {examId === handoff.id && <p>Use fabric_bench on oaw-browser. This exercise checks the answer, consent and a confirmed Ostrava operation. It cannot prove which words the partner supplied.</p>}
       <div className="actions">
         <label htmlFor="exam-pick">Exam</label>
         <select id="exam-pick" value={examId} onChange={(e) => pickExam(e.target.value)}>{EXAMS.map((e) => <option key={e.id} value={e.id}>{e.id}: {e.title}</option>)}</select>
@@ -260,6 +300,7 @@ export function Workbench({ engine, startupFailed, target, saved, onOpen, onSave
           <p>Done: {STEPS.filter(([t]) => types.has(t)).map(([, l]) => l).join(", ") || "none"}. Not done: {STEPS.filter(([t]) => !types.has(t)).map(([, l]) => l).join(", ") || "none"}.</p>
           {!running && !run.meta.completed_at && <p className="warn">Not finished: this record stops before the run ended, because its page closed or it is still running in another tab. Nothing here was verified.</p>}
           {run.meta.imported && <p>From a backup file: this page did not see it run.</p>}
+          {types.has("operation") && <p>Site actions used: {run.log.events.filter((e) => e.type === "operation" && e.data.kind === "site_action").map((e) => `${String(e.data.target).replace("site-action:", "")} (${e.data.outcome})`).join(", ") || "none, so the answer did not come from the site's data"}.</p>}
           <p>Retries: none (this runtime does not retry a turn). Recovery: not available (this runtime cannot resume).</p>
           {run.errors.length > 0 && <ul className="warn">{run.errors.map((e, i) => <li key={i}><code>{e.code}</code>: {e.description} Next: {e.recovery.suggestion}</li>)}</ul>}
         </div>
@@ -351,6 +392,7 @@ export function Workbench({ engine, startupFailed, target, saved, onOpen, onSave
       ))}
     </Tool>
     </div>
+    <Install />
     <Limits />
     </>
   );

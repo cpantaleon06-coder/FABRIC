@@ -3,7 +3,7 @@ dist/
 .env
 .env.*
 !.env.example
-bench/results/
+**/bench/results/
 *.log
 .cache/
 # Local only: Python environments, agent folders and notes
@@ -15,10 +15,11 @@ CC-Session-Logs/
 # Markdown: only the README, docs/ and third-party notices (runtime and vendor) are published
 *.md
 !README.md
-!docs/*.md
+!docs/**/*.md
+!.github/*.md
 !**/SOURCE.md
 !vendor/**/*.md
-# Build output: each site's copy of vendor/agentic-web/runtime (scripts/runtime.mjs)
+# Build output: each site's copy of vendor/agentic-web/runtime (scripts/site/runtime.mjs)
 apps/web/public/runtime/
 apps/partner/runtime/
 # A Spanish explainer of the project, for its author; not part of the entry
@@ -26,8 +27,9 @@ docs/paper/
 # Texts and screenshots for the submission form
 submission/
 
-# Repository security reporting policy
-!/SECURITY.md
 !/CHANGELOG.md
-!/CONTRIBUTING.md
-!/ROADMAP.md
+
+# This repository's own task board and capsules
+/.fabric/
+# Offline audit caches
+__pycache__/

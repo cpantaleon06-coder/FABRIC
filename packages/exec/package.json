@@ -10,7 +10,7 @@
   },
   "scripts": {
     "test": "vitest run",
-    "prepack": "node ../../scripts/build-packages.mjs"
+    "prepack": "node ../../scripts/build/build-packages.mjs"
   },
   "dependencies": {
     "@fabric/core": "workspace:*",

@@ -23,5 +23,5 @@ A consistent unsigned record can be valid. To require a known issuer, pass
 `check.signer?.trusted === true`. Obtain that ID independently. A signature alone cannot
 establish whether the agent gave a correct answer.
 
-See the SDK bundle README or `docs/sdk.md` in the source tree.
+See the SDK bundle README or `docs/use/sdk.md` in the source tree.
 Apache-2.0. The bundled runtime subset has its source and license in `dist/runtime/`.

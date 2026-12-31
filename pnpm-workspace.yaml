@@ -1,6 +1,5 @@
 packages:
-  - "bench"
-  - "e2e"
+  - "tests/*"
   - "packages/*"
   - "apps/*"
 allowBuilds:
