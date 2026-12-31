@@ -17,7 +17,7 @@ await routeModel(context, (body) => {
 
 try {
   const page = await context.newPage();
-  await saveKey(page, WEB, KEY);
+  await saveKey(page, WEB+"?lab", KEY);
   const wb = page.locator("#workbench");
   await wb.getByText("Healthy: runtime files reachable").waitFor({ timeout: 10000 });
   const rtRow = await wb.locator("table.scores tbody tr").first().innerText();
@@ -115,12 +115,12 @@ try {
     return !tool ? toolCall("website_lookup_part", { sku: "QK-12" }) : { content: wrong ? "Part QK-12 costs **1 cent**." : lookupAnswer(tool.content) };
   });
   const first = await plain.newPage();
-  await first.goto(WEB);
+  await first.goto(WEB+"?lab");
   const ask = first.getByRole("button", { name: "Run the check" });
   await first.getByRole("button", { name: "Add it in the assistant's settings" }).click();
   check("without a key the first screen says so, and leads to the settings", (await ask.isDisabled()) && (await first.locator("#ns-key").isVisible()));
-  await saveKey(first, `${WEB}#assistant`, KEY);
-  await first.goto(`${WEB}?new`);
+  await saveKey(first, `${WEB}?lab#assistant`, KEY);
+  await first.goto(`${WEB}?lab&new`);
   await first.locator("#quick button:enabled").waitFor(); // the page is drawn and the agent is ready
   check("a new visitor sees one question, one button and every tool closed", (await first.locator("details.tool").count()) === 10 && (await first.locator("details.tool[open]").count()) === 0 && (await first.locator("#quick button:visible").count()) === 1);
   await ask.click();

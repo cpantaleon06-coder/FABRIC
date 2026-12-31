@@ -1,3 +1,4 @@
+import { restoreProject } from "./project.ts";
 // One workspace as a file, and back. The file never holds a signing key or a provider key. An
 // import always makes a new workspace, with its own key: it never merges into one or replaces one.
 import { regrade, verifyCapsule, type Capsule } from "@fabric/core";
@@ -24,11 +25,7 @@ export async function importWorkspace(data: any): Promise<{ id: string; notes: s
   const projects: Project[] = [];
   if (!Array.isArray(data.projects ?? [])) throw new Error("Invalid project list");
   for (const p of data.projects ?? []) {
-    const triple = (a: unknown) => Array.isArray(a) && a.length === 3 && a.every(v => typeof v === "string");
-    if (typeof p?.goal !== "string" || !triple(p.roles) || !triple(p.answers))
-      throw new Error("Invalid project in backup");
-    projects.push({ id: crypto.randomUUID(), goal: p.goal, roles: p.roles, answers: p.answers,
-      sources: p.answers.map((answer: string) => answer ? "Imported" : "") });
+    projects.push(restoreProject(p));
   }
   const reviews: SavedReview[] = [];
   if (!Array.isArray(data.reviews ?? [])) throw new Error("Invalid document checks");

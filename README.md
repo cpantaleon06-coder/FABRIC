@@ -1,6 +1,40 @@
 # Fabric
 
-**It worked on my agent. Prove that it works on mine.**
+**Bring your own task, coordinate contributors and review the result.**
+
+The default page opens the workspace. Paste a brief and optional source text, or load a text,
+Markdown or CSV file. Adjust the team before starting. One editor can work alone. With multiple
+roles, up to two agents run concurrently. Open a role to override the provider model, add role notes,
+exclude direct document input or select earlier answers. The editor receives all answers.
+Enable Pause before editor to require a separate approval. Cancel individual requests or stop the team.
+Rerunning skips completed answers. The activity log covers the latest run until switching tasks or reloading.
+Manual answers also work offline after the page loads. Required phrases check exact text only.
+Download a task as JSON to import it on another device. A revision keeps the previous task.
+Exports include notes and sources. Answers may quote source material even when direct input is off.
+All roles share the configured provider. A cancellation discards late results but cannot reverse billing.
+After synthesis open Adaptive review. Invite specific roles to read the full draft, including any
+quoted material. This loop omits direct memory, source files and tools. Each round requests
+structured reviews in pairs, then asks the editor for one revision only when needed. After a
+split vote only dissenting roles return. Approval applies to the draft each role actually read.
+Repeated drafts and local regressions stop the loop. Save a proposal as a separate task before
+leaving. Existing request budgets and the optional editor approval apply to every round.
+
+Role tools are off by default. Enable exact line search or draft checks on a tool-capable model.
+To allow a second opinion, enable consultations on both the editor and each willing contributor.
+Only the editor can request one critique per contributor per run. A critique receives the role, goal and its prior answer.
+Each task allows five provider attempts per role by default (adjustable from zero to 50). Failed attempts count.
+The browser reserves calls before sending. This is a local usage control, not a billing cap. Revisions reset counters.
+Role memory is explicitly saved, included in exports and reused in revisions. Forgetting affects only the current copy.
+Word and phrase checks flag issues for human review without blocking the next step.
+
+
+For Pages run `pnpm --dir apps/web build:workspace https://your-host.example` and deploy
+`.cache/workspace`. Use the exact site origin. This build includes only the document workspace
+network. The model service still needs its AI and quota bindings.
+
+The shop exercises below are local regression fixtures. Open `/?lab` on localhost to run them.
+The public workspace does not offer those examples. The compatibility manifest and runtime
+remain available for integration testing.
 
 When agents on different sites and runtimes work together, the receiver has to trust a result
 it did not see being made. FABRIC is an open execution-assurance layer for the

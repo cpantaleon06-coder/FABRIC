@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "node ../../scripts/site/runtime.mjs && vite --host 127.0.0.1",
+    "build:workspace": "node ../../scripts/site/runtime.mjs && vite build --mode workspace && node ../../scripts/site/workspace.mjs",
     "build": "node ../../scripts/site/runtime.mjs && vite build && node ../../scripts/site/runtime.mjs --check dist/runtime",
     "preview": "vite preview --host 127.0.0.1"
   },

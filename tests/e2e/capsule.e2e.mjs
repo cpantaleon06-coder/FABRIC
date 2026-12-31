@@ -42,7 +42,7 @@ await routeModel(context, (body) => {
 
 try {
   const page = await context.newPage();
-  await saveKey(page, WEB, KEY);
+  await saveKey(page, WEB+"?lab", KEY);
   await page.locator("#passport table.scores tbody tr").first().waitFor();
   const rows = await page.locator("#passport table.scores tbody tr").count();
   const facts = await page.evaluate(async () => (await fetch("agent-facts.json")).json());

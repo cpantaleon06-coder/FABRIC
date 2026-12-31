@@ -17,7 +17,7 @@ export type Entry = {
 // What this workspace last picked in Run and verify. Never a key: the runtime keeps the provider settings.
 export type Settings = { manifest_url?: string; network?: string; runtime_id?: string; exam_id?: string; approvals?: Approvals; price?: { input: number; output: number } };
 export type SavedReview = { review: DocumentReview; imported?: boolean }; // imported: someone else's, so it is only read
-export type Project = { id: string; goal: string; roles: string[]; answers: string[]; sources: string[] };
+export type Project = { agents?: import("./harness.ts").Agent[]; reviewGate?: boolean; notes?: string; required?: string; id: string; goal: string; roles: string[]; answers: string[]; sources: string[] };
 export type Workspace = { projects?: Project[]; id: string; name: string; created_at: string; settings: Settings; team?: TeamSession; reviews?: SavedReview[] }; // team: the last team session, its runs are in executions
 export type WorkspaceContent = { projects?: Project[]; reviews?: SavedReview[]; settings: Settings; capsules: Entry[]; executions: ExecutionRecord[] };
 
@@ -133,7 +133,10 @@ export function openWorkspace(id: string) {
     info: () => run<Workspace | undefined>("readonly", (tx) => tx.objectStore("workspaces").get(id)),
     rename: async (name: string) => { const n = cleanName(name); await change((w, tx) => { tx.objectStore("workspaces").put({ ...w, name: n }); }); },
     saveSettings: (s: Settings) => change((w, tx) => { tx.objectStore("workspaces").put({ ...w, settings: { ...w.settings, ...s } }); }),
-    saveProject: (project: Project) => change((w, tx) => {
+    saveProject: (project: Project, debit?:number) => change((w, tx) => {
+      const prior=w.projects?.find(p=>p.id===project.id);
+      if(prior && (prior.agents?.some((a,i)=>(a.spent??0)>0 && !project.agents?.[i]) ||
+        project.agents?.some((a,i)=>(a.spent??0)!==(prior.agents?.[i]?.spent??0)+(i===debit?1:0)))) { tx.abort(); return; }
       const others = (w.projects ?? []).filter(p => p.id !== project.id);
       tx.objectStore("workspaces").put({ ...w, projects: [project, ...others] });
     }),
