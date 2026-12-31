@@ -67,6 +67,7 @@ try {
   assert.ok(calls[4].includes("Reply 3") && calls[4].includes("Reply 4"));
   await page.reload();
   await page.getByText("Draft ready", {exact:true}).waitFor();
+  assert.equal(await page.getByText("Role 2 · 2 / 5 calls used",{exact:true}).count(),1);
   assert.equal(await page.getByLabel("Editor answer").inputValue(), "Reply 5");
   await page.getByRole("button", {name:"Prepare a release"}).click();
   assert.equal(await page.getByLabel("Editor answer").inputValue(), "Reply 2");
@@ -78,6 +79,7 @@ try {
   await page.locator("#workspace-file").setInputFiles({ name: "backup.json", mimeType: "application/json", buffer: Buffer.from(backup) });
   await page.locator("#workspace-imported button").click();
   await page.getByText("Imported", {exact:true}).first().waitFor();
+  assert.equal(await page.getByText("Role 2 · 2 / 5 calls used",{exact:true}).count(),1);
   assert.equal(await page.getByLabel("Editor answer").inputValue(), "Reply 5");
   assert.equal(calls.length, 5);
   await page.locator(".ns-settings > summary").click();

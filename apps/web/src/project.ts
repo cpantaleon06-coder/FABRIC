@@ -23,5 +23,5 @@ export function evaluateText(p: Project) {
 }
 
 export function revised(p: Project): Project {
-  return {...p, id: crypto.randomUUID(), answers:p.roles.map(()=>""), sources:p.roles.map(()=>"")};
+  return {...p, agents:p.agents?.map(a=>({...a,spent:0})), id: crypto.randomUUID(), answers:p.roles.map(()=>""), sources:p.roles.map(()=>"")};
 }

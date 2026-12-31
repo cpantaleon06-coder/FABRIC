@@ -12,6 +12,14 @@ Manual answers also work offline after the page loads. Required phrases check ex
 Download a task as JSON to import it on another device. A revision keeps the previous task.
 Exports include notes and sources. Answers may quote source material even when direct input is off.
 All roles share the configured provider. A cancellation discards late results but cannot reverse billing.
+Role tools are off by default. Enable exact line search or draft checks on a tool-capable model.
+To allow a second opinion, enable consultations on both the editor and each willing contributor.
+Only the editor can request one critique per contributor per run. A critique receives the role, goal and its prior answer.
+Each task allows five provider attempts per role by default (adjustable from zero to 50). Failed attempts count.
+The browser reserves calls before sending. This is a local usage control, not a billing cap. Revisions reset counters.
+Role memory is explicitly saved, included in exports and reused in revisions. Forgetting affects only the current copy.
+Word and phrase checks flag issues for human review without blocking the next step.
+
 
 For Pages run `pnpm --dir apps/web build:workspace https://your-host.example` and deploy
 `.cache/workspace`. Use the exact site origin. This build includes only the document workspace

@@ -52,3 +52,55 @@ test("team stop prevents new dispatch",async()=>{
  await execute({...o,signal:c.signal,invoke:async(i,text)=>{c.abort();return o.invoke(i,text)}});
  assert.deepEqual(o.calls,[0]);assert.equal(o.controls.size,0);
 });
+
+import {solve,assess,debit,left} from "./src/capabilities.ts";
+import {revised} from "./src/project.ts";
+function session(index=3){
+ const {project}=fixture();
+ const team=project.agents,log=[],calls=[];
+ return {index,project,team,text:"brief",signal:new AbortController().signal,log,calls,
+  note:s=>log.push(s),reserve:async i=>{team[i]=debit(team,i)[i]},
+  chat:async(i,text,tools)=>{calls.push({i,text,tools});return {content:"done",finishReason:"stop"}}};
+}
+const request=(name,args)=>({finishReason:"tool_calls",toolCalls:[{function:{name,arguments:JSON.stringify(args)}}]});
+test("memory is scoped to the role and retained by restore and revision",()=>{
+ const {team,project}=session();
+ team[1].memory="saved memo";team[1].spent=2;
+ const copy=restoreProject(JSON.parse(JSON.stringify(project)));
+ assert.equal(left(copy.agents[1]),3);
+ assert.ok(prompt(copy,1).includes("saved memo"));
+ assert.ok(!prompt(copy,0).includes("saved memo"));
+ const next=revised(copy);
+ assert.equal(left(next.agents[1]),5);
+ assert.ok(prompt(next,1).includes("saved memo"));
+});
+test("forged search without document access is denied",async()=>{
+ const s=session(1);s.team[1].search=true;
+ await assert.rejects(solve({...s,chat:async()=>request("find_text",{phrase:"doc"})}),/denied/);
+ assert.equal(left(s.team[1]),4);
+});
+test("search and draft checks feed bounded observations back",async()=>{
+ const s=session(0); Object.assign(s.team[0],{search:true,inspect:true,minimum:2});
+ let n=0;
+ await solve({...s,chat:async(...args)=>++n===1?request("find_text",{phrase:"doc"}):n===2?request("check_draft",{draft:"one"}):s.chat(...args)});
+ assert.match(s.calls[0].text,/"lines":\[1\]/);
+ assert.match(s.calls[0].text,/"passed":false/);
+ assert.equal(assess("hello world",{minimum:2},"hello").passed,true);
+ assert.equal(assess("hello world",{minimum:2},"Hello").passed,false);
+});
+test("two-sided consultation charges both roles and cannot recursively delegate",async()=>{
+ const s=session();s.team[3].consult=true;s.team[0].consult=true;s.project.answers[0]="prior";s.text="editor only";
+ let n=0;
+ await solve({...s,chat:async(...args)=>++n===1?request("consult",{role:"1"}):s.chat(...args)});
+ assert.equal(left(s.team[0]),4);assert.equal(left(s.team[3]),3);
+ assert.deepEqual(s.calls[0].tools,[]);assert.ok(!s.calls[0].text.includes("editor only"));
+ assert.match(s.calls[1].text,/critique/);
+ const denied=session();denied.team[3].consult=true;
+ await assert.rejects(solve({...denied,chat:async()=>request("consult",{role:"1"})}),/denied/);
+});
+test("no dispatch after exhausted budget, including retries",async()=>{
+ const s=session();s.team[3].limit=1;
+ await assert.rejects(solve({...s,chat:async()=>{throw Error("network")}}),/network/);
+ await assert.rejects(solve(s),/budget/);assert.equal(s.calls.length,0);
+ s.team[3].limit=-1;assert.throws(()=>restoreProject(s.project));
+});

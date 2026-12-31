@@ -132,7 +132,10 @@ export function openWorkspace(id: string) {
     info: () => run<Workspace | undefined>("readonly", (tx) => tx.objectStore("workspaces").get(id)),
     rename: async (name: string) => { const n = cleanName(name); await change((w, tx) => { tx.objectStore("workspaces").put({ ...w, name: n }); }); },
     saveSettings: (s: Settings) => change((w, tx) => { tx.objectStore("workspaces").put({ ...w, settings: { ...w.settings, ...s } }); }),
-    saveProject: (project: Project) => change((w, tx) => {
+    saveProject: (project: Project, debit?:number) => change((w, tx) => {
+      const prior=w.projects?.find(p=>p.id===project.id);
+      if(prior && (prior.agents?.some((a,i)=>(a.spent??0)>0 && !project.agents?.[i]) ||
+        project.agents?.some((a,i)=>(a.spent??0)!==(prior.agents?.[i]?.spent??0)+(i===debit?1:0)))) { tx.abort(); return; }
       const others = (w.projects ?? []).filter(p => p.id !== project.id);
       tx.objectStore("workspaces").put({ ...w, projects: [project, ...others] });
     }),

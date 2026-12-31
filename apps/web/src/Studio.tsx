@@ -1,4 +1,5 @@
-import {agents, inputs, execute, prompt, type Agent, type Stage} from "./harness.ts";
+import {AgentError,assess,debit,left,solve} from "./capabilities.ts";
+import {agents, inputs, execute, prompt, type Agent} from "./harness.ts";
 import { evaluateText, restoreProject, revised } from "./project.ts";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Board } from "./Board.tsx";
@@ -18,6 +19,7 @@ const blank = (): Project => ({
 });
 
 function failureReason(error: unknown) {
+  if (error instanceof AgentError) return error.message;
   if (error instanceof Error) {
     if (error.name === "TimeoutError") return "Timed out after two minutes. Retry this task.";
     if (error.name === "ProviderError") return "Connection failed. Check the network and provider address, then retry.";
@@ -38,7 +40,7 @@ export function Studio({ engine, children }: { engine: any; children: ReactNode 
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const controls=useRef(new Map<number,AbortController>());
-  const [log,setLog]=useState<{i:number,state:Stage,time:string}[]>([]);
+  const [log,setLog]=useState<{i:number,state:string,time:string}[]>([]);
   const team=agents(project);
   function configure(i:number,change:Partial<Agent>){
     void save({...project,agents:team.map((a,j)=>i===j?{...a,...change}:a)});
@@ -73,13 +75,13 @@ export function Studio({ engine, children }: { engine: any; children: ReactNode 
     }).catch(e => setError(e.message));
   }, []);
 
-  async function save(next: Project) {
+  async function save(next: Project, charge?:number) {
     current.current = next;
     setProject(next);
     setProjects(list => [next, ...list.filter(p => p.id !== next.id)]);
     setNotice("Saving…");
     try {
-      await workspace.saveProject(next);
+      await workspace.saveProject(next,charge);
       if (current.current === next) setNotice("Saved locally");
       return true;
     } catch {
@@ -106,12 +108,23 @@ export function Studio({ engine, children }: { engine: any; children: ReactNode 
     setLog([]);
     try {
       await execute({project,target,signal:control.signal,controls:controls.current,
-        invoke:async(i,text,signal)=>{
-          const chosen=team[i].model.trim()||model;
-          const result=await engine.top.llm.chat({model:chosen,origin:location.origin,
-            messages:[{role:"user",content:text}],signal});
-          return {...result,model:result.model||chosen};
-        },
+        invoke:(i,text,signal)=>solve({project,team,index:i,text,signal,
+          reserve:async j=>{
+            const p=current.current;
+            const updated=debit(agents(p),j);
+            if(!await save({...p,agents:updated},j)) throw new AgentError("Could not reserve a call. Reload before retrying.");
+          },
+          chat:async(j,input,tools)=>{
+            const chosen=team[j].model.trim()||model;
+            const result=await engine.top.llm.chat({model:chosen,origin:location.origin,
+              ...(tools.length?{tools}:{}),messages:[{role:"user",content:input}],signal});
+            return {...result,model:result.model||chosen};
+          },
+          note:state=>{
+            const time=new Date().toLocaleTimeString();
+            setLog(old=>[{i,state,time},...old].slice(0,200));
+          }
+        }),
         commit:async(i,text,actual)=>{
           if(!await edit(i,text,actual)) throw Error("Storage");
         },
@@ -220,10 +233,10 @@ export function Studio({ engine, children }: { engine: any; children: ReactNode 
       <div className="actions">
         {busy ? <button onClick={() => controller.current?.abort()}>Stop</button> :
           <button disabled={!valid || !ready || complete || (!!project.reviewGate && last>0 && remaining===1 && !project.answers[last].trim())} onClick={()=>void run()}>{complete ? "Draft ready" : hasWork ? "Run remaining agents" : "Run team"}</button>}
-        {hasWork && <button className="ghost" disabled={busy} onClick={()=>{const next=revised(project);select(next);void save(next)}}>Revise as new task</button>}
+        {(hasWork || team.some(a=>a.spent)) && <button className="ghost" disabled={busy} onClick={()=>{const next=revised(project);select(next);void save(next)}}>Revise as new task</button>}
 
       </div>
-      <p className="note">{ready ? `Up to ${remaining} calls to ${modelDestination(engine)} using ${model} unless overridden. Each role receives the task and criteria. The editor receives all contributions.` :
+      <p className="note">{ready ? `Up to ${team.reduce((sum,a)=>sum+left(a),0)} calls left across this task to ${modelDestination(engine)} using ${model} unless overridden. Each role receives the task and criteria. The editor receives all contributions.` :
         "Choose a model, or copy each prompt into another tool and paste its answer below."}</p>
       {project.reviewGate && last>0 && !complete && <button disabled={busy || !ready || !valid || project.answers.slice(0,last).some(a=>!a.trim())} onClick={()=>void run(last)}>Approve and run editor</button>}
       {log.length>0 && <details><summary>Run history · {log[0].time}</summary>
@@ -231,6 +244,7 @@ export function Studio({ engine, children }: { engine: any; children: ReactNode 
       {error && <p role="alert" className="warn">{error}</p>}
       {complete && <section className="review" aria-label="Review result">
         <h2>Review the result</h2>
+        <p>{assess(project.answers[last],team[last],project.required).passed?"Editor checks passed":"Editor checks need attention"} · minimum {team[last].minimum??1} words</p>
         <p>{checks.length ? checks.filter(c=>c.found).length+" of "+checks.length+" required phrases found." : "No phrase checks requested."} Factual accuracy needs your review.</p>
         {checks.map(c=><div key={c.term}>{c.found ? "Found" : "Missing"} · {c.term}</div>)}
         <textarea aria-label="Edit result" rows={12} disabled={busy} value={project.answers[last]} onChange={e=>edit(last,e.target.value)}/>
@@ -239,14 +253,15 @@ export function Studio({ engine, children }: { engine: any; children: ReactNode 
       </section>}
       </div>
       <aside aria-label="Agents"><div className="actions roster"><h2>Team · {names.length}</h2>
-        {!hasWork && <><button className="ghost" disabled={busy || !title} onClick={()=>resize(true)}>Add contributor</button>
+        {!hasWork && !team.some(a=>a.spent) && <><button className="ghost" disabled={busy || !title} onClick={()=>resize(true)}>Add contributor</button>
         <button className="ghost" disabled={busy || !title || !last} onClick={()=>resize(false)}>Remove contributor</button></>}
       </div>
       {last>0 && <label><input type="checkbox" checked={!!project.reviewGate} disabled={busy || complete} onChange={e=>save({...project,reviewGate:e.target.checked})}/> Pause before editor</label>}
-      <p className="note">Open a role to change its model or inputs. Clear downstream answers before editing their sources. Role notes are included in exports.</p>
+      <p className="note">Open a role to change its model or inputs. Clear downstream answers before editing their sources. Attempts count even on failure. Start a revision to reset budgets or resize the team after running.</p>
       <div className="three">
         {names.map((name, i) => {
           const a=team[i];
+          const report=assess(project.answers[i],a,project.required);
           const deps=inputs(project,i);
           const blocked=deps.some(j=>!project.answers[j].trim());
           const locked=busy || !title || project.answers.some((v,j)=>j>i && v.trim() && inputs(project,j).includes(i));
@@ -254,7 +269,28 @@ export function Studio({ engine, children }: { engine: any; children: ReactNode 
           return <details key={project.id+name}>
             <summary>{name} · <small>{project.sources[i] || (busy && stage ? stage : blocked ? "Waiting" : stage==="Failed" || stage==="Cancelled" ? stage : "Ready")}</small></summary>
             {busy && controls.current.has(i) && <button onClick={()=>controls.current.get(i)?.abort()}>Cancel {name}</button>}
+            <small>Role {i+1} · {a.spent??0} / {a.limit??5} calls used</small>
+            <label className="agent-limit">Call limit per task
+              <input type="number" min={0} max={50} disabled={busy} value={a.limit??5}
+                onChange={e=>configure(i,{limit:Math.min(50,Math.max(0,Math.floor(Number(e.target.value))))})}/>
+            </label>
+            {project.answers[i].trim() && <p className="note">{report.passed?"Meets criteria":"Needs review"} · {report.words} words · {report.missing.length} missing phrases</p>}
+            <details><summary>Memory · {a.memory?.length??0} characters</summary>
+              <p className="note">Saved locally for this role and copied into revisions, prompts and exports. Review before reuse.</p>
+              <textarea aria-label={name+" memory"} disabled={busy} maxLength={4000} value={a.memory??""} onChange={e=>configure(i,{memory:e.target.value})}/>
+              <button disabled={busy || !project.answers[i].trim()} onClick={()=>configure(i,{memory:project.answers[i].slice(0,4000)})}>Replace with answer (first 4,000)</button>
+              <button disabled={busy || !a.memory} onClick={()=>configure(i,{memory:""})}>Forget here</button>
+            </details>
             <fieldset disabled={locked || !!project.answers[i].trim()} className="policy">
+              <details><summary>Tools and evaluation</summary>
+                <p className="note">Optional tools require a compatible model. Each follow-up and consultation uses another call.</p>
+                <label><input type="checkbox" disabled={!a.document} checked={!!a.search && a.document} onChange={e=>configure(i,{search:e.target.checked})}/> Find exact document lines</label>
+                <label><input type="checkbox" checked={!!a.inspect} onChange={e=>configure(i,{inspect:e.target.checked})}/> Check draft before submitting</label>
+                {last>0 && <label><input type="checkbox" checked={!!a.consult} onChange={e=>configure(i,{consult:e.target.checked})}/> {i===last?"Consult opted-in roles":"Allow editor to request a critique"}</label>}
+                <label>Minimum words
+                  <input type="number" min={1} max={10000} value={a.minimum??1} onChange={e=>configure(i,{minimum:Math.max(1,Math.min(10000,Math.floor(Number(e.target.value))))})}/>
+                </label>
+              </details>
               <label>Model override
                 {engine?.publisherFundedLLM ?
                   <select value={a.model} onChange={e=>configure(i,{model:e.target.value})}>
@@ -263,12 +299,12 @@ export function Studio({ engine, children }: { engine: any; children: ReactNode 
                   </select> :
                   <input placeholder={model || "Provider default"} maxLength={160} value={a.model} onChange={e=>configure(i,{model:e.target.value})}/>}
               </label>
-              <label><input type="checkbox" checked={a.document} onChange={e=>configure(i,{document:e.target.checked})}/> Include document directly</label>
+              <label><input type="checkbox" checked={a.document} onChange={e=>configure(i,{document:e.target.checked,search:false})}/> Include document directly</label>
               <label>Role notes<textarea rows={2} value={a.context} onChange={e=>configure(i,{context:e.target.value})}/></label>
               {i!==last && names.slice(0,i).map((n,j)=><label key={n}><input type="checkbox" checked={a.after.includes(j)} onChange={e=>configure(i,{after:e.target.checked?[...a.after,j]:a.after.filter(k=>k!==j)})}/> Receive output from {n}</label>)}
             </fieldset>
             {deps.length>0 && <p className="note">Inputs may quote the document · {deps.map(j=>names[j]).join(", ")}</p>}
-            {!project.answers[i].trim() && !(i===last && last>0 && project.reviewGate) && <button disabled={locked || blocked || !valid || !ready} onClick={()=>void run(i)}>Run {name}</button>}
+            {!project.answers[i].trim() && !(i===last && last>0 && project.reviewGate) && <button disabled={locked || blocked || !valid || !ready || !left(a)} onClick={()=>void run(i)}>Run {name}</button>}
             <textarea aria-label={name + " instructions"} rows={3} disabled={locked || !!project.answers[i].trim()}
               value={project.roles[i]} onChange={e => save({ ...project, roles: project.roles.map((r, j) => i === j ? e.target.value : r) })} />
             <textarea aria-label={name + " answer"} rows={9} readOnly={locked || blocked || !valid}
