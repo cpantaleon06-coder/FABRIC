@@ -108,7 +108,6 @@ try {
   assert.equal(await page.getByLabel("Planner answer",{exact:true}).inputValue(),"Proposal");
   assert.equal(await page.getByRole("button",{name:"Release notes",exact:true}).count(),2);
   await page.getByText("+ New task").click();
-  await saveKey(page,url,key);
   await goal.fill("Approval test");
   await page.getByLabel("Pause before editor").check();
   await page.getByText("Run team",{exact:true}).click();
@@ -119,6 +118,7 @@ try {
   await page.getByText("Draft ready",{exact:true}).waitFor();
   assert.equal(calls.length,8);
   check("own source, optional contributors, revision and phrase checks",true);
+  await saveKey(page,url,key);
   check("manual handoff, model calls, a failed call, synthesis, persistence and task switching", true);
 } catch (error) {
   console.log(`ERROR ${error.message.split("\n")[0]}`);
