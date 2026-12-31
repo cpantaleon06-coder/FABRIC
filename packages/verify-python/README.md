@@ -34,7 +34,7 @@ provider took part, that the key is still in use, or that the data is right. The
 python3 packages/verify-python/check.py receipt.json
 ```
 
-It needs no package. It reads only receipts of the LM-330 exercise (*Web agent handoffs* on the site) and
+It needs no package. It reads only receipts of the LM-330 exercise (*Ask another site* on the site) and
 compares the answer with the partner's recorded result: SKU, days, permission and call identifiers. It prints
 `FIELDS_MATCH` with exit code 0, or `NOT_CONFIRMED` with 1. It does not check signatures, and it does not see the
 full trace, so use `verify.py` first and do not treat a match as an authorization. `example.json` is synthetic

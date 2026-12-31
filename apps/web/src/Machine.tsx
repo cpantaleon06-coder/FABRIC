@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 
 export type Look = "idle" | "busy" | "pass" | "fail" | "cannot";
 export const lookOf = (verdict: string): Look => (verdict === "PASS" ? "pass" : verdict === "FAIL" ? "fail" : "cannot");
+// A verdict in the words of the page.
+export const WORD: Record<string, string> = { PASS: "Correct", FAIL: "Wrong", "CANNOT CHECK": "Could not check" };
 export const DISPLAY: Record<"pass" | "fail" | "cannot", string> = { pass: "It passes the rule", fail: "It does not pass the rule", cannot: "Nothing to check" };
 
 const MARKS: Partial<Record<Look, string>> = { pass: "M14 25l8 8 15-17", fail: "M16 16l18 18M34 16L16 34", cannot: "M18 19q0-7 7-7t7 7q0 5-7 8v3M25 37v.5" };

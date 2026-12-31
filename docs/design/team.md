@@ -1,7 +1,8 @@
 # Agent team
 
 One goal, several agents at work at the same time, and an answer whose every fact was checked.
-The section *Agent team* on the site shows it as a graph; each step can be opened.
+The section *Agent team* on the site shows it as a graph; each step can be opened. There the agents have plain
+names: price, returns, stock and backup. Their networks, calls and receipts are under *Technical details*.
 
 The logic is in `packages/exec/src/coordinator.ts`, the page in `apps/web/src/Team.tsx`, and the one
 demonstration case in `apps/web/src/team-case.ts`: quote 12 units of FX-209 and state the return terms.

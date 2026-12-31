@@ -30,7 +30,7 @@ try {
   const report = await page.locator("#compat-report").innerText();
   check("the compatibility report names the partner restriction", /COMPATIBLE_WITH_RESTRICTIONS/.test(report) && /Restricted: http\.origin/.test(report), report.split("\n")[1]);
 
-  await wb.getByRole("button", { name: "Inspect, run and verify" }).click();
+  await wb.getByRole("button", { name: "Run the test" }).click();
   await page.locator("#verification-status").waitFor({ timeout: 60000 });
   const status = await page.locator("#verification-status").innerText();
   check("fixed code verifies the answer, and the page does not call it independently verified", status === "DETERMINISTICALLY_VERIFIED", status);
@@ -59,7 +59,7 @@ try {
 
   await page.locator("#exam-pick").selectOption({ index: 0 }); // picking another exam must not change what the review re-checks
   await wb.locator("form.repair input").fill("checked against the shop page");
-  await wb.getByRole("button", { name: "Record review" }).click();
+  await wb.getByRole("button", { name: "Save my answer" }).click();
   await page.locator("#verification-status", { hasText: "HUMAN_APPROVED" }).waitFor();
   const after = await page.locator("#workbench").innerText();
   check("a human approval is recorded apart from the technical status", /HUMAN_APPROVED \(technical: DETERMINISTICALLY_VERIFIED\)/.test(after));
@@ -70,16 +70,18 @@ try {
   await page.locator("#network-pick").selectOption("fabric_desk");
   await page.locator("#runtime-pick").selectOption("fabric-direct");
   await page.locator("#exam-pick").selectOption("E2-lookup");
-  await wb.getByRole("button", { name: "Inspect, run and verify" }).click();
+  await wb.getByRole("button", { name: "Run the test" }).click();
   await page.locator("#monitor", { hasText: "on fabric-direct" }).filter({ hasText: "Status: COMPLETED" }).waitFor({ timeout: 60000 });
   await page.locator("#verification-status").waitFor();
   const direct = await page.locator("#verification-status").innerText();
   check("Fabric's own engine runs the same exam and fixed code verifies it", direct === "DETERMINISTICALLY_VERIFIED", direct);
 
   // Discover: this site, the partner after consent, a declined origin, and the hand-off to Run and verify.
-  const disc = page.locator("#discovery-table");
+  const disc = page.locator("#discovery-details");
   await disc.getByText("graded by Fabric's code").first().waitFor();
   const own = await disc.locator("tbody tr").first().innerText();
+  const short = page.locator("#discovery-table");
+  check("the short table says in plain words that Fabric can check this site's 5 tests", /This site\s+Yes\s+\d+\s+5/.test(await short.locator("tbody tr").first().innerText()));
   check("discovery reads this site's passport and its 5 scored exams as Fabric's own", /valid AgentFacts/.test(own) && /5 of 5 graded by Fabric's code/.test(own) && /fabric_bench/.test(own), own.replace(/\s+/g, " "));
   const asked = [];
   page.once("dialog", (d) => { asked.push(d.message()); d.accept(); });
@@ -97,7 +99,7 @@ try {
   await page.getByRole("button", { name: "Check", exact: true }).click();
   await disc.locator("tr").filter({ has: page.locator("td:first-child", { hasText: "example.org" }) }).getByText("not read: you declined").first().waitFor();
   check("a declined origin is not contacted and is reported as declined", declinedHits.length === 0, declinedHits.join(", "));
-  await partnerRow.getByRole("button", { name: "Inspect in Run and verify" }).click();
+  await short.locator("tr", { hasText: "localhost:4174" }).getByRole("button", { name: "Look inside" }).click();
   await page.locator("#artifact strong", { hasText: /^ostrava_belts$/ }).waitFor();
   const handed = await page.locator("#compat-report").innerText();
   check("a discovered site opens in Run and verify with its own compatibility report", /^Network ostrava_belts/.test(handed), handed.split("\n")[1]);
@@ -172,7 +174,7 @@ try {
   check("the example file runs on the visitor's agent, and the two results are compared as they are", true);
   await file.getByRole("button", { name: "see this one in full" }).click();
   await first.locator("#capsules .capsule").waitFor();
-  check("the same file opens in Check a file with the visitor's run", /Your result agrees with the author's/.test(await first.locator("#capsules .capsule").innerText()));
+  check("the same file opens in Check a file with the visitor's run", /Your result agrees/.test(await first.locator("#capsules .capsule").innerText()));
   await first.getByRole("button", { name: "Test the secret" }).click();
   check("a use case picks its question on the first screen", (await first.locator("#quick-pick").inputValue()) === "E5-sensitive");
   check("the whole page still fits a phone", await first.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

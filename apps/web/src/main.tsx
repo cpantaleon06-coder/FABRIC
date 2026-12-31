@@ -81,7 +81,7 @@ function App() {
         <Team engine={engine} startupFailed={startupFailed} onSaved={() => setSaved((n) => n + 1)} />
         <CapsulePanel engine={engine} startupFailed={startupFailed} sent={sent} saved={saved} />
         <Discovery onInspect={(url) => setTarget({ url, at: Date.now() })} />
-        <Tool id="partner-desk" title="Web agent handoffs" about="Control a request to a partner site and see its evidence."><div id="desk-slot" /></Tool>
+        <Tool id="partner-desk" title="Ask another site" about="Let the agent ask a supplier, only if you allow it."><div id="desk-slot" /></Tool>
         <Passport />
         <WorkspaceBar engine={engine} />
       </Workbench>

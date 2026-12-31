@@ -5,7 +5,7 @@ import { exportWorkspace, importWorkspace } from "./backup.ts";
 import { download } from "./download.ts";
 import { createWorkspace, deleteWorkspace, listWorkspaces, PERSONAL, type Workspace } from "./store.ts";
 import { modelDestination, switchWorkspace, workspace } from "./workspace.ts";
-import { Tool } from "./Tool.tsx";
+import { Deep, Tool } from "./Tool.tsx";
 
 const MAX_BACKUP_BYTES = 50 * 1024 * 1024;
 
@@ -43,7 +43,7 @@ export function WorkspaceBar({ engine }: { engine: any }) {
   };
   const remove = async () => {
     const h = await count();
-    if (!window.confirm(`Delete the workspace "${me!.name}" and its signing key? Capsules: ${h.capsules}. Saved runs: ${h.runs}. This cannot be undone. Export it first to keep a copy.`)) return;
+    if (!window.confirm(`Delete the workspace "${me!.name}" and its signing key? Files: ${h.capsules}. Runs: ${h.runs}. This cannot be undone. Save a backup first to keep a copy.`)) return;
     await deleteWorkspace(workspace.id);
     switchWorkspace(PERSONAL);
   };
@@ -60,12 +60,12 @@ export function WorkspaceBar({ engine }: { engine: any }) {
       {problem && <p className="warn" role="alert">{problem}</p>}
       {me && (
         <details onToggle={(e) => { if (e.currentTarget.open) attempt(count); }}>
-          <summary>Manage this workspace and its data</summary>
+          <summary>Save a copy, or add another workspace</summary>
           <ul>
-            {held && <li>Capsules: {held.capsules}. Saved runs: {held.runs}. It signs its receipts with its own key <code style={{ overflowWrap: "anywhere" }}>{held.key}</code>, which cannot be exported.</li>}
-            <li>Each workspace keeps its own capsules, runs, key and choices. Anyone who can use this browser profile can open them all.</li>
-            <li>Model requests go to {modelDestination(engine)}. Saving here does not make the model local.</li>
-            <li>All workspaces in this browser share the AI model settings and your provider key. No backup holds them.</li>
+            {held && <li>Files: {held.capsules}. Runs: {held.runs}.</li>}
+            <li>Anyone who uses this browser can open it.</li>
+            <li>What you ask the agent goes to {modelDestination(engine)}.</li>
+            <li>A backup never has your AI key.</li>
           </ul>
           <form className="actions" onSubmit={(e) => { e.preventDefault(); attempt(async () => { await workspace.rename(name); await load(); }); }}>
             <label htmlFor="workspace-name">Name</label>
@@ -78,19 +78,23 @@ export function WorkspaceBar({ engine }: { engine: any }) {
             <button>Create and open</button>
           </form>
           <div className="actions">
-            <button className="ghost" onClick={() => attempt(async () => download("fabric-workspace.json", await exportWorkspace(workspace)))}>Export a backup</button>
+            <button className="ghost" onClick={() => attempt(async () => download("fabric-workspace.json", await exportWorkspace(workspace)))}>Save a backup</button>
             {workspace.id !== PERSONAL && <button className="ghost" onClick={() => attempt(remove)}>Delete this workspace</button>}
           </div>
           <div className="actions">
-            <label htmlFor="workspace-file">Import a backup as a new workspace</label>
+            <label htmlFor="workspace-file">Open a backup as a new workspace</label>
             <input id="workspace-file" type="file" accept="application/json,.json" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) attempt(() => readBackup(file)); }} />
           </div>
           {imported && (
             <div role="status" id="workspace-imported">
-              <p>Imported as a new workspace. Every seal and receipt in it was checked again. <button className="ghost" onClick={() => switchWorkspace(imported.id)}>Open it</button></p>
+              <p>Your backup is now a new workspace. Everything in it was checked again. <button className="ghost" onClick={() => switchWorkspace(imported.id)}>Open it</button></p>
               {imported.notes.length > 0 && <ul className="warn">{imported.notes.map((n) => <li key={n}>{n}</li>)}</ul>}
             </div>
           )}
+          <Deep>
+            {held && <p>This workspace signs its receipts with its own key <code style={{ overflowWrap: "anywhere" }}>{held.key}</code>, which cannot be exported.</p>}
+            <p>Each workspace keeps its own capsules, runs, key and choices. All workspaces in this browser share the AI model settings and the provider key.</p>
+          </Deep>
         </details>
       )}
     </Tool>

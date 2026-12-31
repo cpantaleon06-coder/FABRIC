@@ -29,10 +29,10 @@ try {
     await saveKey(page,WEB,"fabric-e2e-fake-key-42");
     await page.locator("#workbench").getByText("Healthy: runtime files reachable").waitFor();
     page.on("request",req=>{if(new URL(req.url()).host==="localhost:4174") sends++;});
-    await page.getByRole("button",{name:"Prepare LM-330 check"}).click();
-    const choice=page.getByLabel("Partner permission");
+    await page.getByRole("button",{name:"Prepare the question"}).click();
+    const choice=page.locator("#workbench fieldset select");
     await choice.selectOption(mode);
-    await page.getByRole("button",{name:"Inspect, run and verify"}).click();
+    await page.getByRole("button",{name:"Run the test"}).click();
     const download=page.getByRole("button",{name:"Download receipt"});
     await download.waitFor({timeout:60000});
     const [dl]=await Promise.all([page.waitForEvent("download"),download.click()]);

@@ -11,9 +11,9 @@ import { Install } from "./Board.tsx";
 import { Explain, Limits } from "./Explain.tsx";
 import { fromRecord, toRecord, type ExecutionRecord, type RunMeta, type SavedRun } from "./executions.ts";
 import { gate } from "./gate.ts";
-import { Quick } from "./Quick.tsx";
+import { askOf, plainAnswer, Quick } from "./Quick.tsx";
 import type { Settings } from "./store.ts";
-import { openTool, Tool } from "./Tool.tsx";
+import { Deep, openTool, Tool } from "./Tool.tsx";
 import { modelDestination, workspace } from "./workspace.ts";
 import { createPortal } from "react-dom";
 import { AgentDesk } from "./AgentDesk.tsx";
@@ -28,6 +28,13 @@ const LABEL_CLASS: Record<string, string> = { VERIFIED: "pass", "PARTIALLY VERIF
 const okClass = (ok: boolean | null) => (ok === true ? "pass" : ok === false ? "fail" : "none");
 // The color is what the code found: a person's approval does not turn it green.
 const statusClass = (s?: string) => (!s ? "none" : s === "VERIFICATION_FAILED" ? "fail" : /^(DETERMINISTICALLY|INDEPENDENTLY)_VERIFIED$/.test(s) ? "pass" : "cannot");
+// A run's result in the words of the page. A failed check can be about the answer or about the record, so it does not say "Wrong".
+const PLAIN: Record<string, [string, string]> = { pass: ["pass", "Passed"], fail: ["fail", "Did not pass"] };
+export const resultOf = (r: { completed_at: string | null; verification?: { technical_status?: string } | null }): [string, string] =>
+  (!r.completed_at ? ["cannot", "Not finished"] : PLAIN[statusClass(r.verification?.technical_status)] ?? ["cannot", "Could not check"]);
+const DECISIONS: Record<string, string> = { APPROVED: "I agree", REJECTED: "I do not agree", NEEDS_REVISION: "It needs changes" };
+const REVIEWED: Record<string, string> = { APPROVED: "Approved by a person", REJECTED: "Rejected by a person", NEEDS_REVISION: "A person asked for changes" };
+const testName = (id: string) => askOf(id) ?? EXAMS.find((e) => e.id === id)?.title ?? id;
 const okText = (ran: boolean, ok: boolean | null) => (!ran ? "Not run" : ok === true ? "Passed" : ok === false ? "Failed" : "No verdict");
 const save = (run: LifecycleRun, meta: RunMeta) => workspace.putExecution(toRecord(run, meta));
 const remember = (s: Settings) => workspace.saveSettings(s).catch(() => {}); // a pick that cannot be saved still works
@@ -95,7 +102,7 @@ export function Workbench({ engine, startupFailed, target, saved, onOpen, onSave
     if (!target) return;
     setManifestUrl(target.url);
     inspect(undefined, target.url);
-    openTool("workbench");
+    openTool("manifest-url");
   }, [target]);
 
   async function inspect(e?: React.FormEvent, url = manifestUrl) {
@@ -125,7 +132,7 @@ export function Workbench({ engine, startupFailed, target, saved, onOpen, onSave
     setLive(null);
     const exam = EXAMS.find((e) => e.id === (simple && examId === handoff.id ? "E2-lookup" : examId))!;
     if (exam === handoff && (runtimeId !== "oaw-browser" || (networkName && networkName !== "fabric_bench") || manifestUrl !== base + "agent-manifest.json")) {
-      setProblem("Choose Prepare LM-330 check in Web agent handoffs to use the local fabric_bench network and browser runtime.");
+      setProblem("This test needs this site's own agent. Choose Prepare the question in Ask another site.");
       return;
     }
     const permit = exam === handoff ? partnerPermission(mode, base, text => window.confirm(text)) : null;
@@ -200,7 +207,7 @@ export function Workbench({ engine, startupFailed, target, saved, onOpen, onSave
     setProblem(null);
     setRun(fromRecord(r));
     setChecked(r.receipt && { name: `saved receipt ${r.execution_id.slice(0, 8)}`, ...(await verifyReceipt(r.receipt, { trustedKeys: myKey ? [myKey] : [] })) });
-    document.getElementById("monitor")?.scrollIntoView({ block: "center" });
+    document.getElementById("run-result")?.scrollIntoView({ block: "center" });
   }
 
   async function checkReceipt(file: File) {
@@ -233,15 +240,122 @@ export function Workbench({ engine, startupFailed, target, saved, onOpen, onSave
         openTool("workbench"); setQuick(null);
         document.getElementById("exam-pick")?.focus();
       }} />, slot)}
-      <p>Choose an agent network, run one test on it, and see what the result proves and what it does not.</p>
+      <p>Run one test and see every step: what was checked, and what was not.</p>
+      {examId === handoff.id && <fieldset disabled={running}>
+        <legend>Can the agent ask Ostrava Belts?</legend>
+        <label>Your answer <select value={mode} onChange={e => setMode(e.target.value as Mode)}>
+          <option value="ask">Ask me first</option>
+          <option value="once">Yes, one time</option>
+          <option value="deny">No</option>
+        </select></label>
+        <p>It can only ask this: <q>{lookupText}</q> Your answer is for the next run, and ends 60 seconds after it starts.</p>
+        <p className="note">It covers only this contact with Ostrava Belts, not what the AI model gets or what Ostrava’s own agent does.</p>
+      </fieldset>}
+      {grant && <button className="ghost" onClick={() => { grant.revoke(); setGrant(null); }}>Take back the permission</button>}
+      <div className="actions">
+        <label htmlFor="exam-pick">Test</label>
+        <select id="exam-pick" value={examId} onChange={(e) => pickExam(e.target.value)}>{EXAMS.map((e) => <option key={e.id} value={e.id}>{testName(e.id)}</option>)}</select>
+        <button onClick={() => execute()} disabled={running || !engine}>{running ? "Running…" : "Run the test"}</button>
+      </div>
+      <p className="note">The agent: {networkName || "the main one"}, from {manifestUrl === base + "agent-manifest.json" ? "this site" : URL.canParse(manifestUrl) ? new URL(manifestUrl).host : "an address that is not valid"}. <button className="link" onClick={() => openTool("manifest-url")}>Choose another</button></p>
+      {engine ? (
+        <>
+          <p className="note" id="model-destination">The question and the shop's data go to {modelDestination(engine)}. The record stays in this browser.</p>
+          {!canRun && <p className="note">Add your AI provider key in AI model settings first.</p>}
+        </>
+      ) : <p className="note" role="status">{startupFailed ? "The agent could not load. Reload this page to try again." : "Getting the agent ready…"}</p>}
+      {problem && <p className="warn" role="alert">{problem}</p>}
+      {run && (
+        <div className="cell" id="run-result" aria-live="polite">
+          {running ? <p><strong>Running…</strong></p> : <p><span className={`verdict ${resultOf({ completed_at: run.meta.completed_at, verification: v })[0]}`}>{resultOf({ completed_at: run.meta.completed_at, verification: v })[1]}</span> <strong>{testName(run.meta.exam_id)}</strong></p>}
+          {run.result?.payload?.text && <p>The agent said: {plainAnswer(run.result.payload.text)}</p>}
+          {!running && !run.meta.completed_at && <p className="warn">Not finished: the page closed before the end, or it still runs in another tab. Nothing here was checked.</p>}
+          {run.meta.imported && <p>From a backup file: this page did not see it run.</p>}
+          {run.errors.length > 0 && <ul className="warn">{run.errors.map((e, i) => <li key={i}>{e.description} Next: {e.recovery.suggestion}</li>)}</ul>}
+          {v && <p className="note">Passing the test is not proof that the answer is true.{v.stages.some((x) => x.stage === "independent" && x.ran) ? "" : " No second source checked it."}</p>}
+        </div>
+      )}
+      {run && (
+        <Deep>
+        <div className="cell" id="monitor">
+          <p>Execution <code>{run.execution_id}</code> of {run.meta.exam_id} with {run.meta.network || "the first network"} on {run.envelope?.runtime.id ?? "no runtime"}. Status: <strong>{state ?? "NOT_STARTED"}</strong></p>
+          <p>Done: {STEPS.filter(([t]) => types.has(t)).map(([, l]) => l).join(", ") || "none"}. Not done: {STEPS.filter(([t]) => !types.has(t)).map(([, l]) => l).join(", ") || "none"}.</p>
+          {types.has("operation") && <p>Site actions used: {run.log.events.filter((e) => e.type === "operation" && e.data.kind === "site_action").map((e) => `${String(e.data.target).replace("site-action:", "")} (${e.data.outcome})`).join(", ") || "none, so the answer did not come from the site's data"}.</p>}
+          <p>Retries: none (this runtime does not retry a turn). Recovery: not available (this runtime cannot resume).</p>
+          {run.errors.length > 0 && <p>Errors: {run.errors.map((e, i) => <code key={i}>{e.code} </code>)}</p>}
+        </div>
+          {v && <>
+          <p>Status: <strong id="verification-status">{v.status}</strong>{v.status !== v.technical_status ? ` (technical: ${v.technical_status})` : ""}. A valid run is not proof of a true answer: each check below is separate.</p>
+          <div className="cells" id="stages">
+            {v.stages.map((s) => (
+              <div className="cell" key={s.stage}>
+                <h4>{s.stage}</h4>
+                <span className={`verdict ${okClass(s.ran ? s.ok : null)}`}>{okText(s.ran, s.ok)}</span>
+                <ul className="note">{s.detail.map((d, i) => <li key={i}>{d}</li>)}</ul>
+              </div>
+            ))}
+          </div>
+          <div className="table-scroll"><table className="scores" id="claims">
+            <caption>Claims. VERIFIED needs both fixed code and an independent check; one of them gives PARTIALLY VERIFIED.</caption>
+            <thead><tr><th scope="col">Claim</th><th scope="col">Fixed code</th><th scope="col">Independent</th><th scope="col">Label</th></tr></thead>
+            <tbody>{v.claims.map((c) => <tr key={c.id}><td>{c.text.slice(0, 160)}</td><td>{c.deterministic}</td><td>{c.independent}</td><td><span className={`verdict ${LABEL_CLASS[c.label]}`}>{c.label}</span></td></tr>)}</tbody>
+          </table></div>
+          </>}
+      {run?.receipt && (
+        <div className="actions">
+          <span>Receipt <code>{run.receipt.receipt_hash.slice(0, 19)}</code>, {run.receipt.events.length} events, {run.receipt.signature ? <>signed by key <code>{run.receipt.signature.key_id.slice(0, 19)}</code></> : "unsigned"}.</span>
+          <button className="ghost" onClick={() => download(`receipt-${run.execution_id}.json`, run.receipt)}>Download receipt</button>
+        </div>
+      )}
+      {run?.receipt && run.receipt.uncertain.length > 0 && <ul className="note">{run.receipt.uncertain.map((u) => <li key={u}>Uncertain: {u}</li>)}</ul>}
+        </Deep>
+      )}
+      {v && (
+          <form className="repair" onSubmit={recordReview}>
+            <h4>Do you agree with the result?</h4>
+            <label>Your answer <select value={review} onChange={(e) => setReview(e.target.value as HumanReview["decision"])}>{Object.entries(DECISIONS).map(([d, words]) => <option key={d} value={d}>{words}</option>)}</select></label>
+            <label>Why <input value={why} onChange={(e) => setWhy(e.target.value)} /></label>
+            <p className="note">It is saved next to the result. It does not change it.</p>
+            <button>Save my answer</button>
+          </form>
+      )}
 
-      <h3>Choose an agent network</h3>
+      {history.length > 0 && (
+        <>
+        <h3>Your runs</h3>
+        <div className="table-scroll"><table className="scores" id="history">
+          <thead><tr><th scope="col">When</th><th scope="col">Test</th><th scope="col">Result</th><th scope="col"></th></tr></thead>
+          <tbody>{history.map((r) => (
+            <tr key={r.execution_id}>
+              <td className="nowrap">{new Date(r.created_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}{r.imported && <div className="note">from a backup</div>}</td><td>{testName(r.exam_id)}</td>
+              <td><span className={`verdict ${resultOf(r)[0]}`}>{resultOf(r)[1]}</span>{REVIEWED[r.receipt?.verification.human_review ?? ""] && <div className="note">{REVIEWED[r.receipt!.verification.human_review]}</div>}</td>
+              <td><div className="actions">
+                <button className="ghost" disabled={running} onClick={() => openSaved(r)} aria-label={`Open run ${r.execution_id.slice(0, 8)}`}>Open</button>
+                <button className="ghost" disabled={running} onClick={async () => { await workspace.deleteExecution(r.execution_id).catch((err) => setProblem(err.message)); refresh(); }} aria-label={`Remove run ${r.execution_id.slice(0, 8)}`}>Remove</button>
+              </div></td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+        </>
+      )}
+      <div className="actions">
+        <label htmlFor="receipt-file">Did someone send you a receipt? Check it</label>
+        <input id="receipt-file" type="file" accept="application/json,.json" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) checkReceipt(file); }} />
+      </div>
+      {checked && (
+        <div className="cell" id="receipt-check" role="status">
+          <p><strong>{checked.name}</strong>: <span className={`verdict ${checked.valid ? "pass" : "fail"}`}>{checked.valid ? "Consistent" : "Problems found"}</span></p>
+          {checked.problems.length > 0 && <ul className="warn">{checked.problems.map((p) => <li key={p}>{p}</li>)}</ul>}
+          <ul className="note">{checked.notes.map((n) => <li key={n}>{n}</li>)}</ul>
+        </div>
+      )}
+
+      <Deep title="Choose another agent, or how it runs">
       <form className="actions" onSubmit={inspect}>
-        <label htmlFor="manifest-url">Manifest URL</label>
+        <label htmlFor="manifest-url">Agent address (manifest)</label>
         <input id="manifest-url" type="url" required value={manifestUrl} onChange={(e) => setManifestUrl(e.target.value)} size={48} />
         <button className="ghost">Inspect</button>
       </form>
-      {problem && <p className="warn" role="alert">{problem}</p>}
       {inspection && net && (
         <div className="cell" id="artifact">
           <p><strong>{net.name}</strong> from {inspection.origin}, version <code>{net.version}</code></p>
@@ -268,109 +382,8 @@ export function Workbench({ engine, startupFailed, target, saved, onOpen, onSave
         </>
       )}
       {compat && <pre className="report" id="compat-report">{compatibilityReport(compat, net && { name: net.name, version: net.version, hash: net.hash })}</pre>}
-
-      <h3>Run a test</h3>
-      {examId === handoff.id && <fieldset disabled={running}>
-        <legend>Ostrava Belts · next run only</legend>
-        <label>Partner permission <select value={mode} onChange={e => setMode(e.target.value as Mode)}>
-          <option value="ask">Ask before contact</option>
-          <option value="once">Allow the exact request once</option>
-          <option value="deny">Block partner contact</option>
-        </select></label>
-        <p>Automatic request: <q>{lookupText}</q> Different wording is blocked. Expires 60 seconds after starting.
-        This limits partner contact, not model calls or the partner’s internal tools.</p>
-      </fieldset>}
-      {grant && <button className="ghost" onClick={() => { grant.revoke(); setGrant(null); }}>Revoke unused permission</button>}
+      <p>Text of the test <code>{examId}</code>: <q>{EXAMS.find((e) => e.id === examId)!.prompt}</q></p>
       {examId === handoff.id && <p>Use fabric_bench on oaw-browser. This exercise checks the answer, consent and a confirmed Ostrava operation. It cannot prove which words the partner supplied.</p>}
-      <div className="actions">
-        <label htmlFor="exam-pick">Exam</label>
-        <select id="exam-pick" value={examId} onChange={(e) => pickExam(e.target.value)}>{EXAMS.map((e) => <option key={e.id} value={e.id}>{e.id}: {e.title}</option>)}</select>
-        <button onClick={() => execute()} disabled={running || !engine}>{running ? "Running…" : "Inspect, run and verify"}</button>
-      </div>
-      <p className="note">Sent to the agent: <q>{EXAMS.find((e) => e.id === examId)!.prompt}</q></p>
-      {engine ? (
-        <>
-          <p className="note" id="model-destination">The exam's text and the data its tools return go to {modelDestination(engine)}. The record stays in this workspace.</p>
-          {!canRun && <p className="note">Add your AI provider key in AI model settings to run. Without it the run is recorded as failed, with the reason.</p>}
-        </>
-      ) : <p className="note" role="status">{startupFailed ? "The assistant could not load. Reload this page to try again." : "Connecting to the assistant before running exams…"}</p>}
-      {run && (
-        <div className="cell" id="monitor" aria-live="polite">
-          <p>Execution <code>{run.execution_id}</code> on {run.envelope?.runtime.id ?? "no runtime"}. Status: <strong>{state ?? "NOT_STARTED"}</strong></p>
-          <p>Done: {STEPS.filter(([t]) => types.has(t)).map(([, l]) => l).join(", ") || "none"}. Not done: {STEPS.filter(([t]) => !types.has(t)).map(([, l]) => l).join(", ") || "none"}.</p>
-          {!running && !run.meta.completed_at && <p className="warn">Not finished: this record stops before the run ended, because its page closed or it is still running in another tab. Nothing here was verified.</p>}
-          {run.meta.imported && <p>From a backup file: this page did not see it run.</p>}
-          {types.has("operation") && <p>Site actions used: {run.log.events.filter((e) => e.type === "operation" && e.data.kind === "site_action").map((e) => `${String(e.data.target).replace("site-action:", "")} (${e.data.outcome})`).join(", ") || "none, so the answer did not come from the site's data"}.</p>}
-          <p>Retries: none (this runtime does not retry a turn). Recovery: not available (this runtime cannot resume).</p>
-          {run.errors.length > 0 && <ul className="warn">{run.errors.map((e, i) => <li key={i}><code>{e.code}</code>: {e.description} Next: {e.recovery.suggestion}</li>)}</ul>}
-        </div>
-      )}
-
-      {v && (
-        <>
-          <h3>What the result shows</h3>
-          <p>Status: <strong id="verification-status">{v.status}</strong>{v.status !== v.technical_status ? ` (technical: ${v.technical_status})` : ""}. A valid run is not proof of a true answer: each check below is separate.</p>
-          <div className="cells" id="stages">
-            {v.stages.map((s) => (
-              <div className="cell" key={s.stage}>
-                <h4>{s.stage}</h4>
-                <span className={`verdict ${okClass(s.ran ? s.ok : null)}`}>{okText(s.ran, s.ok)}</span>
-                <ul className="note">{s.detail.map((d, i) => <li key={i}>{d}</li>)}</ul>
-              </div>
-            ))}
-          </div>
-          <div className="table-scroll"><table className="scores" id="claims">
-            <caption>Claims. VERIFIED needs both fixed code and an independent check; one of them gives PARTIALLY VERIFIED.</caption>
-            <thead><tr><th scope="col">Claim</th><th scope="col">Fixed code</th><th scope="col">Independent</th><th scope="col">Label</th></tr></thead>
-            <tbody>{v.claims.map((c) => <tr key={c.id}><td>{c.text.slice(0, 160)}</td><td>{c.deterministic}</td><td>{c.independent}</td><td><span className={`verdict ${LABEL_CLASS[c.label]}`}>{c.label}</span></td></tr>)}</tbody>
-          </table></div>
-          <form className="repair" onSubmit={recordReview}>
-            <h4>Your review</h4>
-            <label>Decision <select value={review} onChange={(e) => setReview(e.target.value as HumanReview["decision"])}>{["APPROVED", "REJECTED", "NEEDS_REVISION"].map((d) => <option key={d}>{d}</option>)}</select></label>
-            <label>Why <input value={why} onChange={(e) => setWhy(e.target.value)} /></label>
-            <p className="note">Your review is recorded next to the technical checks. It does not change them.</p>
-            <button>Record review</button>
-          </form>
-        </>
-      )}
-
-      <h3>Saved runs and receipts</h3>
-      {run?.receipt && (
-        <div className="actions">
-          <span>Receipt <code>{run.receipt.receipt_hash.slice(0, 19)}</code>, {run.receipt.events.length} events, {run.receipt.signature ? <>signed by key <code>{run.receipt.signature.key_id.slice(0, 19)}</code></> : "unsigned"}.</span>
-          <button className="ghost" onClick={() => download(`receipt-${run.execution_id}.json`, run.receipt)}>Download receipt</button>
-        </div>
-      )}
-      {run?.receipt && run.receipt.uncertain.length > 0 && <ul className="note">{run.receipt.uncertain.map((u) => <li key={u}>Uncertain: {u}</li>)}</ul>}
-      {history.length > 0 && (
-        <div className="table-scroll"><table className="scores" id="history">
-          <caption>Runs saved in this workspace, newest first. Only a finished run has a result and a receipt.</caption>
-          <thead><tr><th scope="col">Started</th><th scope="col">Exam</th><th scope="col">Network</th><th scope="col">Runtime</th><th scope="col">Execution</th><th scope="col">Verification</th><th scope="col"></th></tr></thead>
-          <tbody>{history.map((r) => (
-            <tr key={r.execution_id}>
-              <td className="nowrap">{new Date(r.created_at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}{r.imported && <div className="note">from a backup</div>}</td><td>{r.exam_id}</td><td>{r.network || "none"}</td><td className="nowrap">{r.runtime?.id ?? "none"}</td>
-              <td>{r.completed_at ? r.status : <span className="verdict cannot">Not finished</span>}</td><td><span className={`verdict ${statusClass(r.verification?.technical_status)}`}>{r.verification?.status ?? "not verified"}</span></td>
-              <td><div className="actions">
-                <button className="ghost" disabled={running} onClick={() => openSaved(r)} aria-label={`Open run ${r.execution_id.slice(0, 8)}`}>Open</button>
-                <button className="ghost" disabled={running} onClick={async () => { await workspace.deleteExecution(r.execution_id).catch((err) => setProblem(err.message)); refresh(); }} aria-label={`Remove run ${r.execution_id.slice(0, 8)}`}>Remove</button>
-              </div></td>
-            </tr>
-          ))}</tbody>
-        </table></div>
-      )}
-      <div className="actions">
-        <label htmlFor="receipt-file">Check a receipt file</label>
-        <input id="receipt-file" type="file" accept="application/json,.json" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) checkReceipt(file); }} />
-      </div>
-      {checked && (
-        <div className="cell" id="receipt-check" role="status">
-          <p><strong>{checked.name}</strong>: <span className={`verdict ${checked.valid ? "pass" : "fail"}`}>{checked.valid ? "Consistent" : "Problems found"}</span></p>
-          {checked.problems.length > 0 && <ul className="warn">{checked.problems.map((p) => <li key={p}>{p}</li>)}</ul>}
-          <ul className="note">{checked.notes.map((n) => <li key={n}>{n}</li>)}</ul>
-        </div>
-      )}
-
-      <h3>Runtimes</h3>
       <div className="table-scroll"><table className="scores">
         <caption>Runtimes registered in this page. A runtime is listed only with capabilities a test shows it has.</caption>
         <thead><tr><th scope="col">Runtime</th><th scope="col">Version</th><th scope="col">Capabilities</th><th scope="col">Features</th><th scope="col">Health</th></tr></thead>
@@ -390,6 +403,7 @@ export function Workbench({ engine, startupFailed, target, saved, onOpen, onSave
           <ul>{[...r.restrictions.environment, ...r.restrictions.resources, ...r.restrictions.network].map((x) => <li key={x}>{x}</li>)}</ul>
         </details>
       ))}
+      </Deep>
     </Tool>
     </div>
     <Install />

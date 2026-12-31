@@ -57,8 +57,8 @@ try {
   assert.equal(await page.getByLabel("Editor answer").inputValue(), "Reply 5");
   await page.getByRole("button", {name:"Prepare a release"}).click();
   assert.equal(await page.getByLabel("Editor answer").inputValue(), "Reply 2");
-  await page.locator("#workspace details summary").click();
-  const [file] = await Promise.all([page.waitForEvent("download"), page.getByText("Export a backup").click()]);
+  await page.locator("#workspace > details > summary").click();
+  const [file] = await Promise.all([page.waitForEvent("download"), page.getByText("Save a backup").click()]);
   const backup = await readFile(await file.path(), "utf8");
   assert.ok(!backup.includes(key));
   assert.equal(JSON.parse(backup).projects.length, 2);
