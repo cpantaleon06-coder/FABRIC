@@ -121,7 +121,7 @@ define must be identical, or the merge is refused. Network settings that apply t
 each team keeps its partners. The child network records its parents'
 digests (`fabric_parents`), so a child capsule's `network_digest` seals its family tree.
 A child is accepted only if it passes every exam (`childGate`): an exam passes with at least one
-PASS and no FAIL. With no answer to grade, the gate is CANNOT CHECK, not a failure. `pnpm team --model
+PASS and no FAIL. With no answer to grade, the gate is CANNOT CHECK, not a failure. `pnpm run team --model
 gemini:<model>` runs the exams on two parent teams cut from this site's network (parts,
 accounts) and on their child, and writes the child's capsules.
 

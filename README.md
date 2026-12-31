@@ -1,5 +1,17 @@
 # Fabric
 
+## Local agent workspace
+
+After `pnpm install` and `pnpm build`, launch `./Fabric.sh` on Linux with Chrome or Chromium
+and Node 22.18+. The launcher uses a separate browser profile and closes the two local
+servers when the window exits. Alternatively use `pnpm start` and open http://127.0.0.1:4173/?studio.
+
+Write a task and edit the three roles before running. With a configured provider the planner
+and reviewer work in parallel on the same model. The editor receives their replies and the task.
+Without a provider, copy the prompts into other tools and paste the replies back. Review the final
+draft yourself. To revise earlier work, clear the editor answer first. Tasks are saved in this
+profile and included in **Your data** backups. Use **Verification tools** for the graded shop exercises.
+
 Web agent handoffs: use **Prepare LM-330 check** to inspect a partner call. See the [offline Python field audit](audit/README.md) for its scope and limitations.
 
 **It worked on my agent. Prove that it works on mine.**
@@ -126,7 +138,9 @@ On the synthetic Kestrel Parts data, graded by fixed code. Few runs; read them a
 - **Exam E2, version 2** (29 Dec 2026, 3 repeats): it now asks for the exact part, price and supplier as
   JSON, because version 1 also passed an answer that denied the right price. `gemini-3.5-flash-lite`
   passed 3 of 3 on the local network, and `gpt-oss-20b`, the model the hosted site pays for, 3 of 3 on
-  the hosted network. The results below used version 1 of E2.
+  the hosted network. The model and engine comparisons below used E2 v1.
+- **Child team** (31 Dec 2026 UTC, local revision b9505af, E2 v2): with one run per exam on
+  `gemini-3.5-flash-lite`, parts passed 3/5, accounts 2/5 and their combined team 5/5.
 - **Two models** (5 exams, 3 repeats): `gemini-3.5-flash-lite` passed 14 of 15 and
   `gemini-3.1-flash-lite` 15 of 15. The gap is too small to make claims about models.
 - **Two engines** (`fabric_desk`, 5 exams, 3 repeats): the official runtime and Fabric's own
@@ -136,7 +150,6 @@ On the synthetic Kestrel Parts data, graded by fixed code. Few runs; read them a
   `website_get_customer` and `fabric_math` 0.92 each.
 - **Discovery** (2026-12-26): of 335 sites on the public list, 330 manifests were read, 321 have a
   network that passes the runtime's own validation, 156 call partners, and none publishes a passport yet.
-- **Child team**: not measured yet. The last run got HTTP 429 (quota), so every gate is *cannot check*.
 - **Cost**: not known for these models, so capsules record `null`.
 
 ## Repository
@@ -160,7 +173,7 @@ docs            architecture, exec, capsules, discovery, workspaces, performance
 | `pnpm judge:check`, `pnpm pack-check` | Our regression run; the two packages in an empty project |
 | `scripts/vm.sh up`, `pnpm --filter @fabric/e2e e2e`, `scripts/vm.sh down` | The browser checks alone, on two containers |
 | `pnpm capsule command\|verify\|rerun\|passport` | The capsule CLI for coding agents |
-| `pnpm bench`, `credit`, `team`, `engines` | Experiments with a real model. They read keys from a local `.env` (see `.env.example`), and never write them to results or capsules |
+| `pnpm bench`, `credit`, `pnpm run team`, `engines` | Experiments with a real model. They read keys from a local `.env` (see `.env.example`), and never write them to results or capsules |
 | `pnpm networks` | Make `fabric_desk` and the team's three networks again from `fabric_bench`, after editing it |
 | `pnpm discover`, `pnpm perf` | Probe the public site list; measure the engine against an earlier commit |
 

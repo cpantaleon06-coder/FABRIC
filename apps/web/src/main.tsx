@@ -4,12 +4,14 @@ import "../../partner/assistant.css"; // the challenge's own stylesheet, unchang
 import { CapsulePanel } from "./CapsulePanel.tsx";
 import { Discovery } from "./Discovery.tsx";
 import { Passport } from "./Passport.tsx";
+import { Studio } from "./Studio.tsx";
 import { Team } from "./Team.tsx";
 import { openTool, Tool } from "./Tool.tsx";
 import { Workbench } from "./Workbench.tsx";
 import { WorkspaceBar } from "./WorkspaceBar.tsx";
 import "./fabric.css";
 
+const studio = new URLSearchParams(location.search).has("studio");
 let booted = false; // the runtime fills the mount once; React may run effects twice in dev
 
 function App() {
@@ -43,13 +45,16 @@ function App() {
 
   return (
     <main className="fabric">
+      {studio ? <Studio engine={engine} /> : <>
       <header className="masthead">
+        <a style={{color:"white", float:"right"}} href="?studio">Open workspace</a>
         <h1>Fabric</h1>
         <p className="lead">An AI agent gave an answer. Check it yourself.</p>
         <p>Ask the agent of <strong>Kestrel Parts</strong>, an example shop with made-up data. Fixed rules check the answer, not another AI.</p>
       </header>
       <Workbench engine={engine} startupFailed={startupFailed} target={target} saved={saved} />
       <h2 className="more">More tools</h2>
+      </>}
       <Tool id="assistant" title="Ask the assistant" about="Chat with the shop's agent, and choose the AI model.">
         <p>
           It answers from the shop's own made-up data. Ask when part LM-330 can arrive and it asks <strong>Ostrava Belts</strong>,
@@ -70,11 +75,13 @@ function App() {
           <div data-ns-slot="settings"></div>
         </div>
       </Tool>
+      {!studio && <>
       <Tool id="partner-desk" title="Web agent handoffs" about="Control a partner request and inspect its evidence."><div id="desk-slot" /></Tool>
       <Team engine={engine} startupFailed={startupFailed} onSaved={() => setSaved((n) => n + 1)} />
       <CapsulePanel engine={engine} startupFailed={startupFailed} />
       <Discovery onInspect={(url) => setTarget({ url, at: Date.now() })} />
       <Passport />
+      </>}
       <WorkspaceBar engine={engine} />
     </main>
   );

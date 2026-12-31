@@ -1,0 +1,55 @@
+import { readFile } from "node:fs/promises";
+import assert from "node:assert/strict";
+import { launch, openTools, routeModel, saveKey, WEB } from "./lib.mjs";
+
+const browser = await launch();
+try {
+  const context = await browser.newContext();
+  await openTools(context);
+  const page = await context.newPage();
+  page.setDefaultTimeout(8000);
+  page.on("pageerror", console.error);
+  const calls = [];
+  await routeModel(context, body => {
+    calls.push(body.messages[0].content);
+    return { content: "Reply " + calls.length };
+  });
+  const url = WEB + "?studio";
+  await page.goto(url);
+  const goal = page.getByLabel("What should the team deliver?");
+  await goal.fill("Prepare a release");
+  await page.getByLabel("Planner answer").fill("Manual notes");
+  await page.getByText("Saved locally", {exact:true}).waitFor();
+  await page.reload();
+  await page.locator("#studio").getByText("Manual", {exact:true}).waitFor();
+  assert.equal(await goal.inputValue(), "Prepare a release");
+  await saveKey(page, url, "fabric-e2e-fake-key-studio");
+  await page.getByText("Run remaining agents").click();
+  await page.getByText("Draft ready", {exact:true}).waitFor();
+  assert.equal(calls.length, 2);
+  assert.ok(calls[1].includes("Manual notes") && calls[1].includes("Reply 1"));
+  await page.getByText("+ New task").click();
+  await goal.fill("Second task");
+  await page.getByText("Run team", {exact:true}).click();
+  await page.getByText("Draft ready", {exact:true}).waitFor();
+  assert.equal(calls.length, 5);
+  assert.ok(calls[4].includes("Reply 3") && calls[4].includes("Reply 4"));
+  await page.reload();
+  await page.getByText("Draft ready", {exact:true}).waitFor();
+  assert.equal(await page.getByLabel("Editor answer").inputValue(), "Reply 5");
+  await page.getByRole("button", {name:"Prepare a release"}).click();
+  assert.equal(await page.getByLabel("Editor answer").inputValue(), "Reply 2");
+  await page.locator("#workspace details summary").click();
+  const [file] = await Promise.all([page.waitForEvent("download"), page.getByText("Export a backup").click()]);
+  const backup = await readFile(await file.path(), "utf8");
+  assert.ok(!backup.includes("fabric-e2e-fake-key-studio"));
+  assert.equal(JSON.parse(backup).projects.length, 2);
+  await page.locator("#workspace-file").setInputFiles({ name: "backup.json", mimeType: "application/json", buffer: Buffer.from(backup) });
+  await page.locator("#workspace-imported button").click();
+  await page.getByText("Imported", {exact:true}).first().waitFor();
+  assert.equal(await page.getByLabel("Editor answer").inputValue(), "Reply 5");
+  assert.equal(calls.length, 5);
+  console.log("PASS  Manual handoff, model calls, synthesis, persistence and task switching");
+} finally {
+  await browser.close();
+}
