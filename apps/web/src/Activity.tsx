@@ -45,7 +45,7 @@ export function Activity({ saved }: { saved: unknown }) {
   const [problem, setProblem] = useState("");
   useEffect(() => { Promise.all([workspace.listExecutions(), workspace.info()]).then(([runs, w]) => { setA(activity(runs, w?.reviews ?? [])); setProblem(""); }).catch((e) => setProblem(e.message)); }, [saved]);
   if (problem) return <p className="warn" role="alert">The record could not be read: {problem}</p>;
-  if (!a?.rows.length) return null;
+  if (!a?.rows.length) return <p className="note">Nothing was done yet.</p>;
   return (
     <div id="activity">
       <h3>What you used</h3>

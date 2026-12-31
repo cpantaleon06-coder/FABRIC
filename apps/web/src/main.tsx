@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { Capsule } from "@fabric/core";
 import "../../partner/assistant.css"; // the challenge's own stylesheet, unchanged; fabric.css sets its colors
+import { Activity } from "./Activity.tsx";
 import { CapsulePanel } from "./CapsulePanel.tsx";
 import { Crew } from "./Crew.tsx";
 import { Documents } from "./Documents.tsx";
@@ -75,7 +76,7 @@ function App() {
       </div>
     </Tool>
   );
-  if (studio) return <main className="fabric"><Studio engine={engine}><Crew />{assistant}<WorkspaceBar engine={engine} /></Studio></main>;
+  if (studio) return <main className="fabric"><Studio engine={engine}><Crew />{assistant}<Documents engine={engine} saved={saved} onSaved={() => setSaved((n) => n + 1)} /><Tool id="history" title="History" about="What was done, who decided and what it cost."><Activity saved={saved} /></Tool><WorkspaceBar engine={engine} /></Studio></main>;
   return (
     <main className="fabric">
       <Workbench engine={engine} startupFailed={startupFailed} target={target} saved={saved} onOpen={(capsule) => setSent({ capsule })} onSaved={() => setSaved((n) => n + 1)}>
