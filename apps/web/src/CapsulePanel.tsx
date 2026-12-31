@@ -5,7 +5,7 @@ import { CannotRerun, networkRef, rerunOnMyModel, siteNetworks, type SiteNetwork
 import { download as save } from "./download.ts";
 import type { Entry } from "./store.ts";
 import { modelDestination, workspace } from "./workspace.ts";
-import { Tool } from "./Tool.tsx";
+import { openTool, Tool } from "./Tool.tsx";
 
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
 const short = (digest: string) => digest.replace("sha256:", "").slice(0, 12);
@@ -171,7 +171,8 @@ function CapsuleCard({ entry, engine, startupFailed, networks, onChange }: { ent
   );
 }
 
-export function CapsulePanel({ engine, startupFailed }: { engine: any; startupFailed: boolean }) {
+// sent: a file another section opens here, imported like any other. saved: changes when another section saves a run.
+export function CapsulePanel({ engine, startupFailed, sent, saved }: { engine: any; startupFailed: boolean; sent: { capsule: Capsule } | null; saved: number }) {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [messages, setMessages] = useState<string[]>([]);
   const [dragging, setDragging] = useState(false);
@@ -179,7 +180,12 @@ export function CapsulePanel({ engine, startupFailed }: { engine: any; startupFa
   const [networks, setNetworks] = useState<SiteNetwork[] | string>("Reading this site's networks…");
   useEffect(() => { siteNetworks().then(setNetworks).catch((e) => setNetworks(`This site's networks could not be read (${e.message}). Reload this page to try again.`)); }, []);
   const refresh = () => workspace.listCapsules().then(setEntries).catch((e) => setMessages([`Could not read saved capsules: ${e.message}`]));
-  useEffect(() => void refresh(), []);
+  useEffect(() => void refresh(), [saved]);
+  useEffect(() => {
+    if (!sent) return;
+    importFiles([new File([JSON.stringify(sent.capsule)], `${sent.capsule.id}.capsule.json`)]);
+    openTool("capsules");
+  }, [sent]);
 
   // Each file is untrusted: size limit, JSON parse, schema, then the seal.
   async function importFiles(files: FileList | File[]) {
@@ -206,10 +212,10 @@ export function CapsulePanel({ engine, startupFailed }: { engine: any; startupFa
 
   return (
     <>
-    <Tool id="capsules" title="Check a file" about="Got work from someone else's agent? See if it holds up here.">
+    <Tool id="capsules" title="Check a file" about="Did someone send you their agent's work? See if it holds up.">
       <p>
-        The file is called a capsule: a piece of agent work with the check it must pass. Import one to see what its author claims, what the check's
-        fixed code says about the author's own output, and what you get when you run the check here.
+        This file is a capsule: an agent's work plus the check it must pass. Import one to compare three things: what its author says, what
+        the check says about the author's own output, and what you get when you run it here.
       </p>
       <div
         className={`drop ${dragging ? "over" : ""}`}
@@ -219,7 +225,7 @@ export function CapsulePanel({ engine, startupFailed }: { engine: any; startupFa
       >
         <label htmlFor="capsule-files">Import capsule files</label>
         <input id="capsule-files" ref={input} type="file" accept=".json,application/json" multiple onChange={(e) => { const files = e.target.files ? [...e.target.files] : []; e.target.value = ""; if (files.length) importFiles(files); }} />
-        <p className="note">or drop them here. They stay in this workspace, in this browser.</p>
+        <p className="note">Or drop them here. They stay in this browser.</p>
       </div>
       {messages.length > 0 && <ul className="messages" role="status">{messages.map((m, i) => <li key={i}>{m}</li>)}</ul>}
       {entries.map((e) => <CapsuleCard key={e.digest} entry={e} engine={engine} startupFailed={startupFailed} networks={networks} onChange={refresh} />)}

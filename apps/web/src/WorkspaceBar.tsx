@@ -49,7 +49,7 @@ export function WorkspaceBar({ engine }: { engine: any }) {
   };
 
   return (
-    <Tool id="workspace" title="Your data" about="What this browser keeps, and how to back it up.">
+    <Tool id="workspace" title="Your data" about="What this browser keeps, and how to save a copy.">
       <div className="actions">
         <label htmlFor="workspace-pick">Workspace</label>
         <select id="workspace-pick" value={workspace.id} disabled={!all.length} onChange={(e) => switchWorkspace(e.target.value)}>
@@ -60,12 +60,12 @@ export function WorkspaceBar({ engine }: { engine: any }) {
       {problem && <p className="warn" role="alert">{problem}</p>}
       {me && (
         <details onToggle={(e) => { if (e.currentTarget.open) attempt(count); }}>
-          <summary>Manage this workspace and see where its data goes</summary>
+          <summary>Manage this workspace and its data</summary>
           <ul>
             {held && <li>Capsules: {held.capsules}. Saved runs: {held.runs}. It signs its receipts with its own key <code>{held.key.slice(0, 19)}</code>, which cannot be exported.</li>}
-            <li>Its capsules, runs, key and choices are kept apart from the other workspaces, in this browser. Anyone who can use this browser profile can open every workspace.</li>
+            <li>Each workspace keeps its own capsules, runs, key and choices. Anyone who can use this browser profile can open them all.</li>
             <li>Model requests go to {modelDestination(engine)}. Saving here does not make the model local.</li>
-            <li>AI model settings, with your provider key, are the assistant's own. All workspaces in this browser share them, and no backup holds them.</li>
+            <li>All workspaces in this browser share the AI model settings and your provider key. No backup holds them.</li>
           </ul>
           <form className="actions" onSubmit={(e) => { e.preventDefault(); attempt(async () => { await workspace.rename(name); await load(); }); }}>
             <label htmlFor="workspace-name">Name</label>

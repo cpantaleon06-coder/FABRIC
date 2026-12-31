@@ -2,7 +2,7 @@
 
 A workspace is the boundary around one body of work: its capsules, executions, receipts, picks
 and signing key. It lives in one browser and needs no account. The first visit opens the
-**Personal Workspace**; *Manage this workspace* creates, renames, exports, imports and deletes
+**Personal Workspace**; *Manage this workspace and its data* creates, renames, exports, imports and deletes
 others.
 
 It is an idea of the application (`apps/web`). `@fabric/core` and `@fabric/exec` do not know that

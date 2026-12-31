@@ -121,8 +121,9 @@ the same execution-assurance layer.
 | `kestrel_finance`, `kestrel_legal`, `kestrel_research` | Kestrel Parts (`apps/web`) | The specialists of the agent team, one agent each with only the tools of its task (`docs/team.md`). `pnpm networks` makes them too |
 | `ostrava_belts` | Ostrava Belts (`apps/partner`) | The independent partner. It supplies the lead-time capability through its own action, which runs in its own bridge frame on its own origin. It never sees the visitor's chat, the main site's instructions or the key. Seen from Kestrel Parts, its network is another origin's, so both runtimes refuse to run it there (`ORIGIN_BLOCKED`): it is reached as a partner. |
 
-The first screen (`Quick.tsx`) runs one exam and words its result plainly; the other tools stay closed
-below it (`Tool.tsx`). The whole story, step by step:
+The first screen (`Quick.tsx`) runs one exam and words its result plainly. The explanations below it
+(`Explain.tsx`) use the same code: the exam's rule, the capsule's seal and a re-run of a real capsule
+(`example.capsule.json`, from this project's bench). The other tools stay closed (`Tool.tsx`). The whole story, step by step:
 
 1. **Find** a site and read what it publishes, each other origin only after you allow it.
 2. **Inspect** a network in *Run and verify*: hashes, agents, site tools, partners.
