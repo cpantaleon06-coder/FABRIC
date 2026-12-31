@@ -37,7 +37,12 @@ try {
   await context.route("**/models", route => route.fulfill({ json: { data: [{ id: model }, { id: "scripted" }] } }));
   await saveKey(page, url, key);
   assert.equal(await page.locator("#ns-model").inputValue(), model);
+  await page.getByLabel("Pause before editor").check();
   await page.getByText("Run remaining agents").click();
+  const approve=page.getByText("Approve and run editor",{exact:true});
+  await page.waitForFunction(()=>[...document.querySelectorAll("button")].some(b=>b.textContent==="Approve and run editor" && !b.disabled));
+  assert.equal(calls.length,1);
+  await approve.click();
   await page.getByText("Draft ready", {exact:true}).waitFor();
   assert.equal(calls.length, 2);
   assert.ok(calls[1].includes("Manual notes") && calls[1].includes("Reply 1"));
@@ -107,27 +112,10 @@ try {
   await page.getByText(/2 of 2 required phrases found/).waitFor();
   assert.equal(await page.getByLabel("Planner answer",{exact:true}).inputValue(),"Proposal");
   assert.equal(await page.getByRole("button",{name:"Release notes",exact:true}).count(),2);
-  const isolated=await browser.newContext();
-  await openTools(isolated);
-  const approvalPage=await isolated.newPage();
-  approvalPage.setDefaultTimeout(8000);
-  let requests=0;
-  await routeModel(isolated,()=>({content:"Response "+(++requests)}));
-  await saveKey(approvalPage,url,key);
-  await approvalPage.getByLabel("What should the team deliver?").fill("Approval test");
-  await approvalPage.getByLabel("Pause before editor").check();
-  await approvalPage.getByText("Run team",{exact:true}).click();
-  const approve=approvalPage.getByText("Approve and run editor",{exact:true});
-  await approvalPage.waitForFunction(()=>[...document.querySelectorAll("button")].some(b=>b.textContent==="Approve and run editor" && !b.disabled));
-  assert.equal(requests,2);
-  await approve.click();
-  await approvalPage.getByText("Draft ready",{exact:true}).waitFor();
-  assert.equal(requests,3);
-  await isolated.close();
   check("own source, optional contributors, revision and phrase checks",true);
   check("manual handoff, model calls, a failed call, synthesis, persistence and task switching", true);
 } catch (error) {
-  console.log(`ERROR ${error.message.split("\n")[0]}`);
+  console.log(`ERROR ${error.stack.slice(0,1400)}`);
   fail();
 } finally {
   await browser.close();
