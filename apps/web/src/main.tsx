@@ -30,7 +30,13 @@ function App() {
     const base = new URL("./", document.baseURI).href;
     // The runtime is a plain public module (public/runtime, copied from vendor/ at build), not part of the bundle.
     import(/* @vite-ignore */ new URL("runtime/index.js", base).href)
-      .then(({ boot }) => boot("#agent-app", { originUrl: base, sandboxWorkerUrl: new URL("runtime/sandbox-worker.js", base).href }))
+      .then(async ({ boot }) => {
+        // The runtime fills the model from its provider list when it recognizes a new key.
+        const { API_KEY_PROVIDERS } = await import(/* @vite-ignore */ new URL("runtime/ui.js", base).href);
+        const google = API_KEY_PROVIDERS.find((provider: { name: string }) => provider.name === "Google AI Studio");
+        if (google) google.model = "gemini-3.5-flash-lite";
+        return boot("#agent-app", { originUrl: base, sandboxWorkerUrl: new URL("runtime/sandbox-worker.js", base).href });
+      })
       .then(({ engine }) => {
         setEngine(engine);
         const needsKey = !engine.mockLLM && !engine.publisherFundedLLM && (!engine.byokKey || engine.byokKey === "demo");

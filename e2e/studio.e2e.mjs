@@ -23,7 +23,11 @@ try {
   await page.reload();
   await page.locator("#studio").getByText("Manual", {exact:true}).waitFor();
   assert.equal(await goal.inputValue(), "Prepare a release");
-  await saveKey(page, url, "fabric-e2e-fake-key-studio");
+  const key = "AQ.fabric-e2e-fake-key-studio";
+  const model = "gemini-3.5-flash-lite";
+  await context.route("**/models", route => route.fulfill({ json: { data: [{ id: model }, { id: "scripted" }] } }));
+  await saveKey(page, url, key);
+  assert.equal(await page.locator("#ns-model").inputValue(), model);
   await page.getByText("Run remaining agents").click();
   await page.getByText("Draft ready", {exact:true}).waitFor();
   assert.equal(calls.length, 2);
@@ -55,13 +59,18 @@ try {
   await page.locator("#workspace details summary").click();
   const [file] = await Promise.all([page.waitForEvent("download"), page.getByText("Export a backup").click()]);
   const backup = await readFile(await file.path(), "utf8");
-  assert.ok(!backup.includes("fabric-e2e-fake-key-studio"));
+  assert.ok(!backup.includes(key));
   assert.equal(JSON.parse(backup).projects.length, 2);
   await page.locator("#workspace-file").setInputFiles({ name: "backup.json", mimeType: "application/json", buffer: Buffer.from(backup) });
   await page.locator("#workspace-imported button").click();
   await page.getByText("Imported", {exact:true}).first().waitFor();
   assert.equal(await page.getByLabel("Editor answer").inputValue(), "Reply 5");
   assert.equal(calls.length, 5);
+  await page.locator(".ns-settings > summary").click();
+  await page.locator(".ns-settings-advanced > summary").click();
+  await page.locator("#ns-model").fill("scripted");
+  await Promise.all([page.waitForEvent("load"), page.locator("#ns-apply").click()]);
+  assert.equal(await page.locator("#ns-model").inputValue(), "scripted");
   console.log("PASS  Manual handoff, model calls, synthesis, persistence and task switching");
 } finally {
   await browser.close();
