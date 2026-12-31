@@ -3,12 +3,13 @@
 //
 //   scripts/vm.sh up && node e2e/exec.e2e.mjs
 import { readFileSync } from "node:fs";
-import { checker, launch, lookupAnswer, routeModel, saveKey, toolCall, WEB } from "./lib.mjs";
+import { checker, launch, lookupAnswer, openTools, routeModel, saveKey, toolCall, WEB } from "./lib.mjs";
 
 const KEY = "fabric-e2e-fake-key-EX3C";
 const { check, finish, fail } = checker();
 const browser = await launch();
 const context = await browser.newContext({ acceptDownloads: true });
+await openTools(context);
 await routeModel(context, (body) => {
   const tool = [...body.messages].reverse().find((m) => m.role === "tool");
   return tool ? { content: lookupAnswer(tool.content) } : toolCall("website_lookup_part", { sku: "QK-12" });
@@ -100,6 +101,35 @@ try {
   await page.locator("#artifact strong", { hasText: /^ostrava_belts$/ }).waitFor();
   const handed = await page.locator("#compat-report").innerText();
   check("a discovered site opens in Run and verify with its own compatibility report", /^Network ostrava_belts/.test(handed), handed.split("\n")[1]);
+
+  // The first screen, as a new visitor sees it: every tool closed, one question, one button.
+  const plain = await browser.newContext({ viewport: { width: 375, height: 812 } });
+  let wrong = false;
+  await routeModel(plain, (body) => {
+    const tool = [...body.messages].reverse().find((m) => m.role === "tool");
+    return !tool ? toolCall("website_lookup_part", { sku: "QK-12" }) : { content: wrong ? '{"sku":"QK-12","unit_price_cents":1,"supplier":"Brannock & Vale"}' : lookupAnswer(tool.content) };
+  });
+  const first = await plain.newPage();
+  await first.goto(WEB);
+  const ask = first.getByRole("button", { name: "Run the check" });
+  await first.getByRole("button", { name: "Add it in the assistant's settings" }).click();
+  check("without a key the first screen says so, and leads to the settings", (await ask.isDisabled()) && (await first.locator("#ns-key").isVisible()));
+  await saveKey(first, `${WEB}#assistant`, KEY);
+  await first.goto(`${WEB}?new`);
+  await first.locator("#quick button:enabled").waitFor(); // the page is drawn and the agent is ready
+  check("a new visitor sees one question, one button and every tool closed", (await first.locator("details.tool").count()) === 8 && (await first.locator("details.tool[open]").count()) === 0 && (await first.locator("button:visible").count()) === 1);
+  await ask.click();
+  const result = first.locator("#quick-result");
+  await result.waitFor({ timeout: 60000 });
+  const said = await result.innerText();
+  check("the result is in plain words, and says what was not checked", /Part QK-12 costs 42\.50 euros\. Brannock & Vale sells it\./.test(said) && /Correct/.test(said) && /Not done\s+No second source/.test(said) && !/VERIFIED|sha256|unit_price/.test(said), said.replace(/\s+/g, " "));
+  check("the first screen fits a phone", await first.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await result.getByRole("button", { name: "See the technical details" }).click();
+  check("one click opens the technical details of the same run", (await first.locator("#verification-status").isVisible()) && (await first.locator("#verification-status").innerText()) === "DETERMINISTICALLY_VERIFIED");
+  wrong = true;
+  await ask.click();
+  await result.getByText("Wrong", { exact: true }).waitFor({ timeout: 60000 });
+  check("a wrong answer is never shown as correct", !/Correct/.test(await result.innerText()));
 } catch (error) {
   console.log("ERROR", error.message.split("\n")[0]);
   fail();

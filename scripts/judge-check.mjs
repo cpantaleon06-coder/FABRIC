@@ -37,10 +37,11 @@ const E2E = {
     ["Verification", /verifies the answer|claim|stage|human approval/],
     ["Browser execution", /./],
   ],
+  "team.e2e.mjs": [["Agent team", /./]],
   "workspace.e2e.mjs": [["Storage migration", /^migration/], ["Workspace isolation", /^isolation/], ["Saved executions", /./]],
 };
 const ORDER = ["Environment", "Unit tests", "Type checking", "Build", "Official conformance", "Simulated machines", "Public files", "Runtime files", "CORS",
-  "Discovery", "Browser execution", "Verification", "Receipt checks", "Partner interaction", "Capsules", "Saved executions", "Storage migration", "Workspace isolation", "No key in logs", "Cleanup"];
+  "Discovery", "Browser execution", "Verification", "Receipt checks", "Partner interaction", "Capsules", "Agent team", "Saved executions", "Storage migration", "Workspace isolation", "No key in logs", "Cleanup"];
 
 const count = (n, what) => `${n} ${what}${n === 1 ? "" : "s"}`;
 const summary = (checks) => {

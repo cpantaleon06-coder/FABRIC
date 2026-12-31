@@ -3,6 +3,7 @@
 import { hostOrRaw, parseSiteList, probeSite, probeSites, SITE_LIST_URL, siteBase, type ListedSite, type SiteProbe } from "@fabric/exec";
 import { useEffect, useState } from "react";
 import { gate } from "./gate.ts";
+import { Tool } from "./Tool.tsx";
 
 const PASSPORT: Record<SiteProbe["passport"]["status"], string> = { valid: "valid AgentFacts", invalid: "does not meet AgentFacts", none: "none published", unreadable: "not readable from this page", declined: "not read: you declined" };
 const MANIFEST: Record<SiteProbe["manifest"]["status"], string> = { read: "read", unreadable: "not readable from this page", declined: "not read: you declined" };
@@ -96,9 +97,8 @@ export function Discovery({ onInspect }: { onInspect: (manifestUrl: string) => v
   const rows = list ?? [];
   const read = rows.map((s) => probes[siteBase(s.url)]).filter((p): p is SiteProbe => !!p && p !== "checking");
   return (
-    <section id="discovery" className="capsules" aria-labelledby="discovery-heading">
-      <h2 id="discovery-heading">Discover</h2>
-      <p>Find agent sites, see what they publish and which of their exams Fabric's fixed code can grade. Fabric only reads public files; it runs nothing a site serves.</p>
+    <Tool id="discovery" title="Find agents" about="See which sites have an AI agent, and what each one publishes.">
+      <p>Check a site to see its agents and which of its tests Fabric can grade. Fabric only reads public files; it runs nothing a site serves.</p>
       <div className="table-scroll">
       <table className="scores" id="discovery-table">
         <caption>Sites checked from this page. Scores in a passport are what the author says; import their capsules to re-grade them.</caption>
@@ -127,6 +127,6 @@ export function Discovery({ onInspect }: { onInspect: (manifestUrl: string) => v
         </p>
       )}
       {contacted.length > 0 && <p className="note">Origins this page asked about: {contacted.map((c) => `${new URL(c.origin).host} (${c.allowed ? "allowed" : "declined"})`).join(", ")}.</p>}
-    </section>
+    </Tool>
   );
 }

@@ -5,6 +5,7 @@ import { exportWorkspace, importWorkspace } from "./backup.ts";
 import { download } from "./download.ts";
 import { createWorkspace, deleteWorkspace, listWorkspaces, PERSONAL, type Workspace } from "./store.ts";
 import { modelDestination, switchWorkspace, workspace } from "./workspace.ts";
+import { Tool } from "./Tool.tsx";
 
 const MAX_BACKUP_BYTES = 50 * 1024 * 1024;
 
@@ -48,7 +49,7 @@ export function WorkspaceBar({ engine }: { engine: any }) {
   };
 
   return (
-    <section id="workspace" className="workspace" aria-label="Workspace">
+    <Tool id="workspace" title="Your data" about="What this browser keeps, and how to back it up.">
       <div className="actions">
         <label htmlFor="workspace-pick">Workspace</label>
         <select id="workspace-pick" value={workspace.id} disabled={!all.length} onChange={(e) => switchWorkspace(e.target.value)}>
@@ -92,6 +93,6 @@ export function WorkspaceBar({ engine }: { engine: any }) {
           )}
         </details>
       )}
-    </section>
+    </Tool>
   );
 }

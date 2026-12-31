@@ -2,7 +2,7 @@
 // the database. A caller gets the storage of one workspace: its id is part of every primary key and
 // comes from that object, so no call can read or change another workspace's records.
 import type { Capsule, Grade } from "@fabric/core";
-import { generateSigningKey } from "@fabric/exec";
+import { generateSigningKey, type TeamSession } from "@fabric/exec";
 import type { ExecutionRecord } from "./executions.ts";
 
 export type Entry = {
@@ -16,7 +16,7 @@ export type Entry = {
 };
 // What this workspace last picked in Run and verify. Never a key: the runtime keeps the provider settings.
 export type Settings = { manifest_url?: string; network?: string; runtime_id?: string; exam_id?: string };
-export type Workspace = { id: string; name: string; created_at: string; settings: Settings };
+export type Workspace = { id: string; name: string; created_at: string; settings: Settings; team?: TeamSession }; // team: the last team session, its runs are in executions
 export type WorkspaceContent = { settings: Settings; capsules: Entry[]; executions: ExecutionRecord[] };
 
 const VERSION = 3;
@@ -131,6 +131,7 @@ export function openWorkspace(id: string) {
     info: () => run<Workspace | undefined>("readonly", (tx) => tx.objectStore("workspaces").get(id)),
     rename: async (name: string) => { const n = cleanName(name); await change((w, tx) => { tx.objectStore("workspaces").put({ ...w, name: n }); }); },
     saveSettings: (s: Settings) => change((w, tx) => { tx.objectStore("workspaces").put({ ...w, settings: { ...w.settings, ...s } }); }),
+    saveTeam: (team: TeamSession) => change((w, tx) => { tx.objectStore("workspaces").put({ ...w, team }); }),
     listCapsules: async () => (await list<Entry>("workspace_capsules")).sort((a, b) => b.imported_at.localeCompare(a.imported_at)),
     getCapsule: (digest: string) => get<Entry>("workspace_capsules", digest),
     putCapsule: (e: Entry) => put("workspace_capsules", e),

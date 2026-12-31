@@ -5,6 +5,7 @@ import { CannotRerun, networkRef, rerunOnMyModel, siteNetworks, type SiteNetwork
 import { download as save } from "./download.ts";
 import type { Entry } from "./store.ts";
 import { modelDestination, workspace } from "./workspace.ts";
+import { Tool } from "./Tool.tsx";
 
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
 const short = (digest: string) => digest.replace("sha256:", "").slice(0, 12);
@@ -205,10 +206,9 @@ export function CapsulePanel({ engine, startupFailed }: { engine: any; startupFa
 
   return (
     <>
-    <section id="capsules" className="capsules" aria-labelledby="capsules-heading">
-      <h2 id="capsules-heading">Check a capsule</h2>
+    <Tool id="capsules" title="Check a file" about="Got work from someone else's agent? See if it holds up here.">
       <p>
-        A capsule is a piece of agent work with the check it must pass. Import one to see what its author claims, what the check's
+        The file is called a capsule: a piece of agent work with the check it must pass. Import one to see what its author claims, what the check's
         fixed code says about the author's own output, and what you get when you run the check here.
       </p>
       <div
@@ -223,7 +223,7 @@ export function CapsulePanel({ engine, startupFailed }: { engine: any; startupFa
       </div>
       {messages.length > 0 && <ul className="messages" role="status">{messages.map((m, i) => <li key={i}>{m}</li>)}</ul>}
       {entries.map((e) => <CapsuleCard key={e.digest} entry={e} engine={engine} startupFailed={startupFailed} networks={networks} onChange={refresh} />)}
-    </section>
+    </Tool>
     <Ledger capsules={entries.flatMap((e) => [e.capsule, e.mine, e.repaired].filter((c): c is Capsule => !!c))} />
     </>
   );

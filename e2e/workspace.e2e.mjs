@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { capsuleFromExamRun, EXAMS } from "@fabric/core";
 import { build } from "../apps/web/node_modules/vite/dist/node/index.js";
-import { checker, launch, lookupAnswer, routeModel, saveKey, toolCall, WEB } from "./lib.mjs";
+import { checker, launch, lookupAnswer, openTools, routeModel, saveKey, toolCall, WEB } from "./lib.mjs";
 
 const KEY = "fabric-e2e-fake-key-W0RK";
 const built = await build({ configFile: false, logLevel: "error", build: { write: false, minify: false, lib: { entry: fileURLToPath(new URL("storage.ts", import.meta.url)), formats: ["es"], fileName: "storage" } } });
@@ -67,6 +67,7 @@ const plain = (rows) => JSON.stringify(rows.map(({ workspace_id: _, ...r }) => r
 try {
   // Saved executions, through the page itself.
   const context = await browser.newContext({ acceptDownloads: true });
+  await openTools(context);
   let hang = false;
   await routeModel(context, (body) => {
     const tool = [...body.messages].reverse().find((m) => m.role === "tool");

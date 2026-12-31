@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { deskText } from "../../scripts/networks.mjs";
+import { madeNetworks, SPECIALISTS } from "../../scripts/networks.mjs";
 import { check, differences, digests, publish, VENDORED } from "../../scripts/runtime.mjs";
 
 const APPS = fileURLToPath(new URL("../../apps/", import.meta.url));
@@ -36,8 +36,17 @@ describe("the two sites", () => {
 
   it("fabric_desk is fabric_bench without the partner (run pnpm networks after editing fabric_bench)", () => {
     const desk = read("web/public/fabric_desk.network.json").toString();
-    expect(desk).toBe(deskText());
+    expect(desk).toBe(madeNetworks().fabric_desk);
     expect(desk).not.toMatch(/https?:|ostrava|link_labels/i);
+  });
+
+  it("each specialist of the team is made from fabric_desk and has only its own tools", () => {
+    for (const [name, { tools }] of Object.entries(SPECIALISTS)) {
+      const text = read(`web/public/${name}.network.json`).toString();
+      expect(text).toBe(madeNetworks()[name]);
+      expect(JSON.parse(text).tools.slice(1).map((t: { name: string }) => t.name)).toEqual(tools);
+      expect(tools).not.toContain("website_get_customer"); // no specialist reads customer records
+    }
   });
 
   it("each manifest's network names its front agent", () => {

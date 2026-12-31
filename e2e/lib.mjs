@@ -76,3 +76,7 @@ export async function saveKey(page, url, key) {
   await page.locator("#ns-apply").click();
   await page.waitForLoadState("load");
 }
+
+// The page's tools are closed until a visitor opens them. Checks of a tool open them all.
+export const openTools = (context) =>
+  context.addInitScript(() => new MutationObserver(() => document.querySelectorAll("details.tool:not([open])").forEach((d) => { d.open = true; })).observe(document, { childList: true, subtree: true }));

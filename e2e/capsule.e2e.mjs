@@ -7,7 +7,7 @@
 // page imports them, and a scripted model stands in for the visitor's provider.
 import { readFileSync } from "node:fs";
 import { capsuleFromExamRun, EXAMS, networkDigest, sealCapsule, verifyCapsule } from "@fabric/core";
-import { checker, launch, lookupAnswer, routeModel, saveKey, toolCall, WEB } from "./lib.mjs";
+import { checker, launch, lookupAnswer, openTools, routeModel, saveKey, toolCall, WEB } from "./lib.mjs";
 
 const KEY = "fabric-e2e-fake-key-C4PS";
 const site = new URL("../apps/web/public/", import.meta.url);
@@ -25,6 +25,7 @@ const file = (name, c) => ({ name, mimeType: "application/json", buffer: Buffer.
 const { check, finish, fail } = checker();
 const browser = await launch();
 const context = await browser.newContext({ acceptDownloads: true });
+await openTools(context);
 const seenByModel = [];
 const models = [];
 const offered = []; // the tools each model call could use
