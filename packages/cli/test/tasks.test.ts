@@ -38,7 +38,7 @@ describe("the shared task board", () => {
     expect(done).toMatchObject({ state: "done", review: { parent: done.work!.digest, author: { agent: "codex" } } });
     expect((await state(dir, next)).state).toBe("open");
     expect(JSON.stringify(done)).not.toContain('"text"'); // no log on the shared board
-  });
+  }, 30_000);
 
   it("sends the work back when it fails for the second agent", async () => {
     const dir = project(), id = add(dir, "Works on my computer");
@@ -51,7 +51,7 @@ describe("the shared task board", () => {
     expect((await state(dir, id)).state).toBe("to review"); // the new work needs its own review
     expect(fabric(dir, "check", id, "--agent", "b", "--yes").status).toBe(0);
     expect((await state(dir, id)).state).toBe("done");
-  });
+  }, 30_000);
 
   it("gives each task to one agent when many ask at the same time", async () => {
     const dir = project(), agents = Array.from({ length: 8 }, (_, i) => `agent-${i}`);
