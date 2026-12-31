@@ -43,9 +43,10 @@ try {
  assert.equal(handoff.grade("9").verdict,"FAIL");
  const row={runtime:{id:"oaw-browser"},execution_id:"abc",exam_id:handoff.id,events:[allow,op],completed_at:null};
  const render=r=>renderToStaticMarkup(createElement(AgentDesk,{rows:[r]}));
- assert.match(render(row),/before retrying/);
+ assert.match(render(row),/Open run abc/);
+ assert.match(render(row),/before you try again/);
  assert.match(render(row),/localhost:4174\/ostrava_belts/);
- assert.doesNotMatch(render({...row,runtime:{id:"direct"}}),/Inspect abc/);
- assert.doesNotMatch(render({...row,exam_id:"E2-lookup",events:[]}),/Inspect abc/);
+ assert.doesNotMatch(render({...row,runtime:{id:"direct"}}),/Open run abc/);
+ assert.doesNotMatch(render({...row,exam_id:"E2-lookup",events:[]}),/Open run abc/);
  console.log("Web and Python checks passed");
 } finally {await unlink(temp)}

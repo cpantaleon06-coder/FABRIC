@@ -6,8 +6,8 @@ import "./studio.css";
 type Row = { id: string; state: string; holder: string | null; note: string; task: { goal: string; check: { command: string }; by: string } | null; work: Run | null; review: Run | null };
 type Run = { author?: { agent: string }; result: { verdict: string; reason: string } };
 
-const studio = new URLSearchParams(location.search).has("studio");
-const token = new URLSearchParams(location.hash.slice(1)).get("board"); // only `fabric open` gives one
+const studio = typeof location !== "undefined" && new URLSearchParams(location.search).has("studio");
+const token = typeof location === "undefined" ? null : new URLSearchParams(location.hash.slice(1)).get("board"); // only `fabric open` gives one
 const call = async (init?: RequestInit) => {
   const r = await fetch("/api/board", { ...init, headers: { Authorization: `Bearer ${token}` } });
   const body = await r.json();
