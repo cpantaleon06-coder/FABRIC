@@ -265,7 +265,7 @@ export function Studio({ engine, children }: { engine: any; children: ReactNode 
               </label>
               <label><input type="checkbox" checked={a.document} onChange={e=>configure(i,{document:e.target.checked})}/> Include document directly</label>
               <label>Role notes<textarea rows={2} value={a.context} onChange={e=>configure(i,{context:e.target.value})}/></label>
-              {i!==last && names.slice(0,i).map((n,j)=><label key={n}><input type="checkbox" checked={a.after.includes(j)} onChange={e=>configure(i,{after:e.target.checked?[...a.after,j]:a.after.filter(k=>k!==j)})}/> Read {n} answer</label>)}
+              {i!==last && names.slice(0,i).map((n,j)=><label key={n}><input type="checkbox" checked={a.after.includes(j)} onChange={e=>configure(i,{after:e.target.checked?[...a.after,j]:a.after.filter(k=>k!==j)})}/> Receive output from {n}</label>)}
             </fieldset>
             {deps.length>0 && <p className="note">Inputs may quote the document · {deps.map(j=>names[j]).join(", ")}</p>}
             {!project.answers[i].trim() && !(i===last && last>0 && project.reviewGate) && <button disabled={locked || blocked || !valid || !ready} onClick={()=>void run(i)}>Run {name}</button>}

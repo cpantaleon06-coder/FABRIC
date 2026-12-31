@@ -27,7 +27,7 @@ try {
   assert.equal(await page.getByLabel("Source material").inputValue(),"**Release**");
   await page.getByText("Show panels").click();
   await page.locator("aside summary").filter({hasText:"Planner"}).click();
-  await page.getByLabel("Planner answer").fill("Manual notes");
+  await page.getByLabel("Planner answer",{exact:true}).fill("Manual notes");
   await page.getByText("Saved locally", {exact:true}).waitFor();
   await page.reload();
   await page.locator("#studio").getByText("Manual", {exact:true}).waitFor();
@@ -55,7 +55,7 @@ try {
   await page.getByText(/Reviewer. Connection failed/).waitFor();
   await page.getByText("Run remaining agents").waitFor();
   assert.equal(calls.length, 3);
-  assert.equal(await page.getByLabel("Planner answer").inputValue(), "Reply 3");
+  assert.equal(await page.getByLabel("Planner answer",{exact:true}).inputValue(), "Reply 3");
   await page.getByText("Run remaining agents").click();
   await page.getByText("Draft ready", {exact:true}).waitFor();
   assert.equal(calls.length, 5);
@@ -100,14 +100,15 @@ try {
   await page.getByText("Add contributor",{exact:true}).click();
   await page.locator("aside summary").filter({hasText:"Planner"}).click();
   await page.locator("aside summary").filter({hasText:"Editor"}).click();
-  await page.getByLabel("Planner answer").fill("Proposal");
+  await page.getByLabel("Planner answer",{exact:true}).fill("Proposal");
   await page.getByLabel("Editor answer").fill("Approved. Release date confirmed.");
   await page.getByText("Saved locally",{exact:true}).waitFor();
   await page.reload();
   await page.getByText(/2 of 2 required phrases found/).waitFor();
-  assert.equal(await page.getByLabel("Planner answer").inputValue(),"Proposal");
+  assert.equal(await page.getByLabel("Planner answer",{exact:true}).inputValue(),"Proposal");
   assert.equal(await page.getByRole("button",{name:"Release notes",exact:true}).count(),2);
   await page.getByText("+ New task").click();
+  await saveKey(page,url,key);
   await goal.fill("Approval test");
   await page.getByLabel("Pause before editor").check();
   await page.getByText("Run team",{exact:true}).click();
