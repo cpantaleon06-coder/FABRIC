@@ -45,4 +45,4 @@ def describe(events):
             for key in ("prompt_tokens", "completion_tokens"):  # one unknown makes the total unknown
                 use[key] = None if use[key] is None or data.get(key) is None else use[key] + data[key]
     assert all(s["agent"] in team for s in steps.values())
-    return {"steps": list(steps.values()), "answer": steps.get("1", {}).get("answer"), "use": use}
+    return {"steps": list(steps.values()), "answer": steps.get("1", {}).get("answer"), "use": use, "waiting": events[-1]["data"].get("waiting") is True}

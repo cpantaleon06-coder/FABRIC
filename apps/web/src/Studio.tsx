@@ -3,9 +3,10 @@ import {AgentError,assess,debit,left,solve} from "./capabilities.ts";
 import {agents, inputs, execute, prompt, type Agent} from "./harness.ts";
 import { evaluateText, restoreProject, revised } from "./project.ts";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Board } from "./Board.tsx";
+import { Board, token } from "./Board.tsx";
+import { Crew } from "./Crew.tsx";
 import { download } from "./download.ts";
-import { openTool } from "./Tool.tsx";
+import { openTool, Tool } from "./Tool.tsx";
 import { modelDestination, workspace } from "./workspace.ts";
 import type { Project } from "./store.ts";
 
@@ -32,7 +33,9 @@ export function failureReason(error: unknown) {
   return "No complete answer received. Retry this task.";
 }
 
-export function Studio({ engine, children }: { engine: any; children: ReactNode }) {
+export function Studio({ engine, onSaved, children }: { engine: any; onSaved: () => void; children: ReactNode }) {
+  // With `fabric open` the question goes to the team in packages/harness. Without Python, to the three agents of this page.
+  const [noTeam, setNoTeam] = useState(token ? "" : "hosted");
   const editor = useRef<HTMLTextAreaElement>(null);
   // The simple view is one question and its answer. What a visitor chose is kept for the next visit.
   const [focus,setFocus] = useState(() => localStorage.getItem("fabric-view") !== "all");
@@ -202,9 +205,8 @@ export function Studio({ engine, children }: { engine: any; children: ReactNode 
     void save({...project,notes:doc.slice(0,a)+before+doc.slice(a,b)+after+doc.slice(b)});
     requestAnimationFrame(()=>{el.focus();el.setSelectionRange(a+before.length,b+before.length)});
   }
-  return <div id="studio" className={focus?"focused":""}>
-    <header><strong>Fabric</strong><button className="link" onClick={() => openTool("workspace")}>{title}</button>
-      <button className="link" onClick={() => openTool("assistant")}>Model settings</button></header>
+  const Title = noTeam ? "h1" : "h3";
+  const drafts = <div className={focus?"focused":"full"}>
     <section className="drafts desk" aria-label="Project workspace">
       <nav aria-label="Projects">
         <h2>Projects</h2>
@@ -219,7 +221,7 @@ export function Studio({ engine, children }: { engine: any; children: ReactNode 
       </div>
       </nav>
       <div className="paper">
-      <div className="strip"><h1>Give your team a task</h1><span role="status">{notice}</span>
+      <div className="strip"><Title>{noTeam ? "Give your team a task" : "Your draft"}</Title><span role="status">{notice}</span>
       <button aria-expanded={!focus} onClick={()=>{localStorage.setItem("fabric-view",focus?"all":"simple");setFocus(!focus)}}>{focus?"Show all options":"Show fewer options"}</button></div>
       <p>{names.length===1?"One AI agent works":`${names.length} AI agents work`} on it and you get one answer.</p>
       <div className="brief">
@@ -374,7 +376,16 @@ export function Studio({ engine, children }: { engine: any; children: ReactNode 
       </div>
       </aside>
     </section>
+  </div>;
+  return <div id="studio">
+    <header><strong>Fabric</strong><button className="link" onClick={() => openTool("workspace")}>{title}</button>
+      <button className="link" onClick={() => openTool("assistant")}>Model settings</button></header>
+    {token && noTeam && <p className="warn" role="alert">{noTeam}</p>}
+    {noTeam ? drafts : <Crew onSaved={onSaved} onMissing={setNoTeam} />}
     <Board />
-    <div className="band tools">{children}</div>
+    <div className="band tools">
+      {!noTeam && <Tool id="drafts" title="Drafts, step by step" about="Run each agent yourself, or paste answers from another AI tool.">{drafts}</Tool>}
+      {children}
+    </div>
   </div>;
 }

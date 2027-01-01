@@ -3,8 +3,8 @@ import { createRoot } from "react-dom/client";
 import type { Capsule } from "@fabric/core";
 import "../../partner/assistant.css"; // the challenge's own stylesheet, unchanged; fabric.css sets its colors
 import { Activity } from "./Activity.tsx";
+import { token } from "./Board.tsx";
 import { CapsulePanel } from "./CapsulePanel.tsx";
-import { Crew } from "./Crew.tsx";
 import { Documents } from "./Documents.tsx";
 import { Discovery } from "./Discovery.tsx";
 import { Passport } from "./Passport.tsx";
@@ -90,8 +90,7 @@ function App() {
   );
   if (studio) return (
     <main className="fabric">
-      <Studio engine={engine}>
-        <Crew />
+      <Studio engine={engine} onSaved={onSaved}>
         {WORKSPACE_BUILD ? (
           <>
             {assistant}
@@ -102,6 +101,7 @@ function App() {
         ) : (
           <>
             {documents}
+            {token && <Tool id="history" title="History" about="What your team, the coding agents and you did, and who decided."><Activity saved={saved} /></Tool>}
             <Tool id="check" title="Check an agent's work" about="Test an agent, open its files and see its scores.">
               <p>Most of these use the agent of Kestrel Parts, a made-up shop. Fixed rules check its answers, not another AI.</p>
               <div className="tools">

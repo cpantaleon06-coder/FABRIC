@@ -1,1 +1,1 @@
-from ._notes import NOTE, Memory
+from ._notes import NOTE, VISITOR, Memory

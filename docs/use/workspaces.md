@@ -22,7 +22,8 @@ workspaces exist, and receipts do not name them.
 | Model requests, with no key, in `fabric open` | The hosted site's function, then Cloudflare Workers AI. Off when the project names its own model |
 | Calls to a partner site | That site, after the person agrees |
 
-The task board that agents share (`fabric open`, `docs/use/cli.md`) is not in here: it is the folder
+In `fabric open` the first screen is another team, in Python, with its memory in `.fabric/harness` of the project
+(`docs/design/harness.md`). The task board that agents share (`fabric open`, `docs/use/cli.md`) is not in here: it is the folder
 `.fabric/tasks` of the project.
 
 A local workspace does not make the model local: what a run sends to its model leaves the
@@ -97,6 +98,8 @@ authorization and storage isolation enforced by a server. None of it is started.
 the database), isolation, saved runs and backups in a real browser, with a scripted model.
 
 ## Drafts
+
+They are the first screen of the hosted site. In `fabric open` they are in *Drafts, step by step*.
 
 *Drafts* gives one task to three prompts, planner, reviewer and editor. With a model provider, the
 planner and reviewer run at the same time and the editor receives both answers. Without one, open *Show all options*, copy each prompt

@@ -32,6 +32,9 @@ For Pages run `pnpm --dir apps/web build:workspace https://your-host.example` an
 `.cache/workspace`. Use the exact site origin. This build includes only the document workspace
 network. The model service still needs its AI and quota bindings.
 
+With `fabric open`, on your computer, the same question goes to a team of agents that remember (`docs/design/harness.md`),
+and *History* shows what they, your coding agents and you did. What is above is then in *Drafts, step by step*.
+
 The page opens with one question, *What do you need?*, and one button. *Show all options* adds the projects, the
 editor and each agent's settings. Below it, *Check an agent's work* has the tools that test agents: *Agent team*, *Check a file*,
 *Find agents*, *Ask another site*, *Agent scores* and *Run and verify*. They use Kestrel Parts, a made-up shop.
@@ -156,7 +159,7 @@ in `.cache/judge/`.
 | **Check documents** | An agent answers from your own documents and must quote them. Code finds each quote in its original, shows where two documents differ, and waits for the approvals you choose. The signed file can be checked again without a model. `docs/design/documents.md` |
 | **Child teams** | Two teams under a new lead, accepted only if the child passes every exam |
 | **Policy** | A consent card before any partner is contacted. Sensitive fields are withheld in code, so no model sees them |
-| **Agents that share work** | On your computer: one goal, a team you write. The agents decide who does each part while they work; fixed code keeps the limits. Each remembers its own work by itself. Nobody checks the answer. `docs/design/harness.md` |
+| **A team that remembers** | The first screen on your computer: one question, a team you write. The agents decide who does each part while they work; fixed code keeps the limits. What they learn is shared, with its author and origin. Nobody checks the answer. `docs/design/harness.md` |
 | **Shared task board** | On your computer: tasks with the command that decides if they are done, taken by one agent and checked again by another. The page shows it live and never runs a command. `docs/use/cli.md` |
 | **Drafts** | Three prompts, planner, reviewer and editor, on your model or pasted from other tools. No rule checks a draft, and the page says so |
 | **Ask another site** | One request to the partner, blocked or allowed once, and the evidence that ties the answer to the partner's result. A second reader in Python checks the receipt's fields and signature. `packages/verify-python` |

@@ -270,11 +270,6 @@ label[for="play-price"] { display: block; margin-top: 28px; }
 .fabric #review-answer { font-size: 1.25rem; font-weight: 600; line-height: 1.4; white-space: pre-line; overflow-wrap: anywhere; }
 #documents #original pre { max-height: 320px; }
 #documents mark { background: var(--sun); color: inherit; padding: 2px 0; }
-#crew fieldset { border: 0; margin: 0; min-width: 0; }
-#crew :is(textarea, .cell input:not([type="checkbox"])) { box-sizing: border-box; width: 100%; font: inherit; color: var(--ink); }
-#crew textarea { padding: 12px 14px; background: #fff; border: 2px solid var(--ink); border-radius: 12px; resize: vertical; }
-#crew .cell label:not(.tick) { display: grid; gap: 4px; margin-bottom: 12px; font-weight: 500; }
-#crew .cell li { margin-block: 6px; }
 #crew-team { margin-bottom: 20px; }
 #crew .answer { white-space: pre-line; overflow-wrap: anywhere; }
 .fabric #crew-answer { font-size: 1.125rem; }

@@ -94,7 +94,7 @@ export async function openWorkspace(project: string, port: number): Promise<{ ur
     if (req.url?.startsWith("/api/")) {
       if (req.headers.authorization !== `Bearer ${token}`) return json(res, 401, { error: "Open the address that fabric open printed." });
       if (req.url === "/api/team" && req.method === "POST")
-        return void read(req, 200_000).then(({ method, params }) => team.ask(method, params)).then((result) => json(res, 200, result), (err) => json(res, 400, { error: err.message }));
+        return void read(req, 20_000_000).then(({ method, params }) => team.ask(method, params)).then((result) => json(res, 200, result), (err) => json(res, 400, { error: err.message }));
       if (req.url !== "/api/board") return json(res, 404, { error: "Not found" });
       return void board(req, res, project).catch((err) => json(res, 500, { error: err.message }));
     }

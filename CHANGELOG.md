@@ -11,6 +11,10 @@
   under one budget of model calls, with sessions that resume and a report that can be checked (`docs/design/team.md`).
 - Add the team harness (`packages/harness`, Python) to `fabric open`: agents that give each other parts of a goal
   inside fixed limits, with an automatic memory for each one (`docs/design/harness.md`).
+- `fabric open` has one place to ask. Its question goes to the team harness, which now takes a document, exact words the
+  answer must have, a pause before the final answer and a model for each agent. Facts are shared by the team with their author
+  and origin. The three agents of the page moved to *Drafts, step by step*, and take the question if there is no Python.
+- *History* in `fabric open` joins the team's jobs, the task board and this browser's runs.
 - Add `runDocumentReview`, `decideDocumentReview`, `assessDocuments` and `verifyDocumentReview` to `@fabric/exec`, and
   *Check documents* to the site: quotes found in their originals, differences between documents, approvals the
   visitor chooses, and a signed file that can be checked again (`docs/design/documents.md`).
