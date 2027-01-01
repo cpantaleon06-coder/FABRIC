@@ -14,6 +14,8 @@ const path=out+"/agent-manifest.json";
 const manifest=JSON.parse(readFileSync(path,"utf8"));
 manifest.llm_router.base_url=origin+"/api/v1";
 writeFileSync(path,JSON.stringify(manifest,null,2));
+// Only publish the companion when this build explicitly supplies a packaged CLI.
+if(process.argv[3]) cpSync(process.argv[3],out+"/fabric-cli.tgz");
 cpSync("apps/web/model-service.js",out+"/_worker.js");
 writeFileSync(out+"/_routes.json",JSON.stringify({version:1,include:["/api/*"],exclude:[]}));
 writeFileSync(out+"/_headers",headersFile(["agent-manifest.json","workspace.network.json"]));

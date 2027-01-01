@@ -19,6 +19,11 @@ Cada agente debe poder acceder a la carpeta y a su proveedor. Compartir una invi
 | Delegación y memoria local | [packages/harness](packages/harness) |
 | Pruebas de los recorridos | [tests/e2e](tests/e2e) |
 
+A QA build can include a one-command local launch. Run `pnpm cli:pack`, then
+`pnpm --dir apps/web exec vite build --mode workspace` and
+`node scripts/site/workspace.mjs https://qa.fabric-kestrel-qa.pages.dev dist/cli/fabric-cli-*.tgz`.
+The command only appears when the package is available.
+
 ## Advanced view
 
 **Bring your own task, coordinate contributors and review the result.**

@@ -50,3 +50,5 @@
   #studio .notebook .starters {margin:8px 0}
   #studio .notebook textarea {font-size:16px}
 }
+#studio .notebook button.mobileSources {display:none}
+@media(max-width:690px){#studio .notebook button.mobileSources {display:block;align-self:flex-start}}

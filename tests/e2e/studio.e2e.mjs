@@ -145,6 +145,9 @@ try {
   await nb.getByLabel("Tarea",{exact:true}).fill("Preparar acta");
   await nb.locator("input[type=file]").setInputFiles(["acta.md","costes.csv"].map(name=>({name,mimeType:"text/plain",buffer:Buffer.from("Material "+name)})));
   await page.waitForFunction(()=>document.querySelector("textarea[aria-label=Fuentes]").value.includes("Material costes.csv"));
+  await nb.getByText("Verificar documentos").click();
+  assert.equal(await page.locator("#document-question").inputValue(),"Preparar acta");
+  await page.locator("#document-list").getByText(/Fuentes del cuaderno/).first().waitFor();
   const before=calls.length;
   await nb.getByText("Crear documento →").click();
   const result=nb.getByLabel("Documento editable");

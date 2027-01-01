@@ -51,6 +51,21 @@ export function Documents({ engine, saved, onSaved }: { engine: any; saved: numb
   }, []);
   useEffect(() => mark.current?.scrollIntoView({ block: "nearest" }), [place]);
 
+  useEffect(()=>{
+    const receive=(e:Event)=>{
+      const data=(e as CustomEvent).detail;
+      if(!data || typeof data.text!=="string" || typeof data.question!=="string")return;
+      if(running || documents.length || question.trim()){
+        setProblems(["La revisión actual se conserva. Quita las fuentes y borra la pregunta antes de traer otro cuaderno."]);
+        return;
+      }
+      setQuestion(data.question);setDocuments([{name:"Fuentes del cuaderno",text:data.text}]);
+      setParent(null);setOpenId(null);setProblems([]);setPlace(null);
+    };
+    window.addEventListener("fabric:review",receive);
+    return ()=>window.removeEventListener("fabric:review",receive);
+  },[documents,question,running]);
+
   const funded = !!engine?.publisherFundedLLM;
   const model = engine?.modelOverride || engine?.top?.network?.config?.llm_config?.model_name;
   const size = bytes(JSON.stringify(documentPrompt(question, documents.map((d, i) => ({ id: `D${i + 1}`, sha256: "", ...d })))));
