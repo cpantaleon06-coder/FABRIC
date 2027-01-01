@@ -47,7 +47,7 @@ export function ReviewLoop(p:Props){
         <input type="checkbox" checked={chosen.includes(i)}
           onChange={e=>choose(e.target.checked?[...chosen,i]:chosen.filter(j=>j!==i))}/> Invite {name}
       </label>)}
-      <label>Strategy <select value={mode} onChange={e=>setMode(e.target.value as Mode)}>
+      <label>Strategy <select aria-label="Strategy" value={mode} onChange={e=>setMode(e.target.value as Mode)}>
         <option value="auto">Automatic</option>
         <option value="economy">Sequential</option>
         <option value="parallel">Parallel review</option>
