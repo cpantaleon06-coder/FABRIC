@@ -46,21 +46,22 @@ class Model:
         self.target = f"{at.scheme}://{at.netloc}"
         self._open = urllib.request.build_opener(_NoRedirect).open
 
-    def chat(self, prompt):
+    def chat(self, prompt, model=""):
+        """model: another one of the same service, for this call."""
         headers = {"Content-Type": "application/json", "User-Agent": "fabric-harness"}
         if self._key:
             headers["Authorization"] = "Bearer " + self._key
-        body = json.dumps({"model": self.model, "messages": [{"role": "user", "content": prompt}]}, ensure_ascii=False).encode()
+        body = json.dumps({"model": model or self.model, "messages": [{"role": "user", "content": prompt}]}, ensure_ascii=False).encode()
         try:
             with self._open(urllib.request.Request(self.url.rstrip("/") + "/chat/completions", body, headers), timeout=120) as r:
                 reply = json.loads(r.read(4_000_000))
             choice, usage = reply["choices"][0], reply.get("usage") or {}
             content = "" if choice.get("finish_reason") == "length" else choice["message"].get("content") or ""
             count = lambda k: usage[k] if type(usage.get(k)) is int else None
-            return {"content": content, "model": str(reply.get("model") or self.model), "prompt_tokens": count("prompt_tokens"), "completion_tokens": count("completion_tokens")}
+            return {"content": content, "model": str(reply.get("model") or model or self.model), "prompt_tokens": count("prompt_tokens"), "completion_tokens": count("completion_tokens")}
         except urllib.error.HTTPError as error:
             error.close()
-            why = {401: "The model service did not accept the key.", 403: "The model service did not accept the key.", 429: "The model service's limit is used up. Try later, or use your own key."}
+            why = {400: "The model service did not accept the request. Check the model's name.", 404: "The model service does not have this model or address.", 401: "The model service did not accept the key.", 403: "The model service did not accept the key.", 429: "The model service's limit is used up. Try later, or use your own key."}
             raise ModelError(why.get(error.code, f"The model service answered with error {error.code}.")) from None
         except OSError:
             raise ModelError("The model service did not answer.") from None

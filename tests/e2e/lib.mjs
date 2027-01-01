@@ -1,5 +1,5 @@
 // Shared by the end-to-end checks: Chrome, a scripted model's stream, and PASS/FAIL lines.
-import { existsSync, readdirSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { chromium } from "playwright-core";
@@ -78,5 +78,20 @@ export async function saveKey(page, url, key) {
 }
 
 // The page's tools and their technical details are closed until a visitor opens them. Checks of a tool open them all.
-export const openTools = (context) =>
-  context.addInitScript(() => new MutationObserver(() => document.querySelectorAll("details:is(.tool, .deep):not([open])").forEach((d) => { d.open = true; })).observe(document, { childList: true, subtree: true }));
+// The notice was accepted before: on a phone it covers the button under it until then.
+export const openTools = async (context) => {
+  await context.addInitScript(() => { try { localStorage.setItem("fabric-terms", "2027-01-01"); } catch { /* a page without storage */ } });
+  await context.addInitScript(() => new MutationObserver(() => document.querySelectorAll("details:is(.tool, .deep):not([open])").forEach((d) => { d.open = true; })).observe(document, { childList: true, subtree: true }));
+};
+
+// Every check that starts `fabric open` uses this: a home of its own, and stand-ins first on the PATH for the agents that
+// Fabric looks for. So no check can start the real Claude Code or Codex of whoever runs it, or spend their account.
+export function person(programs = {}) {
+  const home = mkdtempSync(path.join(os.tmpdir(), "fabric-person-")), bin = path.join(home, "bin");
+  mkdirSync(bin);
+  for (const name of ["claude", "codex"]) {
+    writeFileSync(path.join(bin, name), `#!${process.execPath}\nconst fs = require("fs"), a = process.argv, text = fs.readFileSync(0, "utf8");\n${programs[name] ?? 'console.error("a stand-in"); process.exit(1);'}\n`);
+    chmodSync(path.join(bin, name), 0o755);
+  }
+  return { home, env: { ...process.env, HOME: home, XDG_CONFIG_HOME: path.join(home, ".config"), PATH: bin + path.delimiter + process.env.PATH } };
+}

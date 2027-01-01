@@ -6,7 +6,7 @@ import traceback
 
 from brain import Brain
 
-METHODS = ("info", "save_team", "add_note", "forget", "start", "job", "cancel", "delete")
+METHODS = ("info", "save_team", "add_note", "forget", "start", "job", "approve", "cancel", "delete", "history")
 
 
 def serve(project, lines, out):

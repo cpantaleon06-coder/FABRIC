@@ -22,7 +22,8 @@ workspaces exist, and receipts do not name them.
 | Model requests, with no key, in `fabric open` | The hosted site's function, then Cloudflare Workers AI. Off when the project names its own model |
 | Calls to a partner site | That site, after the person agrees |
 
-The task board that agents share (`fabric open`, `docs/use/cli.md`) is not in here: it is the folder
+In `fabric open` the first screen is another team, in Python, with its memory in `.fabric/harness` of the project
+(`docs/design/harness.md`). The task board that agents share (`fabric open`, `docs/use/cli.md`) is not in here: it is the folder
 `.fabric/tasks` of the project.
 
 A local workspace does not make the model local: what a run sends to its model leaves the
@@ -98,9 +99,11 @@ the database), isolation, saved runs and backups in a real browser, with a scrip
 
 ## Drafts
 
+They are in the advanced view of the site. In `fabric open` they are in *Drafts, step by step*.
+
 *Drafts* gives one task to three prompts, planner, reviewer and editor. With a model provider, the
-planner and reviewer run at the same time and the editor receives both answers. Without one, copy each prompt
-into another tool and paste the answer back. A role that fails says why, and *Run remaining agents* keeps the
+planner and reviewer run at the same time and the editor receives both answers. Without one, open *Show all options*, copy each prompt
+into another tool and paste the answer back. A role that fails says why, and *Continue* keeps the
 finished answers. Drafts are saved in the workspace and its backup file. No rule checks a draft: read it yourself.
 
 New Google AI Studio keys start on `gemini-3.5-flash-lite`; change it in *AI model settings*. In a live run on

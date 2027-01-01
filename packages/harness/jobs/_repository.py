@@ -1,4 +1,5 @@
 """Jobs and their events. A worker holds a job by a lease that it renews; whoever loses it can write nothing more."""
+import hashlib
 import json
 import time
 import uuid
@@ -15,18 +16,22 @@ class JobRepository:
     def __init__(self, db):
         self.db = db
 
-    def create_job(self, goal, budget, team, target):
+    def create_job(self, goal, budget, team, target, document="", options=None):
         job_id = str(uuid.uuid4())
         with self.db.tx() as c:
-            c.execute("INSERT INTO jobs (id, goal, budget, team, target, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                      (job_id, goal, budget, json.dumps(team), target, JobStatus.QUEUED.value, now()))
-            self._emit(c, job_id, "envelope", "fabric", {"goal": goal, "budget": budget, "agents": team})
+            c.execute("INSERT INTO jobs (id, goal, budget, team, target, status, created_at, document, options) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                      (job_id, goal, budget, json.dumps(team), target, JobStatus.QUEUED.value, now(), document, json.dumps(options or {})))
+            about = {"characters": len(document), "sha256": hashlib.sha256(document.encode()).hexdigest()} if document else None
+            self._emit(c, job_id, "envelope", "fabric", {"goal": goal, "budget": budget, "agents": team, "document": about, **(options or {})})
             self._emit(c, job_id, "consent", "visitor", {"origin": target, "decision": "allow", "mode": "asked"})
         return job_id
 
-    def _emit(self, c, job_id, type_, actor, data):
+    def _last(self, c, job_id):
         row = c.execute("SELECT body FROM job_events WHERE job_id = ? ORDER BY seq DESC LIMIT 1", (job_id,)).fetchone()
-        event = next_event(json.loads(row["body"]) if row else None, job_id, type_, actor, data)
+        return json.loads(row["body"]) if row else None
+
+    def _emit(self, c, job_id, type_, actor, data):
+        event = next_event(self._last(c, job_id), job_id, type_, actor, data)
         c.execute("INSERT INTO job_events VALUES (?, ?, ?)", (job_id, event["seq"], canonical(event)))
 
     def _transition(self, c, job_id, target):
@@ -46,7 +51,7 @@ class JobRepository:
                 return None
             self._transition(c, row["id"], JobStatus.RUNNING)
             c.execute("UPDATE jobs SET worker_id = ?, lease_expires_at = ? WHERE id = ?", (worker_id, time.time() + LEASE, row["id"]))
-            return {**dict(row), "team": json.loads(row["team"])}
+            return {**dict(row), "team": json.loads(row["team"]), "options": json.loads(row["options"])}
 
     def heartbeat(self, job_id, worker_id):
         """False means that this worker lost the job: a person stopped it, or its lease ran out."""
@@ -61,6 +66,18 @@ class JobRepository:
             if held:
                 self._emit(c, job_id, type_, actor, data)
             return held is not None
+
+    def waiting(self, job_id):
+        """True while the job waits for the person: nothing else is written meanwhile."""
+        with self.db.tx() as c:
+            last = self._last(c, job_id)
+            return last is not None and last["data"].get("waiting") is True
+
+    def approve(self, job_id):
+        with self.db.tx() as c:
+            if not self.waiting(job_id):
+                raise ValueError("this work does not wait for you")
+            self._emit(c, job_id, "review", "visitor", {"decision": "APPROVED", "waiting": False})
 
     def finish(self, job_id, worker_id, target):
         with self.db.tx() as c:
@@ -77,9 +94,10 @@ class JobRepository:
                 raise ValueError("stop this work before you delete it")
             c.execute("DELETE FROM jobs WHERE id = ?", (job_id,))
 
-    def get_job(self, job_id):
+    def get_job(self, job_id, document=False):
+        """document: a long one is read only when it is asked for."""
         with self.db.tx() as c:
-            row = c.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone()
+            row = c.execute(f"SELECT id, goal, budget, target, status, created_at, options{', document' if document else ''} FROM jobs WHERE id = ?", (job_id,)).fetchone()
             events = c.execute("SELECT body FROM job_events WHERE job_id = ? ORDER BY seq", (job_id,)).fetchall()
         if row is None:
             raise ValueError("this work does not exist any more")

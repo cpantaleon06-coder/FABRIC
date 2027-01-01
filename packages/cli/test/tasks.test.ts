@@ -110,7 +110,8 @@ describe("fabric open", () => {
     const dir = project(), web = fileURLToPath(new URL("../../../apps/web/dist/index.html", import.meta.url));
     const made = (() => { try { readFileSync(web); return false; } catch { mkdirSync(path.dirname(web), { recursive: true }); writeFileSync(web, "<!doctype html>"); return true; } })();
     const port = 20_000 + (process.pid % 20_000), base = `http://127.0.0.1:${port}`;
-    const app = spawn(process.execPath, [CLI, "open", dir, "--port", String(port), "--no-browser"], { stdio: ["ignore", "pipe", "inherit"] });
+    const env = { ...process.env, XDG_CONFIG_HOME: project() };
+    const app = spawn(process.execPath, [CLI, "open", dir, "--port", String(port), "--no-browser"], { env, stdio: ["ignore", "pipe", "inherit"] });
     try {
       const url = await new Promise<string>((resolve, reject) => { app.stdout.on("data", (d) => resolve(/Open (\S+)/.exec(String(d))![1])); app.on("exit", () => reject(new Error("it stopped"))); });
       const headers = { Authorization: `Bearer ${new URL(url).hash.replace("#board=", "")}` };
@@ -122,8 +123,10 @@ describe("fabric open", () => {
       expect((await post({ goal: "Two commands", command: "a && b" })).status).toBe(400);
       expect(await (await fetch(`${base}/api/board`, { headers })).json()).toMatchObject({ project: path.basename(dir), tasks: [{ state: "open", task: { goal: "Leave a mark" } }] });
       expect(readdirSync(dir)).toEqual([".fabric"]);
-      const second = spawnSync(process.execPath, [CLI, "open", dir, "--port", String(port), "--no-browser"], { encoding: "utf8" });
-      expect([second.status, second.stderr]).toEqual([3, expect.stringContaining("is in use")]);
+      const again = (XDG_CONFIG_HOME: string) => spawnSync(process.execPath, [CLI, "open", dir, "--port", String(port), "--no-browser"], { encoding: "utf8", env: { ...env, XDG_CONFIG_HOME } });
+      expect(again(env.XDG_CONFIG_HOME).stdout.trim()).toBe("Open " + url);
+      const other = again(project());
+      expect([other.status, other.stderr]).toEqual([3, expect.stringContaining("is in use")]);
     } finally { app.kill(); if (made) rmSync(path.dirname(web), { recursive: true }); }
   }, 30_000);
 });

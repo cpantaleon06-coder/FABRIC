@@ -1,5 +1,6 @@
 import { familyTree, ledgerTotals, type Capsule, type LedgerNode } from "@fabric/core";
 import { Activity } from "./Activity.tsx";
+import { token } from "./Board.tsx";
 import { askOf } from "./Quick.tsx";
 import { lookOf, WORD } from "./Machine.tsx";
 import { Deep, Tool } from "./Tool.tsx";
@@ -54,7 +55,7 @@ export function Ledger({ capsules, saved }: { capsules: Capsule[]; saved: number
   const t = ledgerTotals(capsules);
   const tokens = t.prompt_tokens + t.completion_tokens;
   return (
-    <Tool id="ledger" title="History" about="Your files, what was done, who decided and what it cost.">
+    <Tool id="ledger" title={token ? "Your files" : "History"} about={token ? "Each file and the runs that came from it." : "Your files, what was done, who decided and what it cost."}>
       {t.capsules === 0 ? (
         <p className="note">No files yet. Open one in Check a file, and it appears here.</p>
       ) : (
@@ -72,7 +73,7 @@ export function Ledger({ capsules, saved }: { capsules: Capsule[]; saved: number
           </Deep>
         </>
       )}
-      <Activity saved={saved} />
+      {!token && <Activity saved={saved} />}
     </Tool>
   );
 }

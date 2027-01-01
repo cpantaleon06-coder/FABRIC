@@ -21,6 +21,10 @@
 #board form label { display: grid; gap: 6px; width: 100%; }
 #board form :is(input, select) { width: 100%; }
 #board > .note { margin-top: 40px; }
+#board > ul { margin: 16px 0 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
+#board .split h3 { margin: 24px 0 0; }
+#board .split pre { margin-top: 8px; }
+#board .split details { margin-top: 24px; }
 :is(#board, #install) pre { margin: 20px 0 0; padding: 16px 18px; border: 3px solid var(--ink); border-radius: 14px; background: #fff; color: var(--ink); font-size: 0.95rem; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 #install a:is(:link, :visited) { color: #fff; }
 
@@ -66,17 +70,21 @@
 #studio .desk nav button {max-width:100%;text-align:left}
 #studio .desk nav button.ghost[aria-current=true] {background:#dbe7ff;color:#163f91}
 #studio .desk nav>button:first-of-type,#studio .paper>.actions>button:first-child {background:#214ec2;color:white}
-#studio .desk textarea {border:1px solid #ced7e5;border-radius:8px;font:inherit}
+#studio .desk textarea {border:1px solid #ced7e5;border-radius:8px;font:inherit;font-weight:400}
 #studio .desk textarea.sheet {min-height:42vh;font-size:1.05rem;line-height:1.7;border:0;border-block:1px solid #dee4ee;border-radius:0;padding:20px 4px}
 #studio .desk summary {cursor:pointer;font-weight:600;padding:12px 0}
 #studio .desk .three {display:block}
 #studio .desk aside details {padding:4px 14px;background:white;border:1px solid #dae1ee;border-radius:12px;margin-bottom:10px}
 #studio .desk .roster h2 {width:100%}
 #studio .desk .note,#studio .desk .strip {font-size:14px;color:#485872}
-#studio.focused .desk {display:block;background:white}
-#studio.focused .paper {max-width:900px;margin:auto}
-#studio.focused .desk :is(nav,aside) {display:none}
-#studio.focused .sheet {min-height:60vh}
+#studio .focused .desk {display:block;background:white;min-height:0;font-size:1rem}
+#studio .focused .paper {max-width:760px;margin:auto;border:0}
+#studio .focused .desk :is(nav,aside,.expert), #studio .full .simple {display:none}
+#studio .focused .desk h1 {font-size:clamp(1.7rem,4vw,2.4rem);color:var(--ink)}
+#studio .focused .desk .strip button {padding-inline:0;border-color:transparent;text-decoration:underline;text-underline-offset:4px}
+#studio .focused .desk textarea.sheet {min-height:130px;border:1px solid #ced7e5;border-radius:8px;padding:12px 14px;font-size:1rem;line-height:1.5}
+#studio .focused .paper>.actions>button {min-height:48px;padding-inline:20px;font-size:1rem}
+#studio .desk .note .link {display:inline;min-height:0;padding:0;border:0;background:none;color:var(--blue);text-decoration:underline}
 @media(max-width:900px){
  #studio .desk {display:block}
  #studio .desk nav {max-height:170px;overflow:auto}
@@ -93,3 +101,18 @@
 #studio .desk .adaptive fieldset {display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin:14px 0}
 #studio .adaptive section {border-top:1px solid #dce2ed;padding:12px 0}
 #studio .adaptive summary {color:#214ec2}
+#studio .desk h3 {margin:0}
+#studio .tool .desk {margin-top:16px;border:1px solid #dce2ed;border-radius:12px;overflow:hidden}
+#studio #crew :is(textarea, input) {box-sizing:border-box;font:inherit;font-weight:400;color:var(--ink)}
+#studio #crew :is(input:not([type=checkbox]),select) {padding:8px 10px;min-height:44px;border:1px solid #ced7e5;border-radius:8px;background-color:white}
+#studio #crew select {padding-right:36px}
+#studio #crew .cell {padding:16px;margin:0}
+#studio #crew .cell input:not([type=checkbox]) {width:100%}
+#studio #crew :is(.cell,.brief details) > label:not(.tick) {display:grid;gap:4px;margin:14px 0;justify-items:start}
+#studio #crew .cell > label:first-child {margin-top:0}
+#studio #crew h2 {margin:28px 0 8px}
+#studio #crew .review h2 {margin-top:0}
+#studio #crew h3 {font-size:1rem;margin:18px 0 6px}
+#studio #crew li {margin-block:8px;overflow-wrap:anywhere}
+#studio #crew > .paper > label {display:block;margin:20px 0 8px}
+#studio #crew > .paper > label select {max-width:100%}

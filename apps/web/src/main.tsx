@@ -3,10 +3,12 @@ import { createRoot } from "react-dom/client";
 import type { Capsule } from "@fabric/core";
 import "../../partner/assistant.css"; // the challenge's own stylesheet, unchanged; fabric.css sets its colors
 import { Activity } from "./Activity.tsx";
+import { token } from "./Board.tsx";
 import { CapsulePanel } from "./CapsulePanel.tsx";
-import { Crew } from "./Crew.tsx";
 import { Documents } from "./Documents.tsx";
 import { Discovery } from "./Discovery.tsx";
+import { Landing, Notice } from "./Landing.tsx";
+import { t } from "./lang.ts";
 import { Passport } from "./Passport.tsx";
 import { Studio } from "./Studio.tsx";
 import { Team } from "./Team.tsx";
@@ -18,6 +20,10 @@ import "./fabric.css";
 
 declare const WORKSPACE_BUILD: boolean;
 const studio = WORKSPACE_BUILD || !(["localhost", "127.0.0.1", "web.fabric.test"].includes(location.hostname) && new URLSearchParams(location.search).has("lab"));
+// The address alone is the start page. "?app", or a link to one of the tools, is the workspace. The installed Fabric opens the workspace.
+const has = (name: string) => new URLSearchParams(location.search).has(name);
+const START = ["", "#install", "#guides", "#questions", "#terms", "#assistant"];
+const landing = studio && !token && !["app", "studio", "advanced", "new"].some(has) && START.includes(location.hash);
 let booted = false; // the runtime fills the mount once; React may run effects twice in dev
 
 function App() {
@@ -57,7 +63,7 @@ function App() {
   }, []);
 
   const assistant = (
-    <Tool expanded={WORKSPACE_BUILD || undefined} id="assistant" title={WORKSPACE_BUILD ? "Review a document" : studio ? "Model connection" : "Ask the assistant"} about={WORKSPACE_BUILD ? "Paste text for a separate review, or change model settings." : studio ? "Choose a provider and manage your key." : "Chat with the shop's agent, or choose another AI model."}>
+    <Tool expanded={WORKSPACE_BUILD || undefined} id="assistant" title={WORKSPACE_BUILD ? (landing ? t("Ask Fabric", "Pregúntale a Fabric") : "Review a document") : studio ? "Model connection" : "Ask the assistant"} about={WORKSPACE_BUILD ? landing ? t("An agent answers what is not on this page.", "Un agente responde lo que no está en esta página.") : "Paste text for a separate review, or change model settings." : studio ? "Choose a provider and manage your key." : "Chat with the shop's agent, or choose another AI model."}>
       {!studio && <p>
         It knows the shop's made-up data. Ask when part LM-330 can arrive: if you agree, it asks <strong>Ostrava Belts</strong>, another site.
       </p>}
@@ -77,18 +83,57 @@ function App() {
       </div>
     </Tool>
   );
-  if (studio) return <main className="fabric"><Studio engine={engine}><Crew />{assistant}<Documents engine={engine} saved={saved} onSaved={() => setSaved((n) => n + 1)} /><Tool id="history" title="History" about="What was done, who decided and what it cost."><Activity saved={saved} /></Tool><WorkspaceBar engine={engine} /></Studio></main>;
+  const onSaved = () => setSaved((n) => n + 1);
+  const documents = <Documents engine={engine} saved={saved} onSaved={onSaved} />;
+  const shopTools = (
+    <>
+      <Team engine={engine} startupFailed={startupFailed} onSaved={onSaved} />
+      <CapsulePanel engine={engine} startupFailed={startupFailed} sent={sent} saved={saved} />
+      <Discovery onInspect={(url) => setTarget({ url, at: Date.now() })} />
+      <Tool id="partner-desk" title="Ask another site" about="Let the agent ask a supplier, only if you allow it."><div id="desk-slot" /></Tool>
+      <Passport />
+    </>
+  );
+  if (landing) return <main className="fabric"><Landing assistant={assistant} /><Notice /></main>;
+  if (studio) return (
+    <main className="fabric">
+      {!token && <Notice />}
+      <Studio engine={engine} onSaved={onSaved}>
+        {WORKSPACE_BUILD ? (
+          <>
+            {assistant}
+            {documents}
+            <Tool id="history" title="History" about="What was done, who decided and what it cost."><Activity saved={saved} /></Tool>
+            <WorkspaceBar engine={engine} />
+          </>
+        ) : (
+          <>
+            {documents}
+            {token && <Tool id="history" title="History" about="What your team, the coding agents and you did, and who decided."><Activity saved={saved} /></Tool>}
+            <Tool id="check" title="Check an agent's work" about="Test an agent, open its files and see its scores.">
+              <p>Most of these use the agent of Kestrel Parts, a made-up shop. Fixed rules check its answers, not another AI.</p>
+              <div className="tools">
+                <Workbench toolsOnly engine={engine} startupFailed={startupFailed} target={target} saved={saved} onSaved={onSaved}>{shopTools}</Workbench>
+              </div>
+            </Tool>
+            <Tool id="settings" title="Settings" about="Choose the AI model, and save or delete your data.">
+              <div className="tools">
+                {assistant}
+                <WorkspaceBar engine={engine} />
+              </div>
+            </Tool>
+          </>
+        )}
+      </Studio>
+    </main>
+  );
   return (
     <main className="fabric">
-      <Workbench engine={engine} startupFailed={startupFailed} target={target} saved={saved} onOpen={(capsule) => setSent({ capsule })} onSaved={() => setSaved((n) => n + 1)}>
+      <Workbench engine={engine} startupFailed={startupFailed} target={target} saved={saved} onOpen={(capsule) => setSent({ capsule })} onSaved={onSaved}>
         <h2 className="more">More tools</h2>
         {assistant}
-        <Documents engine={engine} saved={saved} onSaved={() => setSaved((n) => n + 1)} />
-        <Team engine={engine} startupFailed={startupFailed} onSaved={() => setSaved((n) => n + 1)} />
-        <CapsulePanel engine={engine} startupFailed={startupFailed} sent={sent} saved={saved} />
-        <Discovery onInspect={(url) => setTarget({ url, at: Date.now() })} />
-        <Tool id="partner-desk" title="Ask another site" about="Let the agent ask a supplier, only if you allow it."><div id="desk-slot" /></Tool>
-        <Passport />
+        {documents}
+        {shopTools}
         <WorkspaceBar engine={engine} />
       </Workbench>
     </main>

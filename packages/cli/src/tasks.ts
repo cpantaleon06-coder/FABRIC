@@ -12,7 +12,7 @@ import { canonicalJson, verifyCapsule, type Capsule } from "@fabric/core";
 
 export type Task = { fabric_task: 1; goal: string; check: { kind: "command"; command: string; expect_exit_code: number }; after: string[]; by: string; at: string };
 export type TaskState = "open" | "waiting" | "taken" | "check failed" | "to review" | "disagreement" | "done" | "problem";
-export type TaskView = { id: string; state: TaskState; task: Task | null; holder: string | null; work: Capsule | null; review: Capsule | null; next: number; note: string };
+export type TaskView = { id: string; state: TaskState; task: Task | null; holder: string | null; work: Capsule | null; review: Capsule | null; next: number; note: string; since: string };
 
 const BOARD = path.join(".fabric", "tasks");
 // The board's commands run without a shell, so this is one program and its arguments, quoted as in JSON.
@@ -68,7 +68,7 @@ async function readCapsule(file: string, task: Task): Promise<Capsule> {
 
 // One task, before looking at the tasks it waits for.
 async function readOne(dir: string, id: string): Promise<TaskView> {
-  const view: TaskView = { id, state: "problem", task: null, holder: null, work: null, review: null, next: 1, note: "" };
+  const view: TaskView = { id, state: "problem", task: null, holder: null, work: null, review: null, next: 1, note: "", since: "" };
   try {
     const names = readdirSync(dir);
     view.task = validTask(JSON.parse(readFileSync(path.join(dir, "task.json"), "utf8")));
@@ -78,6 +78,7 @@ async function readOne(dir: string, id: string): Promise<TaskView> {
       const claim = (() => { try { return JSON.parse(readFileSync(path.join(dir, "claim.json"), "utf8")); } catch { return null; } })();
       if (!text(claim?.agent, 200)) throw new Error("claim.json cannot be read: two agents may have taken this task on different computers");
       view.holder = claim.agent;
+      if (text(claim.at, 40)) view.since = claim.at;
     }
     if (last) view.work = await readCapsule(path.join(dir, `work-${last}.json`), view.task);
     if (last && names.includes(`review-${last}.json`)) {

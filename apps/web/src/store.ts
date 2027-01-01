@@ -17,7 +17,8 @@ export type Entry = {
 // What this workspace last picked in Run and verify. Never a key: the runtime keeps the provider settings.
 export type Settings = { manifest_url?: string; network?: string; runtime_id?: string; exam_id?: string; approvals?: Approvals; price?: { input: number; output: number } };
 export type SavedReview = { review: DocumentReview; imported?: boolean }; // imported: someone else's, so it is only read
-export type Project = { agents?: import("./harness.ts").Agent[]; reviewGate?: boolean; notes?: string; required?: string; id: string; goal: string; roles: string[]; answers: string[]; sources: string[] };
+// files: the sources that a person added one by one. own: the text they pasted. notes: both together, what the agents get.
+export type Project = { files?: { name: string; text: string }[]; own?: string; agents?: import("./harness.ts").Agent[]; reviewGate?: boolean; notes?: string; required?: string; id: string; goal: string; roles: string[]; answers: string[]; sources: string[] };
 export type Workspace = { projects?: Project[]; id: string; name: string; created_at: string; settings: Settings; team?: TeamSession; reviews?: SavedReview[] }; // team: the last team session, its runs are in executions
 export type WorkspaceContent = { projects?: Project[]; reviews?: SavedReview[]; settings: Settings; capsules: Entry[]; executions: ExecutionRecord[] };
 

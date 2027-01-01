@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
-import { checker, launch, openTools, routeModel, saveKey, WEB } from "./lib.mjs";
+import { checker, launch, lookupAnswer, openTools, routeModel, saveKey, toolCall, WEB } from "./lib.mjs";
 
 const { check, finish, fail } = checker();
 const browser = await launch();
@@ -19,26 +19,25 @@ try {
     calls.push(body.messages[0].content);
     return { content: "Reply " + calls.length };
   });
-  const url = WEB;
+  const url = WEB+"?advanced";
   await page.goto(url);
-  const goal = page.getByLabel("What should the team deliver?");
+  const goal = page.getByLabel("What do you need?");
   await goal.fill("Prepare a release");
-  assert.deepEqual(await page.evaluate(()=>{const [paper,aside]=[".desk>.paper",".desk>aside"].map(s=>document.querySelector(s));return [aside.getBoundingClientRect().left-paper.getBoundingClientRect().right,getComputedStyle(paper).animationName]}),[0,"none"]);
-  await page.getByText("Focus mode").click();
   assert.equal(await page.getByRole("navigation",{name:"Projects"}).count(),0);
-  await page.getByLabel("Source material").fill("Release");
-  await page.getByLabel("Source material").selectText();
+  await page.getByText("Show all options").click();
+  assert.deepEqual(await page.evaluate(()=>{const [paper,aside]=[".desk>.paper",".desk>aside"].map(s=>document.querySelector(s));return [aside.getBoundingClientRect().left-paper.getBoundingClientRect().right,getComputedStyle(paper).animationName]}),[0,"none"]);
+  await page.getByLabel("Your notes or a document").fill("Release");
+  await page.getByLabel("Your notes or a document").selectText();
   await page.getByText("Bold",{exact:true}).click();
-  assert.equal(await page.getByLabel("Source material").inputValue(),"**Release**");
-  await page.getByText("Show panels").click();
+  assert.equal(await page.getByLabel("Your notes or a document").inputValue(),"**Release**");
   const other = await context.newPage();
   await other.goto(url);
-  await other.getByLabel("Source material").fill("From the other window");
+  await other.getByLabel("Your notes or a document").fill("From the other window");
   await other.getByText("Saved locally", {exact:true}).waitFor();
   await other.close();
   await page.evaluate(()=>dispatchEvent(new Event("focus")));
   await page.waitForFunction(()=>document.querySelector("textarea.sheet").value==="From the other window",null,{timeout:4000});
-  await page.getByLabel("Source material").fill("**Release**");
+  await page.getByLabel("Your notes or a document").fill("**Release**");
   await page.getByText("Saved locally", {exact:true}).waitFor();
   check("two windows on one task do not overwrite each other",true);
   await page.locator("aside summary").filter({hasText:"Planner"}).click();
@@ -54,7 +53,7 @@ try {
   await saveKey(page, url, key);
   assert.equal(await page.locator("#ns-model").inputValue(), model);
   await page.getByLabel("Pause before editor").check();
-  await page.getByText("Run remaining agents").click();
+  await page.getByText("Continue",{exact:true}).click();
   const approve=page.getByText("Approve and run editor",{exact:true});
   await page.waitForFunction(()=>[...document.querySelectorAll("button")].some(b=>b.textContent==="Approve and run editor" && !b.disabled));
   assert.equal(calls.length,1);
@@ -66,26 +65,28 @@ try {
   await goal.fill("Second task");
   let failReviewer = true;
   await context.route("**/chat/completions", route => {
-    if (failReviewer && route.request().postDataJSON().messages[0].content.startsWith("Identify risks")) {
+    if (failReviewer && route.request().postDataJSON().messages[0].content.includes("Find contradictions")) {
       failReviewer = false;
       return route.abort("connectionfailed");
     }
     return route.fallback();
   });
-  await page.getByText("Run team", {exact:true}).click();
+  await page.getByText("Get an answer", {exact:true}).click();
   await page.getByText(/Reviewer. Connection failed/).waitFor();
-  await page.getByText("Run remaining agents").waitFor();
+  await page.getByText("Continue",{exact:true}).waitFor();
   assert.equal(calls.length, 3);
   assert.equal(await page.getByLabel("Planner answer",{exact:true}).inputValue(), "Reply 3");
-  await page.getByText("Run remaining agents").click();
+  await page.getByText("Continue",{exact:true}).click();
   await page.getByText("Draft ready", {exact:true}).waitFor();
   assert.equal(calls.length, 5);
   assert.ok(calls[4].includes("Reply 3") && calls[4].includes("Reply 4"));
   await page.getByText("Adaptive review",{exact:true}).click();
   await page.getByLabel("Invite Planner").check();
+  assert.equal(await page.getByLabel("Strategy",{exact:true}).inputValue(),"auto");
   await page.getByText("Start review",{exact:true}).click();
   await page.getByText(/Active reviewers approved/).waitFor();
   assert.equal(reviews.length,3);
+  await page.getByText("Approved by all invited roles",{exact:true}).waitFor();
   assert.ok(reviews[2].includes("Updated draft"));
   assert.equal(await page.getByLabel("Edit result",{exact:true}).inputValue(),"Reply 5");
   await page.reload();
@@ -117,7 +118,7 @@ try {
     name:"notes.md",mimeType:"text/markdown",buffer:Buffer.from("Deployment approved")
   });
   await page.getByText("Saved locally",{exact:true}).waitFor();
-  assert.equal(await page.getByLabel("Source material").inputValue(),"Deployment approved");
+  assert.equal(await page.getByLabel("Your notes or a document").inputValue(),"Deployment approved");
   await page.getByText("Review criteria").click();
   await page.getByLabel(/Required phrases/).fill("Approved\nRelease date");
   const remove=page.getByRole("button",{name:"Remove contributor"});
@@ -126,7 +127,7 @@ try {
   await page.locator("aside summary").filter({hasText:"Editor"}).click();
   await page.getByLabel("Editor answer").fill("Approved");
   await page.getByText("Missing · Release date",{exact:true}).waitFor();
-  await page.getByText("Revise as new task").click();
+  await page.getByText("Change and ask again").click();
   await page.getByText("Add contributor",{exact:true}).click();
   await page.locator("aside summary").filter({hasText:"Planner"}).click();
   await page.locator("aside summary").filter({hasText:"Editor"}).click();
@@ -139,6 +140,69 @@ try {
   assert.equal(await page.getByRole("button",{name:"Release notes",exact:true}).count(),2);
   check("own source, optional contributors, revision and phrase checks",true);
   check("manual handoff, model calls, a failed call, synthesis, persistence and task switching", true);
+
+  // The public page, as a new visitor: every tool is there, closed, and works.
+  const visitor = await browser.newContext({ viewport: { width: 375, height: 812 } });
+  await routeModel(visitor, (body) => {
+    if (!body.tools) return { content: "The plan" };
+    const tool = [...body.messages].reverse().find((m) => m.role === "tool");
+    return tool ? { content: lookupAnswer(tool.content) } : toolCall("website_lookup_part", { sku: "QK-12" });
+  });
+  const v = await visitor.newPage();
+  v.setDefaultTimeout(20000);
+  await saveKey(v, WEB + "#assistant", "fabric-e2e-fake-key-42");
+  await v.goto(WEB + "?advanced&new");
+  await v.locator("#assistant-status", { hasText: "Assistant connected." }).waitFor({ state: "attached" });
+  const open = () => v.locator("#studio summary h2:visible").allInnerTexts();
+  const entries = await open(), buttons = await v.locator("#studio .desk button:visible").allInnerTexts();
+  check("a new visitor sees one question, one button and three closed entries", entries.join() === "Check documents,Check an agent's work,Settings" && buttons.join() === "Show all options,Get an answer" && (await v.locator("#studio .desk textarea:visible").count()) === 2, `${entries.join(", ")} | ${buttons.join(", ")}`);
+  await v.getByLabel("What do you need?").fill("Plan the student visit");
+  await v.getByRole("button", { name: "Get an answer" }).click();
+  await v.getByRole("heading", { name: "Your answer" }).waitFor();
+  check("the answer is one text, and the page says that nobody checked it", (await v.getByLabel("Edit result").inputValue()) === "The plan" && await v.getByText("Nobody has checked these facts.").isVisible() && (await v.locator("#studio .desk textarea:visible").count()) === 3);
+  await v.getByRole("button", { name: "Ask something new" }).click();
+  check("asking something new starts empty", (await v.getByLabel("What do you need?").inputValue()) === "" && await v.getByRole("button", { name: "Get an answer" }).isVisible());
+  await v.getByRole("heading", { name: "Check an agent's work" }).click();
+  const shown = await v.locator("#check .tool > summary h2:visible").allInnerTexts();
+  const missing = ["Agent team", "Check a file", "History", "Find agents", "Ask another site", "Agent scores", "Run and verify"].filter((name) => !shown.includes(name));
+  check("its tools are one click away, each one once", !missing.length && new Set(shown).size === shown.length, `missing: ${missing.join(", ") || "none"}`);
+  await v.getByRole("heading", { name: "Ask another site" }).click();
+  await v.getByRole("button", { name: "Prepare the question" }).click();
+  check("Ask another site prepares its question in Run and verify", await v.getByText("Can the agent ask Ostrava Belts?").isVisible());
+  await v.locator("#exam-pick").selectOption("E2-lookup");
+  await v.getByRole("button", { name: "Run the test" }).click();
+  await v.locator("#run-result").getByText("Passed").waitFor({ timeout: 60000 });
+  check("Run and verify works on the public page, on a phone", await v.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  // The personal notebook of the web version, in Spanish.
+  const person = await browser.newContext({ locale: "es-MX" });
+  await openTools(person);
+  const sent = [];
+  await routeModel(person, (body) => { sent.push(body.messages[0].content); return { content: "Aporte " + sent.length }; });
+  const w = await person.newPage();
+  w.setDefaultTimeout(8000);
+  await saveKey(w, WEB + "?app#assistant", "fabric-e2e-fake-key-43");
+  await w.goto(WEB + "?app");
+  const nb = w.locator(".notebook");
+  await nb.getByLabel("Tarea", { exact: true }).fill("Preparar acta");
+  await nb.locator("input[type=file]").setInputFiles(["acta.md", "costes.csv"].map((name) => ({ name, mimeType: "text/plain", buffer: Buffer.from("Material " + name) })));
+  await nb.locator(".source").nth(1).waitFor();
+  await nb.getByText("Verificar documentos").click();
+  assert.equal(await w.locator("#document-question").inputValue(), "Preparar acta");
+  await w.locator("#document-list").getByText(/Fuentes del cuaderno/).first().waitFor();
+  await nb.getByRole("button", { name: "Crear documento" }).click();
+  const result = nb.getByLabel("Documento editable");
+  await result.waitFor();
+  assert.equal(sent.length, 3);
+  assert.ok(sent.every((s) => s.includes("Material acta.md") && s.includes("Material costes.csv")));
+  await result.fill("Acta revisada");
+  await nb.getByText("Guardado en este navegador").waitFor();
+  await w.reload();
+  assert.equal(await result.inputValue(), "Acta revisada");
+  await nb.getByText("Pedir cambios").click();
+  assert.deepEqual(await nb.locator(".source summary").allInnerTexts(), ["acta.md", "costes.csv", "Borrador anterior"]);
+  await w.setViewportSize({ width: 375, height: 812 });
+  assert.ok(await nb.evaluate((n) => n.scrollWidth <= n.clientWidth));
+  check("notebook imports two sources, runs three roles, edits, reloads and revises",true);
 } catch (error) {
   console.log(`ERROR ${error.stack.slice(0,1400)}`);
   fail();

@@ -1,40 +1,41 @@
 # Fabric
 
-**Bring your own task, coordinate contributors and review the result.**
+**Your AI agents, working on one document.** Add your notes and say what you need. One agent proposes, another looks
+for errors, a third one writes. Then fixed code, not a model, looks for each quotation of the document in your sources
+and shows the ones that are not there.
 
-The default page opens the workspace. Paste a brief and optional source text, or load a text,
-Markdown or CSV file. Adjust the team before starting. One editor can work alone. With multiple
-roles, up to two agents run concurrently. Open a role to override the provider model, add role notes,
-exclude direct document input or select earlier answers. The editor receives all answers.
-Enable Pause before editor to require a separate approval. Cancel individual requests or stop the team.
-Rerunning skips completed answers. The activity log covers the latest run until switching tasks or reloading.
-Manual answers also work offline after the page loads. Required phrases check exact text only.
-Download a task as JSON to import it on another device. A revision keeps the previous task.
-Exports include notes and sources. Answers may quote source material even when direct input is off.
-All roles share the configured provider. A cancellation discards late results but cannot reverse billing.
-After synthesis open Adaptive review. Invite specific roles to read the full draft, including any
-quoted material. This loop omits direct memory, source files and tools. Each round requests
-structured reviews in pairs, then asks the editor for one revision only when needed. After a
-split vote only dissenting roles return. Approval applies to the draft each role actually read.
-Repeated drafts and local regressions stop the loop. Save a proposal as a separate task before
-leaving. Existing request budgets and the optional editor approval apply to every round.
+| | On the web | Installed (Linux, macOS) |
+| --- | --- | --- |
+| For | You, in your browser | You and your team |
+| Agents | The included model, or your own key | Your Claude Code, Codex and Ollama, found by themselves |
+| Sources | Files that you add | Also the folders of your projects |
+| Shared notebooks | No | In the project's folder: Drive, Dropbox or git carry them |
 
-Role tools are off by default. Enable exact line search or draft checks on a tool-capable model.
-To allow a second opinion, enable consultations on both the editor and each willing contributor.
-Only the editor can request one critique per contributor per run. A critique receives the role, goal and its prior answer.
-Each task allows five provider attempts per role by default (adjustable from zero to 50). Failed attempts count.
-The browser reserves calls before sending. This is a local usage control, not a billing cap. Revisions reset counters.
-Role memory is explicitly saved, included in exports and reused in revisions. Forgetting affects only the current copy.
-Word and phrase checks flag issues for human review without blocking the next step.
+To install, copy the line in the *Install* section of the start page. From this repository, with Node 22.18 or newer,
+run `./Fabric.sh your-project`. The pages are in Spanish or English, as your browser asks.
 
+- Agents use the accounts you already have with them. Fabric gives each one only the text, in an empty folder.
+- A found quotation has the same words as the source. It does not mean that the conclusion is right: read the document.
+- If two people change a shared notebook at once, both versions are kept.
 
-For Pages run `pnpm --dir apps/web build:workspace https://your-host.example` and deploy
-`.cache/workspace`. Use the exact site origin. This build includes only the document workspace
-network. The model service still needs its AI and quota bindings.
+| To work on | Look at |
+| --- | --- |
+| The start page | [Landing.tsx](apps/web/src/Landing.tsx) |
+| The notebook | [Notebook.tsx](apps/web/src/Notebook.tsx), [Studio.tsx](apps/web/src/Studio.tsx) |
+| The agents of this computer | [agents.ts](packages/cli/src/agents.ts) |
+| Folders and shared notebooks | [folder.ts](packages/cli/src/folder.ts) |
+| The installer | [install.sh](apps/web/install.sh) |
+| A person's whole path, tested | [notebook.e2e.mjs](tests/e2e/notebook.e2e.mjs) |
 
-The shop exercises below are local regression fixtures. Open `/?lab` on localhost to run them.
-The public workspace does not offer those examples. The compatibility manifest and runtime
-remain available for integration testing.
+The tools behind it, such as the task board, the team with memory and the checks of agents, are in
+[the advanced view](docs/use/advanced-view.md). To prepare the site with its installer:
+
+```sh
+pnpm cli:pack
+pnpm --dir apps/web build:workspace https://your-host.example "$PWD"/dist/cli/fabric-cli-*.tgz
+```
+
+## Why it can be trusted
 
 When agents on different sites and runtimes work together, the receiver has to trust a result
 it did not see being made. FABRIC is an open execution-assurance layer for the
@@ -77,7 +78,7 @@ server), `apps/partner/bridge/action-bridge.html`, `apps/partner/assistant.css` 
 npm install --global --ignore-scripts https://fabric-kestrel.pages.dev/fabric-cli.tgz
 ```
 
-Then run `fabric open` in a project. Claude Code, Codex and other agents take tasks from one board, on one
+Then run `fabric open` in a project. `fabric work` keeps an agent working on its tasks by itself (`docs/use/cli.md`). Claude Code, Codex and other agents take tasks from one board, on one
 computer or through git, and a task is done only when a second agent passes the same check. `docs/use/cli.md`
 
 From a clone, `./Fabric.sh` opens the same workspace in its own window on Linux with Chrome or Chromium, and
@@ -145,7 +146,7 @@ in `.cache/judge/`.
 
 | | What you get |
 | --- | --- |
-| **First screen** | One question, one button, and a machine that shows the answer, what the rule wants, the result in plain words, and whether the agent looked up the shop's data or can have guessed. Below it, answer in the agent's place, break the seal of a real capsule, and run its test on your own model. Every other tool is closed until you open it |
+| **First screen** (localhost, `/?lab`) | One question, one button, and a machine that shows the answer, what the rule wants, the result in plain words, and whether the agent looked up the shop's data or can have guessed. Below it, answer in the agent's place, break the seal of a real capsule, and run its test on your own model. Every other tool is closed until you open it |
 | **Run and verify** | Inspect a network with its hashes pinned, see which runtime can run it, run it on the official runtime or on Fabric's own engine, verify the answer in six separate stages, and export a receipt signed by your workspace's key. `docs/design/exec.md` |
 | **Find agents** | Find agent sites from one URL or the challenge's public list, and read their networks, partners and passport. Each other origin is read only after you allow it. `docs/design/discovery.md` |
 | **Work capsules** | A piece of agent work with the check it must pass. Import one and see *Author says*, *Checked here* and *Your result*. If your run fails, pick a substitute model for one agent, and see the change before it runs. `docs/use/capsules.md` |
@@ -154,7 +155,7 @@ in `.cache/judge/`.
 | **Check documents** | An agent answers from your own documents and must quote them. Code finds each quote in its original, shows where two documents differ, and waits for the approvals you choose. The signed file can be checked again without a model. `docs/design/documents.md` |
 | **Child teams** | Two teams under a new lead, accepted only if the child passes every exam |
 | **Policy** | A consent card before any partner is contacted. Sensitive fields are withheld in code, so no model sees them |
-| **Agents that share work** | On your computer: one goal, a team you write. The agents decide who does each part while they work; fixed code keeps the limits. Each remembers its own work by itself. Nobody checks the answer. `docs/design/harness.md` |
+| **A team that remembers** | The first screen on your computer: one question, a team you write. The agents decide who does each part while they work; fixed code keeps the limits. What they learn is shared, with its author and origin. Nobody checks the answer. `docs/design/harness.md` |
 | **Shared task board** | On your computer: tasks with the command that decides if they are done, taken by one agent and checked again by another. The page shows it live and never runs a command. `docs/use/cli.md` |
 | **Drafts** | Three prompts, planner, reviewer and editor, on your model or pasted from other tools. No rule checks a draft, and the page says so |
 | **Ask another site** | One request to the partner, blocked or allowed once, and the evidence that ties the answer to the partner's result. A second reader in Python checks the receipt's fields and signature. `packages/verify-python` |

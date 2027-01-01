@@ -116,10 +116,10 @@ function loop(){
     return JSON.stringify(i===1&&!text.includes("keep B")?{decision:"revise",change:"clarify"}:{decision:"approve"});
   }};
 }
-test("split vote prunes resolved roles and stops before redundant edits",async()=>{
+test("split vote requires all reviewers on the revised text",async()=>{
  const l=loop();
  assert.match(await reviewLoop(l),/approved/);
- assert.deepEqual(l.calls,[0,1,2,1]);
+ assert.deepEqual(l.calls.slice(0,3),[0,1,2]);assert.deepEqual(l.calls.slice(3).sort(),[0,1]);
  assert.equal(l.original,"keep A");
 });
 test("approval gate and bounded routing",async()=>{
@@ -148,4 +148,113 @@ test("one round cannot silently approve a new draft",async()=>{
  const l=loop();
  assert.match(await reviewLoop({...l,rounds:1}),/limit/);
  assert.equal(l.history.at(-1).candidate,"keep B");
+});
+
+import {route} from "./src/reviewLoop.ts";
+test("automatic routing learns objection order and resets without changing membership",()=>{
+ const stats=new Map();
+ assert.equal(route([0,1],"auto",stats).width,2);
+ stats.set(1,{reviews:3,revisions:3,ms:60});
+ stats.set(0,{reviews:3,revisions:0,ms:600});
+ const plan=route([0,1],"auto",stats);
+ assert.deepEqual(plan.order,[1,0]);assert.equal(plan.width,1);
+ assert.equal(route([0,1],"parallel",stats).width,2);
+ assert.deepEqual(route([0],"auto",stats).order,[0]);
+});
+test("a prior approval cannot conceal a new objection",async()=>{
+ const l=loop();
+ const reason=await reviewLoop({...l,request:async(i,t)=>{
+   if(i===0 && t.includes("keep B")) return JSON.stringify({decision:"revise",change:"regression"});
+   return l.request(i,t);
+ }});
+ assert.match(reason,/Repeated/);
+ assert.ok(!l.history.some(r=>r.approved));
+});
+test("invalid source skips paid reviews until eligible",async()=>{
+ const l=loop();
+ await reviewLoop({...l,original:"A"});
+ assert.deepEqual(l.calls,[2,0,1]);
+ assert.equal(l.history[0].deferred,2);
+});
+test("economy defers work only on rejected drafts",async()=>{
+ const l=loop();
+ await reviewLoop({...l,mode:"economy",reviewers:[1,0]});
+ assert.deepEqual(l.calls,[1,2,1,0]);
+ assert.equal(l.history.at(-1).approved,true);
+});
+test("missing reviewer budget prevents partial dispatch",async()=>{
+ const l=loop();
+ await assert.rejects(reviewLoop({...l,remaining:[1,0,1]}),/budget/);
+ assert.deepEqual(l.calls,[]);
+});
+
+import {checkHostedSize} from "./src/capabilities.ts";
+test("hosted preflight includes UTF-8 and tool schemas before debiting",async()=>{
+ const s=session(0);
+ s.team[0].inspect=true;
+ await assert.rejects(solve({...s,text:"é".repeat(16000),reserve:async(i,input,tools)=>{
+   checkHostedSize("test",input,tools);
+   await s.reserve(i);
+ }}),/32,000/);
+ assert.equal(s.calls.length,0);
+ assert.equal(left(s.team[0]),5);
+ assert.throws(()=>checkHostedSize("test","ok",[{description:"A".repeat(32000)}]));
+ checkHostedSize("test","ok",[]);
+});
+
+test("automatic groups objections before the last available rewrite",async()=>{
+ const l=loop();
+ const samples=new Map([[1,{reviews:2,revisions:2,ms:10}]]);
+ await reviewLoop({...l,rounds:4,samples,remaining:[3,3,1]});
+ assert.deepEqual(l.calls.slice(0,2).sort(),[0,1]);
+ assert.equal(l.history.at(-1).approved,true);
+});
+test("multiple prior critics trigger complete feedback collection",async()=>{
+ const l=loop();
+ const samples=new Map([0,1].map(i=>[i,{reviews:1,revisions:1,ms:20}]));
+ await reviewLoop({...l,rounds:5,samples,reviewers:[1,0]});
+ assert.equal(l.history[0].deferred,0);
+ assert.match(l.history[0].routing,/Collect all/);
+});
+
+// Role 0 watches the price, role 1 the style. The editor's replies are given in order.
+async function change(o){
+ const l=loop(),edits=[...o.edits],seen=[];
+ const reason=await reviewLoop({...l,required:"",original:"price 300, long",rounds:5,mode:"economy",...o.options,request:async(i,t)=>{
+   const {draft,your_earlier_review:old}=JSON.parse(t.split("\nData: ")[1]);
+   l.calls.push(i);seen.push({i,draft,old});
+   return i===2?edits.shift():JSON.stringify(o.votes[i](draft));
+ }});
+ return {...l,reason,seen};
+}
+const approve=(...relies_on)=>({decision:"approve",relies_on}),revise=change=>({decision:"revise",change});
+const style=ok=>d=>d.includes(ok)?approve(ok):revise("shorter");
+test("an approval that the change did not touch waits, and checks the final text",async()=>{
+ const r=await change({edits:["price 300, medium","price 300, short"],votes:[()=>approve("price  300"),style("short")]});
+ assert.deepEqual(r.calls,[0,1,2,1,2,1,0]);
+ assert.deepEqual(r.history.find(x=>x.number===2).kept,[0]);
+ assert.deepEqual(r.seen.at(-1),{i:0,draft:"price 300, short",old:{approved:true,relied_on:["price 300"]}});
+ assert.equal(r.history.at(-1).approved,true);
+});
+test("an approval that the change touched ends at once",async()=>{
+ const price=d=>d.includes("price 300")?approve("price 300"):revise("the price is wrong");
+ const r=await change({edits:["price 900, short","price 300, short"],votes:[price,style("short")]});
+ assert.deepEqual(r.history.find(x=>x.candidate==="price 900, short").lapsed,[0]);
+ assert.ok(r.seen.some(x=>x.i===0 && x.draft==="price 900, short"));
+ assert.ok(!r.history.some(x=>x.approved && x.draft!=="price 300, short"));
+ assert.match(r.reason,/approved/);
+});
+test("the final check can still reject what the passages did not show",async()=>{
+ const votes=[d=>d.includes("free")?revise("it is not free"):approve("price 300"),style("short")];
+ const r=await change({edits:["price 300, short, free","price 300, short"],votes});
+ assert.deepEqual(r.history.find(x=>x.candidate).lapsed,[]);
+ assert.equal(r.history.find(x=>x.number===2).approved,false);
+ assert.equal(r.history.at(-1).draft,"price 300, short");assert.equal(r.history.at(-1).approved,true);
+});
+test("an approval with no passage, or an invented one, is not kept",async()=>{
+ for(const answer of [{decision:"approve"},approve("price 500"),approve(7)]){
+   const r=await change({edits:["price 300, short"],votes:[()=>answer,style("short")]});
+   assert.deepEqual(r.history.find(x=>x.candidate).lapsed,[0]);
+   assert.match(r.reason,/approved/);
+ }
 });

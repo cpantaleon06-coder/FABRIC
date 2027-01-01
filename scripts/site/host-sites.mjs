@@ -102,7 +102,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     execFileSync(process.execPath, ["scripts/build/pack-cli.mjs"], { cwd: ROOT, stdio: ["ignore", "ignore", "inherit"] }); // builds the site too
     const r = await prepare({ ...values, dist: path.join(ROOT, "apps/web/dist"), partnerDir: path.join(ROOT, "apps/partner"), out: path.join(ROOT, ".cache/hosting"), capsules: positionals });
     const { version } = JSON.parse(readFileSync(path.join(ROOT, "packages/core/package.json"), "utf8"));
-    cpSync(path.join(ROOT, `dist/cli/fabric-cli-${version}.tgz`), path.join(r.webOut, "fabric-cli.tgz")); // the page offers it (Board.tsx)
+    cpSync(path.join(ROOT, `dist/cli/fabric-cli-${version}.tgz`), path.join(r.webOut, "fabric-cli.tgz")); // the page offers it (Landing.tsx)
+    writeFileSync(path.join(r.webOut, "install.sh"), readFileSync(path.join(ROOT, "apps/web/install.sh"), "utf8").replace("__SITE__", siteOrigin(values.web)));
     console.log(`Main site: ${r.webOut}\nPartner:   ${r.partnerOut}\nPassport:  ${r.used} capsules used, ${r.skipped} left out (they ran on another version of the network)\nNothing was published.`);
   } catch (error) {
     console.error(error.message);

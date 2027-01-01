@@ -1,28 +1,51 @@
+import {Notebook} from "./Notebook.tsx";
 import {ReviewLoop} from "./ReviewLoop.tsx";
-import {AgentError,assess,debit,left,solve} from "./capabilities.ts";
-import {agents, inputs, execute, prompt, type Agent} from "./harness.ts";
+import {AgentError,assess,debit,left,solve,checkHostedSize} from "./capabilities.ts";
+import {agents, inputs, execute, prompt, LIMIT_MS, type Agent} from "./harness.ts";
 import { evaluateText, restoreProject, revised } from "./project.ts";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Board } from "./Board.tsx";
+import { Board, token } from "./Board.tsx";
+import { Crew } from "./Crew.tsx";
 import { download } from "./download.ts";
-import { openTool } from "./Tool.tsx";
+import { openTool, Tool } from "./Tool.tsx";
 import { modelDestination, workspace } from "./workspace.ts";
 import type { Project } from "./store.ts";
+import { agentName, isAgent, local, type Here, type SharedRow } from "./local.ts";
+import { t } from "./lang.ts";
+
+const SEATS="fabric-seats"; // which agent of this computer takes each role
+let seats:string[]=[];
+function takeSeats(here:Here){
+  const ids=here.agents.map(a=>"agent:"+a.id), programs=ids.filter(id=>!id.startsWith("agent:ollama/"));
+  const [first,second=first]=programs.length?programs:ids.slice(0,1);
+  let saved:string[]=[];
+  try{saved=JSON.parse(localStorage.getItem(SEATS)??"[]")}catch{/* as if nobody chose */}
+  // The reviewer is another agent than the writer, if there are two.
+  seats=first?[first,second,first].map((d,i)=>typeof saved[i]==="string" && (!saved[i]||ids.includes(saved[i]))?saved[i]:d):[];
+}
+// What this computer last saw of each shared notebook. Kept apart from the notebook, so writing in it never brings back an old mark.
+const marks={
+  key:"",
+  read():Record<string,string|null>{try{return JSON.parse(localStorage.getItem(marks.key)??"{}")}catch{return {}}},
+  set(id:string,rev:string|null){localStorage.setItem(marks.key,JSON.stringify({...marks.read(),[id]:rev}))},
+};
 
 
 const blank = (): Project => ({
   id: crypto.randomUUID(), goal: "", answers: ["", "", ""], sources: ["", "", ""],
   roles: [
-    "Propose a concrete solution and the steps to implement it.",
-    "Identify risks, missing information and alternatives. Suggest checks.",
-    "Combine the supplied contributions into a final answer. Flag disagreements and uncertainties.",
+    t("Answer in the language of the task. Study the sources and propose a concrete solution. Separate facts from assumptions.", "Responde en el idioma de la tarea. Analiza las fuentes y propone una solución concreta. Distingue hechos de supuestos."),
+    t("Answer in the language of the task. Find contradictions, risks and missing facts in the sources.", "Responde en el idioma de la tarea. Identifica contradicciones, riesgos y datos que faltan en las fuentes."),
+    t("Deliver the document that was asked for, in the language of the task. Join the contributions and point out doubts. Support each fact that comes from a source with a short quotation between “ ”, copied word for word, and the name of the source in parentheses. Use short headings and lists, no tables. Do not invent facts or references.",
+      "Entrega el documento solicitado en el idioma de la tarea. Integra los aportes y señala dudas. Apoya cada dato que salga de una fuente con una cita breve entre “ ”, copiada palabra por palabra, y el nombre de la fuente entre paréntesis. Usa títulos cortos y listas, sin tablas. No inventes datos ni referencias."),
   ],
+  ...(seats.length?{agents:seats.map(model=>({model,document:true,after:[],context:""}))}:{}),
 });
 
 export function failureReason(error: unknown) {
   if (error instanceof AgentError) return error.message;
   if (error instanceof Error) {
-    if (error.name === "TimeoutError") return "Timed out after two minutes. Retry this task.";
+    if (error.name === "TimeoutError") return "No answer after five minutes. Retry this task.";
     if (error.name === "ProviderError") return "Connection failed. Check the network and provider address, then retry.";
     if (error.name === "ProviderHttpError" && "status" in error) {
       if (error.status === 429) return "Provider limit reached (HTTP 429). Check your quota or retry later.";
@@ -32,9 +55,15 @@ export function failureReason(error: unknown) {
   return "No complete answer received. Retry this task.";
 }
 
-export function Studio({ engine, children }: { engine: any; children: ReactNode }) {
+export function Studio({ engine, onSaved, children }: { engine: any; onSaved: () => void; children: ReactNode }) {
+  // With `fabric open` the question of the advanced view goes to the team in packages/harness. Without Python, to the three agents of this page.
+  const [noTeam, setNoTeam] = useState(token ? "" : "hosted");
+  const [advanced,setAdvanced]=useState(new URLSearchParams(location.search).has("advanced"));
+  const [here,setHere]=useState<Here>(); // the installed Fabric only
+  const [shared,setShared]=useState<SharedRow[]>([]);
   const editor = useRef<HTMLTextAreaElement>(null);
-  const [focus,setFocus] = useState(false);
+  // The simple view is one question and its answer. What a visitor chose is kept for the next visit.
+  const [focus,setFocus] = useState(() => localStorage.getItem("fabric-view") !== "all");
   const [projects, setProjects] = useState<Project[]>([]);
   const [project, setProject] = useState(blank);
   const [title, setTitle] = useState("");
@@ -55,6 +84,7 @@ export function Studio({ engine, children }: { engine: any; children: ReactNode 
   const remaining = project.answers.filter(a => !a.trim()).length;
   const ready = engine?.top?.llm && !engine.mockLLM && (engine.publisherFundedLLM || (engine.byokKey && engine.byokKey !== "demo"));
   const model = engine?.modelOverride || engine?.top?.network?.config?.llm_config?.model_name;
+  const able = team.every((a,i)=>!!project.answers[i].trim() || isAgent(a.model) || !!ready);
   const complete = project.answers.every(a => a.trim());
   const valid = project.goal.trim() && project.roles.every(r => r.trim());
 
@@ -68,11 +98,11 @@ export function Studio({ engine, children }: { engine: any; children: ReactNode 
 
   useEffect(() => {
     document.title = "Fabric | Agent workspace";
-    workspace.info().then(w => {
+    (token ? local<Here>("info").then(h=>{setHere(h);marks.key="fabric-shared:"+h.folder;takeSeats(h)}).catch((e:Error)=>setError(e.message)) : Promise.resolve()).then(()=>workspace.info()).then(w => {
       if (!w) throw new Error("Workspace unavailable");
       setTitle(w.name);
       setProjects(w.projects ?? []);
-      if (w.projects?.length) select(w.projects[0]);
+      select(w.projects?.[0] ?? blank());
     }).catch(e => setError(e.message));
     // Another window may have changed this workspace: coming back here shows what it saved, so nothing old is saved over it.
     const refresh = async () => {
@@ -95,6 +125,7 @@ export function Studio({ engine, children }: { engine: any; children: ReactNode 
     setNotice("Saving…");
     try {
       await workspace.saveProject(next,charge);
+      if (next.id in marks.read()) later(next);
       if (current.current === next) setNotice("Saved locally");
       return true;
     } catch {
@@ -102,6 +133,63 @@ export function Studio({ engine, children }: { engine: any; children: ReactNode 
       return false;
     }
   }
+
+  // Shared notebooks are files in the project's folder. Each change goes there, and every 3 seconds the page looks for the team's.
+  const unsent=useRef(new Map<string,Project>());
+  const sending=useRef<Promise<void>>(Promise.resolve());
+  const timer=useRef(0);
+  async function replace(next:Project){ // a version of somebody else: the call counts of this browser do not apply to it
+    await workspace.deleteProject(next.id);
+    await workspace.saveProject(next);
+    setProjects(list=>[next,...list.filter(p=>p.id!==next.id)]);
+  }
+  async function adopt(id:string){
+    const found=await local<{notebook:Project;rev:string}>("open",{id});
+    const next={...restoreProject(found.notebook),id};
+    marks.set(id,found.rev);
+    await replace(next);
+    select(next);
+  }
+  async function send(){
+    for(const [id,p] of [...unsent.current]){
+      unsent.current.delete(id);
+      try{
+        const r=await local<{rev:string}|{theirs:{notebook:Project;by:string;rev:string}}>("save",{notebook:p,by:localStorage.getItem("fabric-name")??"",rev:marks.read()[id]??null});
+        if("rev" in r){marks.set(id,r.rev);continue}
+        // Two people changed it at once. Nothing is lost: theirs keeps the place and mine becomes a copy.
+        const open=current.current.id===id, mine={...(open?current.current:p),id:crypto.randomUUID(),goal:p.goal+t(" (my copy)"," (mi copia)")};
+        unsent.current.delete(id);
+        marks.set(id,r.theirs.rev);
+        await replace({...restoreProject(r.theirs.notebook),id});
+        await workspace.saveProject(mine);
+        setProjects(list=>[mine,...list]);
+        if(open) select(mine);
+        setError(t(`${r.theirs.by} changed this notebook at the same time. Your version is in a copy.`,`${r.theirs.by} cambió este cuaderno al mismo tiempo. Tu versión quedó en una copia.`));
+      }catch(e){ if(!unsent.current.has(id)) unsent.current.set(id,p); setError((e as Error).message) }
+    }
+  }
+  function later(p:Project){
+    unsent.current.set(p.id,p);
+    clearTimeout(timer.current);
+    timer.current=window.setTimeout(()=>{sending.current=sending.current.then(send)},600);
+  }
+  function share(p:Project){marks.set(p.id,marks.read()[p.id]??null);later(p)}
+  useEffect(()=>{
+    if(!here) return;
+    let on=true, next=0;
+    const look=async()=>{
+      try{
+        const rows=await local<SharedRow[]>("shared");
+        if(!on) return;
+        setShared(rows);
+        const row=rows.find(r=>r.id===current.current.id);
+        if(row && marks.read()[row.id] && row.rev!==marks.read()[row.id] && !unsent.current.size && !controller.current) await sending.current.then(()=>row.rev!==marks.read()[row.id] && !unsent.current.size ? adopt(row.id) : undefined);
+      }catch{/* the next look tries again */}
+      if(on) next=window.setTimeout(look,3000);
+    };
+    void look();
+    return ()=>{on=false;clearTimeout(next)};
+  },[here]);
 
   function edit(i: number, text: string, source = "Manual") {
     const p = current.current;
@@ -112,7 +200,8 @@ export function Studio({ engine, children }: { engine: any; children: ReactNode 
     return save({ ...p, answers, sources });
   }
 
-  async function reserve(j:number){
+  async function reserve(j:number,input:string,tools:unknown[]){
+    if(engine?.publisherFundedLLM && !isAgent(team[j].model)) checkHostedSize(team[j].model.trim()||model,input,tools);
     const p=current.current;
     const updated=debit(agents(p),j);
     if(!await save({...p,agents:updated},j)) throw new AgentError("Could not reserve a call. Reload before retrying.");
@@ -120,6 +209,12 @@ export function Studio({ engine, children }: { engine: any; children: ReactNode 
 
   async function chat(j:number,input:string,tools:unknown[],signal:AbortSignal){
     const chosen=team[j].model.trim()||model;
+    if(isAgent(chosen)){
+      const name=agentName(chosen,here);
+      const {text}=await local<{text:string}>("ask",{agent:chosen.slice(6),prompt:input},signal)
+        .catch((e:Error)=>{throw signal.aborted ? e : new AgentError(`${name}: ${e.message}`)});
+      return {content:text,finishReason:"stop",model:name,toolCalls:undefined};
+    }
     const result=await engine.top.llm.chat({model:chosen,origin:location.origin,
       ...(tools.length?{tools}:{}),messages:[{role:"user",content:input}],signal})
       // The free service says in plain words why it refused; the runtime passes that on as a plain Error.
@@ -128,7 +223,7 @@ export function Studio({ engine, children }: { engine: any; children: ReactNode 
   }
 
   async function run(target?:number) {
-    if(controller.current || !ready || !valid) return;
+    if(controller.current || !(target===undefined?able:isAgent(team[target].model)||ready) || !valid) return;
     const control=new AbortController();
     controller.current=control;
     setBusy(true);
@@ -201,9 +296,8 @@ export function Studio({ engine, children }: { engine: any; children: ReactNode 
     void save({...project,notes:doc.slice(0,a)+before+doc.slice(a,b)+after+doc.slice(b)});
     requestAnimationFrame(()=>{el.focus();el.setSelectionRange(a+before.length,b+before.length)});
   }
-  return <div id="studio" className={focus?"focused":""}>
-    <header><strong>Fabric</strong><button className="link" onClick={() => openTool("workspace")}>{title}</button>
-      <button className="link" onClick={() => openTool("assistant")}>Model settings</button></header>
+  const Title = noTeam ? "h1" : "h3";
+  const drafts = <div className={focus?"focused":"full"}>
     <section className="drafts desk" aria-label="Project workspace">
       <nav aria-label="Projects">
         <h2>Projects</h2>
@@ -218,15 +312,16 @@ export function Studio({ engine, children }: { engine: any; children: ReactNode 
       </div>
       </nav>
       <div className="paper">
-      <div className="strip"><h1>Document</h1><span role="status">{notice}</span>
-      <button onClick={()=>setFocus(!focus)}>{focus?"Show panels":"Focus mode"}</button></div>
+      <div className="strip"><Title>{noTeam ? "Give your team a task" : "Your draft"}</Title><span role="status">{notice}</span>
+      <button aria-expanded={!focus} onClick={()=>{localStorage.setItem("fabric-view",focus?"all":"simple");setFocus(!focus)}}>{focus?"Show all options":"Show fewer options"}</button></div>
+      <p>{names.length===1?"One AI agent works":`${names.length} AI agents work`} on it and you get one answer.</p>
       <div className="brief">
-      <label>What should the team deliver?
+      <label>What do you need?
         <textarea rows={2} disabled={!title || busy || hasWork} value={project.goal}
-          placeholder="Describe the task, constraints and expected result…"
+          placeholder="For example: a one-page plan for a student visit in May"
           onChange={e => save({ ...project, goal: e.target.value })} />
       </label>
-      <div className="strip" aria-label="Markdown tools">
+      <div className="strip expert" aria-label="Markdown tools">
         <fieldset disabled={busy || !title || hasWork}>
           <button onClick={()=>wrap("## ")}>Heading</button>
           <button onClick={()=>wrap("**","**")}>Bold</button>
@@ -235,15 +330,16 @@ export function Studio({ engine, children }: { engine: any; children: ReactNode 
         </fieldset>
         <a download="document.md" href={"data:text/markdown;charset=utf-8,"+encodeURIComponent(doc)}>Export .md</a>
       </div>
-      <textarea ref={editor} className="sheet" aria-label="Source material" readOnly={!title || busy || hasWork} value={doc}
-        placeholder="Write here, paste your notes or import a document…"
-        onChange={e=>save({...project,notes:e.target.value})}/>
-      <div className="strip"><small>{doc.match(/\S+/g)?.length ?? 0} words</small>
-      {hasWork && <small>Source locked · revise to edit</small>}
-      <label className="file-action">Append TXT, Markdown or CSV<input type="file" accept=".txt,.md,.csv" disabled={!title || busy || hasWork}
+      <label>Your notes or a document (optional)
+      <textarea ref={editor} className="sheet" readOnly={!title || busy || hasWork} value={doc}
+        placeholder="Paste here what the team must know"
+        onChange={e=>save({...project,notes:e.target.value})}/></label>
+      <div className="strip"><small className="expert">{doc.match(/\S+/g)?.length ?? 0} words</small>
+      {hasWork && <small className="expert">Source locked · revise to edit</small>}
+      <label className="file-action">Add a text file<input type="file" accept=".txt,.md,.csv" disabled={!title || busy || hasWork}
         onChange={e=>{const f=e.target.files?.[0];e.target.value="";if(f) void readFile(f,false)}} /></label>
       </div>
-      <details><summary>Review criteria</summary>
+      <details className="expert"><summary>Review criteria</summary>
       <label>Required phrases · one per line
         <textarea rows={2} disabled={!title || busy || hasWork} value={project.required ?? ""} placeholder="Optional, case-sensitive"
           onChange={e=>save({...project,required:e.target.value})}/>
@@ -251,22 +347,27 @@ export function Studio({ engine, children }: { engine: any; children: ReactNode 
       </div>
       <div className="actions">
         {busy ? <button onClick={() => controller.current?.abort()}>Stop</button> :
-          <button disabled={!valid || !ready || complete || (!!project.reviewGate && last>0 && remaining===1 && !project.answers[last].trim())} onClick={()=>void run()}>{complete ? "Draft ready" : hasWork ? "Run remaining agents" : "Run team"}</button>}
-        {(hasWork || team.some(a=>a.spent)) && <button className="ghost" disabled={busy} onClick={()=>{const next=revised(project);select(next);void save(next)}}>Revise as new task</button>}
+          <button className={complete?"expert":""} disabled={!valid || !ready || complete || (!!project.reviewGate && last>0 && remaining===1 && !project.answers[last].trim())} onClick={()=>void run()}>{complete ? "Draft ready" : hasWork ? "Continue" : "Get an answer"}</button>}
+        {(hasWork || team.some(a=>a.spent)) && <button className="ghost" disabled={busy} onClick={()=>{const next=revised(project);select(next);void save(next)}}>Change and ask again</button>}
+        {hasWork && <button className="ghost simple" disabled={busy} onClick={()=>select(blank())}>Ask something new</button>}
 
       </div>
-      <p className="note">{ready ? `Up to ${team.reduce((sum,a)=>sum+left(a),0)} calls left across this task to ${modelDestination(engine)} using ${model} unless overridden. Each role receives the task and criteria. The editor receives all contributions.` :
+      {busy && <p role="status">Working… {project.answers.length-remaining} of {names.length} agents finished.</p>}
+      {!complete && <p className="note simple">{ready ? `Your text goes to ${modelDestination(engine)}. This can use up to ${team.reduce((sum,a)=>sum+left(a),0)} model calls.` :
+        <>This needs a key from an AI provider. <button className="link" onClick={()=>openTool("assistant")}>Add a key</button></>}</p>}
+      <p className="note expert">{ready ? `Up to ${team.reduce((sum,a)=>sum+left(a),0)} calls left across this task to ${modelDestination(engine)} using ${model} unless overridden. Each role receives the task and criteria. The editor receives all contributions.` :
         "Choose a model, or copy each prompt into another tool and paste its answer below."}</p>
       {project.reviewGate && last>0 && !complete && <button disabled={busy || !ready || !valid || project.answers.slice(0,last).some(a=>!a.trim())} onClick={()=>void run(last)}>Approve and run editor</button>}
-      {log.length>0 && <details><summary>Run history · {log[0].time}</summary>
+      {log.length>0 && <details className="expert"><summary>Run history · {log[0].time}</summary>
         {log.map((e,k)=><div key={k}>{e.time} · {names[e.i]} · {e.state}</div>)}</details>}
       {error && <p role="alert" className="warn">{error}</p>}
       {complete && <section className="review" aria-label="Review result">
-        <h2>Review the result</h2>
-        <p>{assess(project.answers[last],team[last],project.required).passed?"Editor checks passed":"Editor checks need attention"} · minimum {team[last].minimum??1} words</p>
-        <p>{checks.length ? checks.filter(c=>c.found).length+" of "+checks.length+" required phrases found." : "No phrase checks requested."} Factual accuracy needs your review.</p>
+        <h2>Your answer</h2>
+        <p>Nobody has checked these facts. Read it before you use it.</p>
+        <p className="expert">{assess(project.answers[last],team[last],project.required).passed?"Editor checks passed":"Editor checks need attention"} · minimum {team[last].minimum??1} words</p>
+        {checks.length>0 && <p>{checks.filter(c=>c.found).length} of {checks.length} required phrases found.</p>}
         {checks.map(c=><div key={c.term}>{c.found ? "Found" : "Missing"} · {c.term}</div>)}
-        {last>0 && <ReviewLoop key={project.id} original={project.answers[last]} goal={project.goal}
+        {last>0 && <div className="expert"><ReviewLoop remaining={team.map(left)} key={JSON.stringify([project.id,project.roles,model,team.map(a=>a.model)])} original={project.answers[last]} goal={project.goal}
           roles={project.roles} required={project.required??""} minimum={team[last].minimum??1}
           names={names} busy={busy} ready={!!ready} gate={!!project.reviewGate}
           begin={()=>{
@@ -277,9 +378,9 @@ export function Studio({ engine, children }: { engine: any; children: ReactNode 
           }}
           end={()=>{controller.current=null;setBusy(false)}}
           request={async(i,text,signal)=>{
-            await reserve(i);
+            await reserve(i,text,[]);
             signal.throwIfAborted();
-            const combined=AbortSignal.any([signal,AbortSignal.timeout(120000)]);
+            const combined=AbortSignal.any([signal,AbortSignal.timeout(LIMIT_MS)]);
             const result=await chat(i,text,[],combined);
             combined.throwIfAborted();
             if(result.finishReason!=="stop"||result.toolCalls?.length||!result.content?.trim())
@@ -288,12 +389,12 @@ export function Studio({ engine, children }: { engine: any; children: ReactNode 
           }}
           accept={draft=>{
             const next={...project,id:crypto.randomUUID(),answers:[...project.answers.slice(0,last),draft],
-              sources:[...project.sources.slice(0,last),"Reviewed revision"]};
+              sources:[...project.sources.slice(0,last),"Review proposal"]};
             select(next);void save(next);
-          }}/>}
+          }}/></div>}
         <textarea aria-label="Edit result" rows={12} disabled={busy} value={project.answers[last]} onChange={e=>edit(last,e.target.value)}/>
-        <button disabled={busy} onClick={()=>{const next={...revised(project),notes:project.answers[last]};select(next);void save(next);editor.current?.focus()}}>Use as new document</button>
-        <button className="ghost" onClick={()=>navigator.clipboard.writeText(project.answers[last]).then(()=>setNotice("Result copied"),()=>setError("Clipboard unavailable."))}>Copy result</button>
+        <button className="expert" disabled={busy} onClick={()=>{const next={...revised(project),notes:project.answers[last]};select(next);void save(next);editor.current?.focus()}}>Use as new document</button>
+        <button className="ghost" onClick={()=>navigator.clipboard.writeText(project.answers[last]).then(()=>setNotice("Result copied"),()=>setError("Clipboard unavailable."))}>Copy</button>
       </section>}
       </div>
       <aside aria-label="Agents"><div className="actions roster"><h2>Team · {names.length}</h2>
@@ -366,7 +467,23 @@ export function Studio({ engine, children }: { engine: any; children: ReactNode 
       </div>
       </aside>
     </section>
+  </div>;
+  return <div id="studio">
+    {!advanced ? <Notebook project={project} projects={projects} title={title} notice={notice} error={error}
+      busy={busy} destination={engine?.publisherFundedLLM?"Cloudflare Workers AI":modelDestination(engine)}
+      included={!!ready} active={able} names={names} log={log} save={save} select={select} blank={blank}
+      run={()=>void run()} stop={()=>controller.current?.abort()} advanced={()=>setAdvanced(true)}
+      edit={text=>void edit(last,text)} here={here} shared={shared} share={share} openShared={id=>void adopt(id).catch(e=>setError(e.message))}
+      seat={(i,model)=>{seats[i]=model;localStorage.setItem(SEATS,JSON.stringify(seats));configure(i,{model})}}/> : <>
+    <header><strong>Fabric</strong><button disabled={busy} onClick={()=>setAdvanced(false)}>{t("Back to the notebook","Volver al cuaderno")}</button><button className="link" onClick={() => openTool("workspace")}>{title}</button>
+      <button className="link" onClick={() => openTool("assistant")}>Model settings</button></header>
+    {token && noTeam && <p className="warn" role="alert">{noTeam}</p>}
+    {noTeam ? drafts : <Crew onSaved={onSaved} onMissing={setNoTeam} />}</>}
+    <details id="tools" open={advanced}><summary>{t("Advanced tools","Herramientas avanzadas")}</summary>
     <Board />
-    <div className="band tools">{children}</div>
+    <div className="band tools">
+      {advanced && !noTeam && <Tool id="drafts" title="Drafts, step by step" about="Run each agent yourself, or paste answers from another AI tool.">{drafts}</Tool>}
+      {children}
+    </div></details>
   </div>;
 }
