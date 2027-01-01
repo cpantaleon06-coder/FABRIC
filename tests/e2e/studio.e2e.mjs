@@ -19,7 +19,7 @@ try {
     calls.push(body.messages[0].content);
     return { content: "Reply " + calls.length };
   });
-  const url = WEB;
+  const url = WEB+"?advanced";
   await page.goto(url);
   const goal = page.getByLabel("What should the team deliver?");
   await goal.fill("Prepare a release");
@@ -66,7 +66,7 @@ try {
   await goal.fill("Second task");
   let failReviewer = true;
   await context.route("**/chat/completions", route => {
-    if (failReviewer && route.request().postDataJSON().messages[0].content.startsWith("Identify risks")) {
+    if (failReviewer && route.request().postDataJSON().messages[0].content.includes("Identifica contradicciones")) {
       failReviewer = false;
       return route.abort("connectionfailed");
     }
@@ -139,6 +139,27 @@ try {
   assert.equal(await page.getByRole("button",{name:"Release notes",exact:true}).count(),2);
   check("own source, optional contributors, revision and phrase checks",true);
   check("manual handoff, model calls, a failed call, synthesis, persistence and task switching", true);
+  await page.goto(WEB);
+  await page.getByText("＋ Nuevo cuaderno",{exact:true}).click();
+  const nb=page.locator(".notebook");
+  await nb.getByLabel("Tarea",{exact:true}).fill("Preparar acta");
+  await nb.locator("input[type=file]").setInputFiles(["acta.md","costes.csv"].map(name=>({name,mimeType:"text/plain",buffer:Buffer.from("Material "+name)})));
+  await page.waitForFunction(()=>document.querySelector("textarea[aria-label=Fuentes]").value.includes("Material costes.csv"));
+  const before=calls.length;
+  await nb.getByText("Crear documento →").click();
+  const result=nb.getByLabel("Documento editable");
+  await result.waitFor();
+  assert.equal(calls.length,before+3);
+  assert.ok(calls.slice(before).every(s=>s.includes("Material acta.md")&&s.includes("Material costes.csv")));
+  await result.fill("Acta revisada");
+  await nb.getByText("Guardado en este navegador").waitFor();
+  await page.reload();
+  assert.equal(await result.inputValue(),"Acta revisada");
+  await nb.getByText("Pedir cambios").click();
+  assert.ok((await nb.getByLabel("Fuentes").inputValue()).includes("Acta revisada"));
+  await page.setViewportSize({width:375,height:812});
+  assert.ok(await nb.evaluate(n=>n.scrollWidth<=n.clientWidth));
+  check("notebook imports two sources, runs three roles, edits, reloads and revises",true);
 } catch (error) {
   console.log(`ERROR ${error.stack.slice(0,1400)}`);
   fail();

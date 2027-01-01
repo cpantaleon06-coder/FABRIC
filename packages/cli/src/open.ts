@@ -13,8 +13,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 // In the installed package the sites are beside dist/; in this repository they are where they are built.
 const packed = existsSync(path.join(here, "../web"));
 const place = (inPackage: string, inRepo: string) => path.resolve(here, packed ? `../${inPackage}` : `../../../${inRepo}`);
-const [SERVER, HARNESS, WEB, PARTNER] = [place("serve_site.mjs", "scripts/check/serve_site.mjs"), place("harness", "packages/harness"), place("web", "apps/web/dist"), place("partner", "apps/partner")];
-const PARTNER_PORT = 4174; // the site's files name the partner at this address
+const [SERVER, HARNESS, WEB] = [place("serve_site.mjs", "scripts/check/serve_site.mjs"), place("harness", "packages/harness"), place("web", "apps/web/dist")];
+
 
 // The challenge's own site server, unchanged, in its own process. Resolves to its address once it listens.
 function site(folder: string, args: string[], children: ChildProcess[]): Promise<string> {
@@ -93,6 +93,11 @@ export async function openWorkspace(project: string, port: number): Promise<{ ur
     if (free && req.method === "GET" && /^\/(agent-manifest|[\w-]+\.network)\.json$/.test(req.url!) && existsSync(path.join(WEB, req.url!))) return json(res, 200, published(req.url!.slice(1), host));
     if (req.url?.startsWith("/api/")) {
       if (req.headers.authorization !== `Bearer ${token}`) return json(res, 401, { error: "Open the address that fabric open printed." });
+      if (req.url === "/api/companion" && req.method === "GET") {
+        // Give the agent the CLI actually serving this folder, even if PATH has an older version.
+        const quote = (s:string) => "'" + s.replaceAll("'", "'\\''") + "'";
+        return json(res,200,{folder:project,command:[process.execPath,path.resolve(process.argv[1])].map(quote).join(" ")});
+      }
       if (req.url === "/api/team" && req.method === "POST")
         return void read(req, 200_000).then(({ method, params }) => team.ask(method, params)).then((result) => json(res, 200, result), (err) => json(res, 400, { error: err.message }));
       if (req.url !== "/api/board") return json(res, 404, { error: "Not found" });
@@ -112,8 +117,7 @@ export async function openWorkspace(project: string, port: number): Promise<{ ur
     close();
     throw err.code === "EADDRINUSE" ? new Error(`Port ${port} is in use. Close the other Fabric window, or whatever uses it.`) : err;
   }
-  const note = await site(PARTNER, ["--port", String(PARTNER_PORT), "--open-as", "localhost"], children)
-    .then(() => "", () => `The example partner shop is off: port ${PARTNER_PORT} is in use.`);
+  const note = "";
   // After "#", so the token never reaches a server log or another site.
   return { url: `http://${host}/?studio#board=${token}`, note, close };
 }

@@ -26,7 +26,7 @@ try {
     return route.continue();
   });
 
-  await page.goto(site.origin + "/?studio");
+  await page.goto(site.origin + "/?advanced");
   await page.getByText("Model settings", { exact: true }).click();
   await page.locator("#ns-key").fill(key);
   await Promise.all([page.waitForEvent("load"), page.locator("#ns-apply").click()]);

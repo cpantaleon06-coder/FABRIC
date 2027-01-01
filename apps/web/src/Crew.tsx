@@ -8,15 +8,15 @@ import { Deep, Tool } from "./Tool.tsx";
 
 type Note = { id: number; kind: "person" | "fact" | "work"; text: string };
 type Agent = { id: string; name: string; role: string; delegates: boolean; notes: Note[] };
-type Info = { target: string | null; model: string | null; problem: string | null; agents: Agent[]; jobs: { id: string; goal: string; status: keyof typeof STATUS }[] };
+export type Info = { target: string | null; model: string | null; problem: string | null; agents: Agent[]; jobs: { id: string; goal: string; status: keyof typeof STATUS }[] };
 type Step = { id: string; parent: string | null; agent: string; task: string; status: keyof typeof STEP; answer: string | null; problem: string | null; remembered: string[]; refused: string[]; calls: number; notes_read: number };
-type Job = { id: string; goal: string; budget: number; status: keyof typeof STATUS; answer: string | null; steps: Step[]; use: { calls: number; prompt_tokens: number | null; completion_tokens: number | null }; events: ExecEvent[]; damage: string[] };
+export type Job = { id: string; goal: string; budget: number; status: keyof typeof STATUS; answer: string | null; steps: Step[]; use: { calls: number; prompt_tokens: number | null; completion_tokens: number | null }; events: ExecEvent[]; damage: string[] };
 
 const STATUS = { QUEUED: "Waiting its turn", RUNNING: "Working", COMPLETED: "Finished", FAILED: "No answer", CANCELLED: "Stopped", INTERRUPTED: "Fabric closed before the end" };
 const STEP = { WORKING: "Working", DONE: "Done", FAILED: "Failed" };
 const active = (s?: string) => s === "QUEUED" || s === "RUNNING";
 
-async function ask<T>(method: string, params = {}): Promise<T> {
+export async function ask<T>(method: string, params = {}): Promise<T> {
   const r = await fetch("/api/team", { method: "POST", headers: { Authorization: `Bearer ${token}` }, body: JSON.stringify({ method, params }) });
   const body = await r.json();
   if (!r.ok) throw new Error(body.error);

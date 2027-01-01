@@ -47,8 +47,11 @@ try {
 
   const refusal = "The free model is unavailable to you until 00:00 UTC: you used today's 100 calls.";
   await page.route("**/api/v1/chat/completions", (r) => r.fulfill({ status: 429, contentType: "text/plain; charset=utf-8", body: refusal }));
-  await page.getByLabel("What should the team deliver?").fill("Price of QK-12");
-  await page.getByRole("button", { name: "Run team", exact: true }).click();
+  check("the local companion requires the board token", (await fetch(origin+"/api/companion")).status===401);
+  await page.getByText("Copiar para Codex",{exact:true}).waitFor();
+  await page.getByText("Copiar para Claude Code",{exact:true}).waitFor();
+  await page.getByLabel("Tarea",{exact:true}).fill("Price of QK-12");
+  await page.getByRole("button", { name: "Crear documento →", exact: true }).click();
   await page.getByRole("alert").getByText(refusal).first().waitFor();
   check("when the free model refuses, the page says why", true);
 

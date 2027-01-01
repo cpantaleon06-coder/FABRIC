@@ -1,5 +1,26 @@
 # Fabric
 
+**Empieza con un cuaderno.** Añade tus notas o archivos de texto y escribe lo que necesitas.
+Pulsa **Crear documento**. Dos roles trabajan en paralelo, el tercero integra sus aportes.
+Edita el resultado, descárgalo o pide cambios conservando el original. Tus cuadernos se guardan en
+este navegador. El proveedor recibe los materiales al ejecutar la tarea.
+
+**En Linux**, desde este repositorio con Node 22.18 o superior, ejecuta `./Fabric.sh /ruta/a/tu/proyecto`.
+La primera vez prepara las dependencias y compila el sitio. Con Python 3.10 o superior también puedes
+delegar al equipo de la carpeta. Local se refiere al coordinador. Comprueba el destino del modelo antes de enviar.
+Para Codex y Claude Code abre el tablero y copia la invitación de cada agente en su sesión en esa carpeta.
+Cada agente debe poder acceder a la carpeta y a su proveedor. Compartir una invitación no inicia sesión.
+
+| Para trabajar en | Ruta |
+| --- | --- |
+| Cuaderno, fuentes y editor | [apps/web/src/Notebook.tsx](apps/web/src/Notebook.tsx) |
+| Coordinación web y permisos | [apps/web/src/harness.ts](apps/web/src/harness.ts) |
+| Servicio local y tablero | [packages/cli/src](packages/cli/src) |
+| Delegación y memoria local | [packages/harness](packages/harness) |
+| Pruebas de los recorridos | [tests/e2e](tests/e2e) |
+
+## Advanced view
+
 **Bring your own task, coordinate contributors and review the result.**
 
 The default page opens the workspace. Paste a brief and optional source text, or load a text,

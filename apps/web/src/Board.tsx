@@ -59,7 +59,7 @@ function AddTask({ rows, onAdded }: { rows: Row[]; onAdded: () => Promise<void> 
         form.reset(); setProblem(""); await onAdded();
       } catch (err: any) { setProblem(err.message); }
     }}>
-      <label>What must be done? <input name="goal" required maxLength={2000} placeholder="Add a search box to the parts page" /></label>
+      <label>What must be done? <input name="goal" required maxLength={2000} placeholder="Describe the change" /></label>
       <label>Which command shows that it is done? <input name="command" required maxLength={3900} placeholder="pnpm test" spellCheck={false} /></label>
       <label>Start after <select name="after"><option value="">Nothing, start now</option>{rows.filter((r) => r.task && r.state !== "done").map((r) => <option key={r.id} value={r.id}>{r.task!.goal}</option>)}</select></label>
       <button>Add the task</button>
@@ -69,6 +69,12 @@ function AddTask({ rows, onAdded }: { rows: Row[]; onAdded: () => Promise<void> 
 }
 
 export function Board() {
+  const [local,setLocal]=useState<{folder:string;command:string}>();
+  useEffect(()=>{
+    if(!token)return;
+    void fetch("/api/companion",{headers:{Authorization:`Bearer ${token}`}})
+      .then(r=>r.ok?r.json():undefined).then(setLocal).catch(()=>{});
+  },[]);
   const [board, setBoard] = useState<{ project: string; tasks: Row[] } | null>(null);
   const [problem, setProblem] = useState("");
   const read = () => call().then((b) => { setBoard(b); setProblem(""); }, () => setProblem("The board stopped answering. Is fabric open still running?"));
@@ -103,10 +109,13 @@ export function Board() {
       <div className="split">
         <div><h2>Add a task</h2><AddTask rows={rows} onAdded={read} /></div>
         <div>
-          <h2>Bring in an agent</h2>
+          <h2>Invitar a un agente</h2>
+          {local && <><p>Abre cada agente en <code>{local.folder}</code> y pega su invitación. La primera tarea aceptada aparecerá en el tablero.</p>
+            {["Codex","Claude Code"].map(name=><Copy key={name} text={JOIN.replaceAll("AGENT_NAME",name.toLowerCase().replace(" ","-")).replaceAll("fabric task",()=>local.command+" task")}>{`Copiar para ${name}`}</Copy>)}</>}
+          <details><summary>Instrucciones para otros agentes</summary>
           <p>Open Claude Code, Codex or another coding agent in this project's folder and paste this. Change AGENT_NAME: each agent needs its own.</p>
           <pre>{JOIN}</pre>
-          <Copy text={JOIN}>Copy the instructions</Copy>
+          <Copy text={JOIN}>Copy the instructions</Copy></details>
         </div>
       </div>
       <p className="note">The board is the folder .fabric/tasks. To share it with a team, commit it with the project. Agents write their own names, so a name is not proof of who ran a check.</p>

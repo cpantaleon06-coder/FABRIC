@@ -1,3 +1,4 @@
+import {Notebook} from "./Notebook.tsx";
 import {ReviewLoop} from "./ReviewLoop.tsx";
 import {AgentError,assess,debit,left,solve} from "./capabilities.ts";
 import {agents, inputs, execute, prompt, type Agent} from "./harness.ts";
@@ -13,9 +14,9 @@ import type { Project } from "./store.ts";
 const blank = (): Project => ({
   id: crypto.randomUUID(), goal: "", answers: ["", "", ""], sources: ["", "", ""],
   roles: [
-    "Propose a concrete solution and the steps to implement it.",
-    "Identify risks, missing information and alternatives. Suggest checks.",
-    "Combine the supplied contributions into a final answer. Flag disagreements and uncertainties.",
+    "Responde en el idioma de la tarea. Analiza las fuentes y propone una solución concreta. Distingue hechos de supuestos.",
+    "Responde en el idioma de la tarea. Identifica contradicciones, riesgos y datos que faltan en las fuentes.",
+    "Entrega el documento solicitado en el idioma de la tarea. Integra los aportes, cita las fuentes por nombre cuando existan y señala dudas. No inventes datos ni referencias.",
   ],
 });
 
@@ -33,6 +34,7 @@ export function failureReason(error: unknown) {
 }
 
 export function Studio({ engine, children }: { engine: any; children: ReactNode }) {
+  const [advanced,setAdvanced]=useState(new URLSearchParams(location.search).has("advanced"));
   const editor = useRef<HTMLTextAreaElement>(null);
   const [focus,setFocus] = useState(false);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -202,7 +204,12 @@ export function Studio({ engine, children }: { engine: any; children: ReactNode 
     requestAnimationFrame(()=>{el.focus();el.setSelectionRange(a+before.length,b+before.length)});
   }
   return <div id="studio" className={focus?"focused":""}>
-    <header><strong>Fabric</strong><button className="link" onClick={() => openTool("workspace")}>{title}</button>
+    {!advanced ? <Notebook project={project} projects={projects} title={title} notice={notice} error={error}
+      busy={busy} destination={engine?.publisherFundedLLM?"Cloudflare Workers AI":modelDestination(engine)}
+      active={!!ready} names={names} log={log} save={save} select={select} blank={blank}
+      run={()=>void run()} stop={()=>controller.current?.abort()} advanced={()=>setAdvanced(true)}
+      edit={text=>void edit(last,text)}/> : <>
+    <header><strong>Fabric</strong><button disabled={busy} onClick={()=>{setFocus(false);setAdvanced(false)}}>Volver al cuaderno</button><button className="link" onClick={() => openTool("workspace")}>{title}</button>
       <button className="link" onClick={() => openTool("assistant")}>Model settings</button></header>
     <section className="drafts desk" aria-label="Project workspace">
       <nav aria-label="Projects">
@@ -366,6 +373,7 @@ export function Studio({ engine, children }: { engine: any; children: ReactNode 
       </div>
       </aside>
     </section>
+    </>}
     <Board />
     <div className="band tools">{children}</div>
   </div>;

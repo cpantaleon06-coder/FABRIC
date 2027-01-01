@@ -90,6 +90,12 @@ try {
   await card("Critic").getByText("The buyer is Marta").waitFor({ state: "detached" });
   check("a person can make an agent forget", true);
 
+  const nb=page.locator(".notebook");
+  await nb.getByLabel("Tarea",{exact:true}).fill("Plan the next visit");
+  await nb.getByLabel("Fuentes").fill("The group has 12 members");
+  await nb.getByText("Delegar al equipo local").click();
+  await nb.getByText("Abrir en otro cuaderno").click();
+  check("the notebook delegates with its sources and opens an editable result", (await nb.getByLabel("Documento editable").inputValue())==="The visit costs 408 euros." && JSON.stringify(sent).includes("The group has 12 members"));
   slow = true;
   await crew.locator("#crew-goal").fill("A long one");
   await start().click();
