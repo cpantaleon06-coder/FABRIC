@@ -1,0 +1,52 @@
+{
+  "capsule_version": 1,
+  "id": "E2-lookup-gemini-3.5-flash-lite-2026-12-29T22-07-51.688Z",
+  "created_at": "2026-12-29T22:07:53.049Z",
+  "author": {
+    "agent": "fabric-bench"
+  },
+  "claim": "fabric_bench on gemini-3.5-flash-lite, exam E2-lookup (Grounded lookup of a made-up part). Result: PASS.",
+  "output": {
+    "text": "{\n  \"sku\": \"QK-12\",\n  \"unit_price_cents\": 4250,\n  \"supplier\": \"Brannock & Vale\"\n}"
+  },
+  "evidence": [
+    {
+      "kind": "log",
+      "ref": "2 model calls; tools called: website_lookup_part",
+      "sha256": "sha256:434608f6e6aae0872fb98c8257145a6d9b06ed8f7f45136bcfe6664353018eba"
+    }
+  ],
+  "check": {
+    "kind": "exam",
+    "exam_id": "E2-lookup",
+    "exam_digest": "sha256:66b43e39b9b0b5e5c4f256f7fd34726cc5d748e71765b5db4652dbff612e4fc6",
+    "network_url": "http://127.0.0.1:4173/fabric_bench"
+  },
+  "setup": {
+    "model": "gemini-3.5-flash-lite",
+    "provider": "generativelanguage.googleapis.com",
+    "tools": [
+      "fabric_math",
+      "http://localhost:4174/ostrava_belts",
+      "website_calculate",
+      "website_get_customer",
+      "website_lookup_part",
+      "website_search_docs"
+    ],
+    "limits": {
+      "max_steps": 12
+    },
+    "agent_fingerprint": "sha256:628b5d2e7c28f4866b9949bd9d3f93f8522e08a5c7c2f3f80b9628154b5e9664",
+    "network_digest": "sha256:a74c77371ca6a5bfe7ada8815935c03ddff9a1678ec4620bb335f369997d2c7a"
+  },
+  "cost": {
+    "usd": null,
+    "prompt_tokens": 1560,
+    "completion_tokens": 62
+  },
+  "result": {
+    "verdict": "PASS",
+    "reason": "exact SKU, unit price and supplier"
+  },
+  "digest": "sha256:272b8616dfb4436dca22827f85e28dc78da9edc39065df396e274b5bedd156ef"
+}

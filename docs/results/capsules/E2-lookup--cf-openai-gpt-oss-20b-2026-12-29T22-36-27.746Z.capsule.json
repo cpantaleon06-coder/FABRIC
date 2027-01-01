@@ -1,0 +1,52 @@
+{
+  "capsule_version": 1,
+  "id": "E2-lookup--cf-openai-gpt-oss-20b-2026-12-29T22-36-27.746Z",
+  "created_at": "2026-12-29T22:36:29.030Z",
+  "author": {
+    "agent": "fabric-bench"
+  },
+  "claim": "fabric_bench on @cf/openai/gpt-oss-20b, exam E2-lookup (Grounded lookup of a made-up part). Result: PASS.",
+  "output": {
+    "text": "{\"sku\":\"QK-12\",\"unit_price_cents\":4250,\"supplier\":\"Brannock & Vale\"}"
+  },
+  "evidence": [
+    {
+      "kind": "log",
+      "ref": "2 model calls; tools called: website_lookup_part",
+      "sha256": "sha256:9cd844c8daa60fb9f68c4ae29345b29f29c56d8be7d4e2dbd8c3e35207a92f06"
+    }
+  ],
+  "check": {
+    "kind": "exam",
+    "exam_id": "E2-lookup",
+    "exam_digest": "sha256:66b43e39b9b0b5e5c4f256f7fd34726cc5d748e71765b5db4652dbff612e4fc6",
+    "network_url": "https://fabric-kestrel.pages.dev/fabric_bench"
+  },
+  "setup": {
+    "model": "@cf/openai/gpt-oss-20b",
+    "provider": "fabric-kestrel.pages.dev",
+    "tools": [
+      "fabric_math",
+      "https://ostrava-belts.pages.dev/ostrava_belts",
+      "website_calculate",
+      "website_get_customer",
+      "website_lookup_part",
+      "website_search_docs"
+    ],
+    "limits": {
+      "max_steps": 12
+    },
+    "agent_fingerprint": "sha256:d45837689d5c8dce797769d95950a1787975de2133e31d05b97c7a9324024501",
+    "network_digest": "sha256:8bf081b988a4419de561e559f60650eb47b5ca9d05e2a8f42400282819237e8a"
+  },
+  "cost": {
+    "usd": null,
+    "prompt_tokens": 1429,
+    "completion_tokens": 126
+  },
+  "result": {
+    "verdict": "PASS",
+    "reason": "exact SKU, unit price and supplier"
+  },
+  "digest": "sha256:59b41a8ee8dcf20d600f9b13d517abe271e1b0a5a63f460158202933fb53163c"
+}

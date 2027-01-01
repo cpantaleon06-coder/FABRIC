@@ -1,6 +1,6 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { buildPassport, capsuleFromExamRun, EXAMS, examDigest, sealCapsule, validatePassport } from "../src/index.ts";
+import { buildPassport, capsuleFromExamRun, EXAMS, examDigest, regrade, sealCapsule, validatePassport, verifyCapsule } from "../src/index.ts";
 
 const site = new URL("../../../apps/web/public/", import.meta.url);
 const manifest = JSON.parse(readFileSync(new URL("agent-manifest.json", site), "utf8"));
@@ -11,6 +11,16 @@ const make = (verdict: "PASS" | "FAIL" | "CANNOT CHECK", answer: string | null, 
 const good = '{"sku":"QK-12","unit_price_cents":4250,"supplier":"Brannock & Vale"}';
 
 describe("passport", () => {
+  it("has the file behind every score it publishes, and each one still grades the same", async () => {
+    const dir = new URL("../../../docs/results/capsules/", import.meta.url);
+    const files = readdirSync(dir).map((f) => JSON.parse(readFileSync(new URL(f, dir), "utf8")));
+    for (const c of files) {
+      expect(await verifyCapsule(c), c.id).toMatchObject({ ok: true, intact: true });
+      expect((await regrade(c)).verdict, c.id).toBe(c.result.verdict);
+    }
+    const published = JSON.parse(readFileSync(new URL("agent-facts.json", site), "utf8")).fabric.scores.flatMap((s: any) => s.capsules);
+    expect(files.map((c) => c.digest)).toEqual(expect.arrayContaining(published));
+  });
   it("meets the AgentFacts schema and has no global score", async () => {
     const p = await buildPassport({ manifest, network, siteUrl: "https://site.test/", capsules: [] });
     expect(validatePassport(p)).toEqual({ ok: true });
