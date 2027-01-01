@@ -120,7 +120,7 @@ You lead other agents: {json.dumps([{"name": a["name"], "does": a["role"]} for a
 First count what the task asks for. {"Some results are below: ask for more only if something is missing or wrong." if results else "If it asks for two or more things, do not do them yourself: give each one to the agent that does it."}
 To give work, reply with one JSON object and no other text, and you will get the results:
 {{"delegate": [{{"to": "agent name", "task": "..."}}]}}
-- task: everything that agent needs, with the facts and numbers. It sees only the words you write here.
+- task: everything that agent needs, with the facts and numbers. It sees what you write here and the document, if there is one. It does not see your other messages.
 
 If the task is one simple step, or the results are enough, finish it with this instead:""" if others else """
 Reply with one JSON object and no other text:"""

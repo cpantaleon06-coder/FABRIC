@@ -1,20 +1,27 @@
 // fabric open: the workspace on this computer, in the browser. It serves the built site and, beside it,
-// the project's task board and its team of agents (packages/harness). The page can never run a command.
+// the project's task board and its team of agents (packages/harness). The page can never run a command, and it reaches
+// only what `local` below lists.
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { askAgent, findAgents } from "./agents.ts";
+import { chooseFolder, listShared, look, openShared, readText, recent, remember, rememberWindow, saveShared } from "./folder.ts";
 import { harness } from "./harness.ts";
 import { addTask, normalCommand, readBoard } from "./tasks.ts";
+import { readWorkers } from "./work.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 // In the installed package the sites are beside dist/; in this repository they are where they are built.
 const packed = existsSync(path.join(here, "../web"));
 const place = (inPackage: string, inRepo: string) => path.resolve(here, packed ? `../${inPackage}` : `../../../${inRepo}`);
-const [SERVER, HARNESS, WEB, PARTNER] = [place("serve_site.mjs", "scripts/check/serve_site.mjs"), place("harness", "packages/harness"), place("web", "apps/web/dist"), place("partner", "apps/partner")];
-const PARTNER_PORT = 4174; // the site's files name the partner at this address
+const [SERVER, HARNESS, WEB] = [place("serve_site.mjs", "scripts/check/serve_site.mjs"), place("harness", "packages/harness"), place("web", "apps/web/dist")];
+
+// The command that serves this page, for another terminal: the one on PATH can be older.
+const quote = (s: string) => /^[\w@%+=:,./-]+$/.test(s) ? s : "'" + s.replaceAll("'", "'\\''") + "'";
+const self = [process.execPath, path.resolve(process.argv[1] ?? "")].map(quote).join(" ");
 
 // The challenge's own site server, unchanged, in its own process. Resolves to its address once it listens.
 function site(folder: string, args: string[], children: ChildProcess[]): Promise<string> {
@@ -39,7 +46,7 @@ async function read(req: http.IncomingMessage, most: number): Promise<any> {
 }
 
 async function board(req: http.IncomingMessage, res: http.ServerResponse, project: string) {
-  if (req.method === "GET") return json(res, 200, { project: path.basename(project), tasks: await readBoard(project) });
+  if (req.method === "GET") return json(res, 200, { project: path.basename(project), tasks: await readBoard(project), workers: readWorkers(project) });
   if (req.method !== "POST") return json(res, 405, { error: "Method not allowed" });
   try {
     const { goal, command, after = [] } = await read(req, 20_000);
@@ -74,13 +81,34 @@ async function chat(req: http.IncomingMessage, res: http.ServerResponse) {
   res.end();
 }
 
-export async function openWorkspace(project: string, port: number): Promise<{ url: string; note: string; close: () => void }> {
+export async function openWorkspace(project: string, port: number): Promise<{ url: string; close: () => void }> {
   if (!existsSync(path.join(WEB, "index.html"))) throw new Error("The site is not built. Run pnpm build first.");
   const children: ChildProcess[] = [];
   const token = randomBytes(24).toString("base64url");
   const host = `127.0.0.1:${port}`;
-  const team = harness(HARNESS, project);
-  const free = usesFreeModel(project);
+  let team = harness(HARNESS, project);
+  let free = usesFreeModel(project);
+  remember(project);
+  // What the page may ask of this computer, besides the board and the team.
+  async function local(method: unknown, params: any, signal: AbortSignal): Promise<unknown> {
+    switch (method) {
+      case "info": return { folder: project, recent: recent().filter((f) => f !== project), agents: await findAgents(), command: self };
+      case "ask": return { text: await askAgent(String(params.agent), String(params.prompt), signal) };
+      case "look": return look(params.path ?? project, project);
+      case "text": return readText(params.path, project);
+      case "project": {
+        const next = recent().includes(params.path) ? String(params.path) : chooseFolder(params.path, project);
+        team.close();
+        project = next; team = harness(HARNESS, project); free = usesFreeModel(project);
+        remember(project);
+        return { folder: project };
+      }
+      case "shared": return listShared(project);
+      case "open": return openShared(project, params.id);
+      case "save": return saveShared(project, params);
+      default: throw new Error("unknown request");
+    }
+  }
   let files = "";
   const server = http.createServer((req, res) => {
     // Another site can point its own name at this computer; only this exact address is answered.
@@ -93,6 +121,11 @@ export async function openWorkspace(project: string, port: number): Promise<{ ur
     if (free && req.method === "GET" && /^\/(agent-manifest|[\w-]+\.network)\.json$/.test(req.url!) && existsSync(path.join(WEB, req.url!))) return json(res, 200, published(req.url!.slice(1), host));
     if (req.url?.startsWith("/api/")) {
       if (req.headers.authorization !== `Bearer ${token}`) return json(res, 401, { error: "Open the address that fabric open printed." });
+      if (req.url === "/api/local" && req.method === "POST") {
+        const gone = new AbortController();
+        res.on("close", () => gone.abort());
+        return void read(req, 20_000_000).then(({ method, params }) => local(method, params ?? {}, gone.signal)).then((result) => json(res, 200, result), (err) => { if (!res.destroyed) json(res, 400, { error: err.message }); });
+      }
       if (req.url === "/api/team" && req.method === "POST")
         return void read(req, 20_000_000).then(({ method, params }) => team.ask(method, params)).then((result) => json(res, 200, result), (err) => json(res, 400, { error: err.message }));
       if (req.url !== "/api/board") return json(res, 404, { error: "Not found" });
@@ -112,10 +145,10 @@ export async function openWorkspace(project: string, port: number): Promise<{ ur
     close();
     throw err.code === "EADDRINUSE" ? new Error(`Port ${port} is in use. Close the other Fabric window, or whatever uses it.`) : err;
   }
-  const note = await site(PARTNER, ["--port", String(PARTNER_PORT), "--open-as", "localhost"], children)
-    .then(() => "", () => `The example partner shop is off: port ${PARTNER_PORT} is in use.`);
   // After "#", so the token never reaches a server log or another site.
-  return { url: `http://${host}/?studio#board=${token}`, note, close };
+  const url = `http://${host}/?app#board=${token}`;
+  rememberWindow(url);
+  return { url, close };
 }
 
 export function openBrowser(url: string) {

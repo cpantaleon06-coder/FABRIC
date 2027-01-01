@@ -99,7 +99,7 @@ the database), isolation, saved runs and backups in a real browser, with a scrip
 
 ## Drafts
 
-They are the first screen of the hosted site. In `fabric open` they are in *Drafts, step by step*.
+They are in the advanced view of the site. In `fabric open` they are in *Drafts, step by step*.
 
 *Drafts* gives one task to three prompts, planner, reviewer and editor. With a model provider, the
 planner and reviewer run at the same time and the editor receives both answers. Without one, open *Show all options*, copy each prompt

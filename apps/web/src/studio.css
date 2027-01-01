@@ -21,6 +21,10 @@
 #board form label { display: grid; gap: 6px; width: 100%; }
 #board form :is(input, select) { width: 100%; }
 #board > .note { margin-top: 40px; }
+#board > ul { margin: 16px 0 0; padding: 0; list-style: none; overflow-wrap: anywhere; }
+#board .split h3 { margin: 24px 0 0; }
+#board .split pre { margin-top: 8px; }
+#board .split details { margin-top: 24px; }
 :is(#board, #install) pre { margin: 20px 0 0; padding: 16px 18px; border: 3px solid var(--ink); border-radius: 14px; background: #fff; color: var(--ink); font-size: 0.95rem; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 #install a:is(:link, :visited) { color: #fff; }
 

@@ -1,54 +1,41 @@
 # Fabric
 
-**Bring your own task, coordinate contributors and review the result.**
+**Your AI agents, working on one document.** Add your notes and say what you need. One agent proposes, another looks
+for errors, a third one writes. Then fixed code, not a model, looks for each quotation of the document in your sources
+and shows the ones that are not there.
 
-The default page opens the workspace. Paste a brief and optional source text, or load a text,
-Markdown or CSV file. Adjust the team before starting. One editor can work alone. With multiple
-roles, up to two agents run concurrently. Open a role to override the provider model, add role notes,
-exclude direct document input or select earlier answers. The editor receives all answers.
-Enable Pause before editor to require a separate approval. Cancel individual requests or stop the team.
-Rerunning skips completed answers. The activity log covers the latest run until switching tasks or reloading.
-Manual answers also work offline after the page loads. Required phrases check exact text only.
-Download a task as JSON to import it on another device. A revision keeps the previous task.
-Exports include notes and sources. Answers may quote source material even when direct input is off.
-All roles share the configured provider. A cancellation discards late results but cannot reverse billing.
-After synthesis open Adaptive review. Invite specific roles to read the full draft, including any
-quoted material. This loop omits direct memory, source files and tools. Each round requests
-structured reviews. Automatic mode orders reviewers by observed objection frequency and response
-time within the current task session. It starts in pairs and can switch to sequential checks.
-Automatic mode collects all feedback when only one editor call remains, near the round limit or
-when multiple reviewers have raised objections. Sequential mode stops at the first objection. Parallel review collects every vote in pairs.
-Automatic and Sequential skip reviewer requests for drafts already failing local checks.
-An approval names the exact passages it depends on. A rewrite that changes one of them, or an approval that names none,
-sends that reviewer back first. An approval whose passages are intact waits, and its reviewer does the final check.
-It never counts for the new text: all invited reviewers must approve the same final draft, and code checks the required
-phrases and length again. Collecting all feedback, as above, asks everyone at once.
-Deferred checks measure skipped requests within a round, not a guaranteed reduction in total cost.
-Scheduling samples stay in memory and reset on reload, task switch or manual reset.
-Repeated drafts and local regressions stop the loop. Save a proposal as a separate task before
-leaving. Existing request budgets and the optional editor approval apply to every round.
+| | On the web | Installed (Linux, macOS) |
+| --- | --- | --- |
+| For | You, in your browser | You and your team |
+| Agents | The included model, or your own key | Your Claude Code, Codex and Ollama, found by themselves |
+| Sources | Files that you add | Also the folders of your projects |
+| Shared notebooks | No | In the project's folder: Drive, Dropbox or git carry them |
 
-Role tools are off by default. Enable exact line search or draft checks on a tool-capable model.
-To allow a second opinion, enable consultations on both the editor and each willing contributor.
-Only the editor can request one critique per contributor per run. A critique receives the role, goal and its prior answer.
-Each task allows five provider attempts per role by default (adjustable from zero to 50). Failed attempts count.
-The browser reserves calls before sending. This is a local usage control, not a billing cap. Revisions reset counters.
-Role memory is explicitly saved, included in exports and reused in revisions. Forgetting affects only the current copy.
-Word and phrase checks flag issues for human review without blocking the next step.
+To install, copy the line in the *Install* section of the start page. From this repository, with Node 22.18 or newer,
+run `./Fabric.sh your-project`. The pages are in Spanish or English, as your browser asks.
 
+- Agents use the accounts you already have with them. Fabric gives each one only the text, in an empty folder.
+- A found quotation has the same words as the source. It does not mean that the conclusion is right: read the document.
+- If two people change a shared notebook at once, both versions are kept.
 
-For Pages run `pnpm --dir apps/web build:workspace https://your-host.example` and deploy
-`.cache/workspace`. Use the exact site origin. This build includes only the document workspace
-network. The model service still needs its AI and quota bindings.
+| To work on | Look at |
+| --- | --- |
+| The start page | [Landing.tsx](apps/web/src/Landing.tsx) |
+| The notebook | [Notebook.tsx](apps/web/src/Notebook.tsx), [Studio.tsx](apps/web/src/Studio.tsx) |
+| The agents of this computer | [agents.ts](packages/cli/src/agents.ts) |
+| Folders and shared notebooks | [folder.ts](packages/cli/src/folder.ts) |
+| The installer | [install.sh](apps/web/install.sh) |
+| A person's whole path, tested | [notebook.e2e.mjs](tests/e2e/notebook.e2e.mjs) |
 
-With `fabric open`, on your computer, the same question goes to a team of agents that remember (`docs/design/harness.md`),
-and *History* shows what they, your coding agents and you did. What is above is then in *Drafts, step by step*.
+The tools behind it, such as the task board, the team with memory and the checks of agents, are in
+[the advanced view](docs/use/advanced-view.md). To prepare the site with its installer:
 
-The page opens with one question, *What do you need?*, and one button. *Show all options* adds the projects, the
-editor and each agent's settings. Below it, *Check an agent's work* has the tools that test agents: *Agent team*, *Check a file*,
-*Find agents*, *Ask another site*, *Agent scores* and *Run and verify*. They use Kestrel Parts, a made-up shop.
-The first screen with one question, the explanations and the chat with the shop's agent open only on
-localhost, at `/?lab`.
+```sh
+pnpm cli:pack
+pnpm --dir apps/web build:workspace https://your-host.example "$PWD"/dist/cli/fabric-cli-*.tgz
+```
+
+## Why it can be trusted
 
 When agents on different sites and runtimes work together, the receiver has to trust a result
 it did not see being made. FABRIC is an open execution-assurance layer for the
@@ -91,7 +78,7 @@ server), `apps/partner/bridge/action-bridge.html`, `apps/partner/assistant.css` 
 npm install --global --ignore-scripts https://fabric-kestrel.pages.dev/fabric-cli.tgz
 ```
 
-Then run `fabric open` in a project. Claude Code, Codex and other agents take tasks from one board, on one
+Then run `fabric open` in a project. `fabric work` keeps an agent working on its tasks by itself (`docs/use/cli.md`). Claude Code, Codex and other agents take tasks from one board, on one
 computer or through git, and a task is done only when a second agent passes the same check. `docs/use/cli.md`
 
 From a clone, `./Fabric.sh` opens the same workspace in its own window on Linux with Chrome or Chromium, and

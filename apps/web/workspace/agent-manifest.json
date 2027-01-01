@@ -1,6 +1,6 @@
 {
   "brand":"Fabric",
-  "networks":[{"name":"workspace","front_man":"document_reviewer","hocon":"./workspace.network.json","description":"Review a document against explicit requirements."}],
+  "networks":[{"name":"workspace","front_man":"fabric_guide","hocon":"./workspace.network.json","description":"Ask about Fabric, or have a document reviewed against explicit requirements."}],
   "llm_router":{"mock":false,"publisher_funded":true,"byok_router":"https://generativelanguage.googleapis.com/v1beta/openai"},
   "allowed_peers":[],
   "peer_policy":{"mode":"closed","deny_origins":[]},

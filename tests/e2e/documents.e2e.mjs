@@ -21,7 +21,7 @@ const visit = async () => {
   let answer = true;
   page.on("pageerror", (e) => { check("no error in the page", false, e.message); });
   page.on("dialog", (d) => { said.push(d.message()); return answer ? d.accept() : d.dismiss(); });
-  await saveKey(page, WEB, KEY);
+  await saveKey(page, WEB + "?advanced", KEY);
   const tool = page.locator("#documents");
   const go = tool.getByRole("button", { name: "Check my documents" });
   return { context, page, tool, go, said, no: () => { answer = false; }, yes: () => { answer = true; }, review: tool.locator("#review") };

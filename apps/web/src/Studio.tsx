@@ -1,6 +1,7 @@
+import {Notebook} from "./Notebook.tsx";
 import {ReviewLoop} from "./ReviewLoop.tsx";
 import {AgentError,assess,debit,left,solve,checkHostedSize} from "./capabilities.ts";
-import {agents, inputs, execute, prompt, type Agent} from "./harness.ts";
+import {agents, inputs, execute, prompt, LIMIT_MS, type Agent} from "./harness.ts";
 import { evaluateText, restoreProject, revised } from "./project.ts";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Board, token } from "./Board.tsx";
@@ -9,21 +10,42 @@ import { download } from "./download.ts";
 import { openTool, Tool } from "./Tool.tsx";
 import { modelDestination, workspace } from "./workspace.ts";
 import type { Project } from "./store.ts";
+import { agentName, isAgent, local, type Here, type SharedRow } from "./local.ts";
+import { t } from "./lang.ts";
+
+const SEATS="fabric-seats"; // which agent of this computer takes each role
+let seats:string[]=[];
+function takeSeats(here:Here){
+  const ids=here.agents.map(a=>"agent:"+a.id), programs=ids.filter(id=>!id.startsWith("agent:ollama/"));
+  const [first,second=first]=programs.length?programs:ids.slice(0,1);
+  let saved:string[]=[];
+  try{saved=JSON.parse(localStorage.getItem(SEATS)??"[]")}catch{/* as if nobody chose */}
+  // The reviewer is another agent than the writer, if there are two.
+  seats=first?[first,second,first].map((d,i)=>typeof saved[i]==="string" && (!saved[i]||ids.includes(saved[i]))?saved[i]:d):[];
+}
+// What this computer last saw of each shared notebook. Kept apart from the notebook, so writing in it never brings back an old mark.
+const marks={
+  key:"",
+  read():Record<string,string|null>{try{return JSON.parse(localStorage.getItem(marks.key)??"{}")}catch{return {}}},
+  set(id:string,rev:string|null){localStorage.setItem(marks.key,JSON.stringify({...marks.read(),[id]:rev}))},
+};
 
 
 const blank = (): Project => ({
   id: crypto.randomUUID(), goal: "", answers: ["", "", ""], sources: ["", "", ""],
   roles: [
-    "Propose a concrete solution and the steps to implement it.",
-    "Identify risks, missing information and alternatives. Suggest checks.",
-    "Combine the supplied contributions into a final answer. Flag disagreements and uncertainties. Write plain text without Markdown symbols.",
+    t("Answer in the language of the task. Study the sources and propose a concrete solution. Separate facts from assumptions.", "Responde en el idioma de la tarea. Analiza las fuentes y propone una solución concreta. Distingue hechos de supuestos."),
+    t("Answer in the language of the task. Find contradictions, risks and missing facts in the sources.", "Responde en el idioma de la tarea. Identifica contradicciones, riesgos y datos que faltan en las fuentes."),
+    t("Deliver the document that was asked for, in the language of the task. Join the contributions and point out doubts. Support each fact that comes from a source with a short quotation between “ ”, copied word for word, and the name of the source in parentheses. Use short headings and lists, no tables. Do not invent facts or references.",
+      "Entrega el documento solicitado en el idioma de la tarea. Integra los aportes y señala dudas. Apoya cada dato que salga de una fuente con una cita breve entre “ ”, copiada palabra por palabra, y el nombre de la fuente entre paréntesis. Usa títulos cortos y listas, sin tablas. No inventes datos ni referencias."),
   ],
+  ...(seats.length?{agents:seats.map(model=>({model,document:true,after:[],context:""}))}:{}),
 });
 
 export function failureReason(error: unknown) {
   if (error instanceof AgentError) return error.message;
   if (error instanceof Error) {
-    if (error.name === "TimeoutError") return "Timed out after two minutes. Retry this task.";
+    if (error.name === "TimeoutError") return "No answer after five minutes. Retry this task.";
     if (error.name === "ProviderError") return "Connection failed. Check the network and provider address, then retry.";
     if (error.name === "ProviderHttpError" && "status" in error) {
       if (error.status === 429) return "Provider limit reached (HTTP 429). Check your quota or retry later.";
@@ -34,8 +56,11 @@ export function failureReason(error: unknown) {
 }
 
 export function Studio({ engine, onSaved, children }: { engine: any; onSaved: () => void; children: ReactNode }) {
-  // With `fabric open` the question goes to the team in packages/harness. Without Python, to the three agents of this page.
+  // With `fabric open` the question of the advanced view goes to the team in packages/harness. Without Python, to the three agents of this page.
   const [noTeam, setNoTeam] = useState(token ? "" : "hosted");
+  const [advanced,setAdvanced]=useState(new URLSearchParams(location.search).has("advanced"));
+  const [here,setHere]=useState<Here>(); // the installed Fabric only
+  const [shared,setShared]=useState<SharedRow[]>([]);
   const editor = useRef<HTMLTextAreaElement>(null);
   // The simple view is one question and its answer. What a visitor chose is kept for the next visit.
   const [focus,setFocus] = useState(() => localStorage.getItem("fabric-view") !== "all");
@@ -59,6 +84,7 @@ export function Studio({ engine, onSaved, children }: { engine: any; onSaved: ()
   const remaining = project.answers.filter(a => !a.trim()).length;
   const ready = engine?.top?.llm && !engine.mockLLM && (engine.publisherFundedLLM || (engine.byokKey && engine.byokKey !== "demo"));
   const model = engine?.modelOverride || engine?.top?.network?.config?.llm_config?.model_name;
+  const able = team.every((a,i)=>!!project.answers[i].trim() || isAgent(a.model) || !!ready);
   const complete = project.answers.every(a => a.trim());
   const valid = project.goal.trim() && project.roles.every(r => r.trim());
 
@@ -72,11 +98,11 @@ export function Studio({ engine, onSaved, children }: { engine: any; onSaved: ()
 
   useEffect(() => {
     document.title = "Fabric | Agent workspace";
-    workspace.info().then(w => {
+    (token ? local<Here>("info").then(h=>{setHere(h);marks.key="fabric-shared:"+h.folder;takeSeats(h)}).catch((e:Error)=>setError(e.message)) : Promise.resolve()).then(()=>workspace.info()).then(w => {
       if (!w) throw new Error("Workspace unavailable");
       setTitle(w.name);
       setProjects(w.projects ?? []);
-      if (w.projects?.length) select(w.projects[0]);
+      select(w.projects?.[0] ?? blank());
     }).catch(e => setError(e.message));
     // Another window may have changed this workspace: coming back here shows what it saved, so nothing old is saved over it.
     const refresh = async () => {
@@ -99,6 +125,7 @@ export function Studio({ engine, onSaved, children }: { engine: any; onSaved: ()
     setNotice("Saving…");
     try {
       await workspace.saveProject(next,charge);
+      if (next.id in marks.read()) later(next);
       if (current.current === next) setNotice("Saved locally");
       return true;
     } catch {
@@ -106,6 +133,63 @@ export function Studio({ engine, onSaved, children }: { engine: any; onSaved: ()
       return false;
     }
   }
+
+  // Shared notebooks are files in the project's folder. Each change goes there, and every 3 seconds the page looks for the team's.
+  const unsent=useRef(new Map<string,Project>());
+  const sending=useRef<Promise<void>>(Promise.resolve());
+  const timer=useRef(0);
+  async function replace(next:Project){ // a version of somebody else: the call counts of this browser do not apply to it
+    await workspace.deleteProject(next.id);
+    await workspace.saveProject(next);
+    setProjects(list=>[next,...list.filter(p=>p.id!==next.id)]);
+  }
+  async function adopt(id:string){
+    const found=await local<{notebook:Project;rev:string}>("open",{id});
+    const next={...restoreProject(found.notebook),id};
+    marks.set(id,found.rev);
+    await replace(next);
+    select(next);
+  }
+  async function send(){
+    for(const [id,p] of [...unsent.current]){
+      unsent.current.delete(id);
+      try{
+        const r=await local<{rev:string}|{theirs:{notebook:Project;by:string;rev:string}}>("save",{notebook:p,by:localStorage.getItem("fabric-name")??"",rev:marks.read()[id]??null});
+        if("rev" in r){marks.set(id,r.rev);continue}
+        // Two people changed it at once. Nothing is lost: theirs keeps the place and mine becomes a copy.
+        const open=current.current.id===id, mine={...(open?current.current:p),id:crypto.randomUUID(),goal:p.goal+t(" (my copy)"," (mi copia)")};
+        unsent.current.delete(id);
+        marks.set(id,r.theirs.rev);
+        await replace({...restoreProject(r.theirs.notebook),id});
+        await workspace.saveProject(mine);
+        setProjects(list=>[mine,...list]);
+        if(open) select(mine);
+        setError(t(`${r.theirs.by} changed this notebook at the same time. Your version is in a copy.`,`${r.theirs.by} cambió este cuaderno al mismo tiempo. Tu versión quedó en una copia.`));
+      }catch(e){ if(!unsent.current.has(id)) unsent.current.set(id,p); setError((e as Error).message) }
+    }
+  }
+  function later(p:Project){
+    unsent.current.set(p.id,p);
+    clearTimeout(timer.current);
+    timer.current=window.setTimeout(()=>{sending.current=sending.current.then(send)},600);
+  }
+  function share(p:Project){marks.set(p.id,marks.read()[p.id]??null);later(p)}
+  useEffect(()=>{
+    if(!here) return;
+    let on=true, next=0;
+    const look=async()=>{
+      try{
+        const rows=await local<SharedRow[]>("shared");
+        if(!on) return;
+        setShared(rows);
+        const row=rows.find(r=>r.id===current.current.id);
+        if(row && marks.read()[row.id] && row.rev!==marks.read()[row.id] && !unsent.current.size && !controller.current) await sending.current.then(()=>row.rev!==marks.read()[row.id] && !unsent.current.size ? adopt(row.id) : undefined);
+      }catch{/* the next look tries again */}
+      if(on) next=window.setTimeout(look,3000);
+    };
+    void look();
+    return ()=>{on=false;clearTimeout(next)};
+  },[here]);
 
   function edit(i: number, text: string, source = "Manual") {
     const p = current.current;
@@ -117,7 +201,7 @@ export function Studio({ engine, onSaved, children }: { engine: any; onSaved: ()
   }
 
   async function reserve(j:number,input:string,tools:unknown[]){
-    if(engine.publisherFundedLLM) checkHostedSize(team[j].model.trim()||model,input,tools);
+    if(engine?.publisherFundedLLM && !isAgent(team[j].model)) checkHostedSize(team[j].model.trim()||model,input,tools);
     const p=current.current;
     const updated=debit(agents(p),j);
     if(!await save({...p,agents:updated},j)) throw new AgentError("Could not reserve a call. Reload before retrying.");
@@ -125,6 +209,12 @@ export function Studio({ engine, onSaved, children }: { engine: any; onSaved: ()
 
   async function chat(j:number,input:string,tools:unknown[],signal:AbortSignal){
     const chosen=team[j].model.trim()||model;
+    if(isAgent(chosen)){
+      const name=agentName(chosen,here);
+      const {text}=await local<{text:string}>("ask",{agent:chosen.slice(6),prompt:input},signal)
+        .catch((e:Error)=>{throw signal.aborted ? e : new AgentError(`${name}: ${e.message}`)});
+      return {content:text,finishReason:"stop",model:name,toolCalls:undefined};
+    }
     const result=await engine.top.llm.chat({model:chosen,origin:location.origin,
       ...(tools.length?{tools}:{}),messages:[{role:"user",content:input}],signal})
       // The free service says in plain words why it refused; the runtime passes that on as a plain Error.
@@ -133,7 +223,7 @@ export function Studio({ engine, onSaved, children }: { engine: any; onSaved: ()
   }
 
   async function run(target?:number) {
-    if(controller.current || !ready || !valid) return;
+    if(controller.current || !(target===undefined?able:isAgent(team[target].model)||ready) || !valid) return;
     const control=new AbortController();
     controller.current=control;
     setBusy(true);
@@ -290,7 +380,7 @@ export function Studio({ engine, onSaved, children }: { engine: any; onSaved: ()
           request={async(i,text,signal)=>{
             await reserve(i,text,[]);
             signal.throwIfAborted();
-            const combined=AbortSignal.any([signal,AbortSignal.timeout(120000)]);
+            const combined=AbortSignal.any([signal,AbortSignal.timeout(LIMIT_MS)]);
             const result=await chat(i,text,[],combined);
             combined.throwIfAborted();
             if(result.finishReason!=="stop"||result.toolCalls?.length||!result.content?.trim())
@@ -379,14 +469,21 @@ export function Studio({ engine, onSaved, children }: { engine: any; onSaved: ()
     </section>
   </div>;
   return <div id="studio">
-    <header><strong>Fabric</strong><button className="link" onClick={() => openTool("workspace")}>{title}</button>
+    {!advanced ? <Notebook project={project} projects={projects} title={title} notice={notice} error={error}
+      busy={busy} destination={engine?.publisherFundedLLM?"Cloudflare Workers AI":modelDestination(engine)}
+      included={!!ready} active={able} names={names} log={log} save={save} select={select} blank={blank}
+      run={()=>void run()} stop={()=>controller.current?.abort()} advanced={()=>setAdvanced(true)}
+      edit={text=>void edit(last,text)} here={here} shared={shared} share={share} openShared={id=>void adopt(id).catch(e=>setError(e.message))}
+      seat={(i,model)=>{seats[i]=model;localStorage.setItem(SEATS,JSON.stringify(seats));configure(i,{model})}}/> : <>
+    <header><strong>Fabric</strong><button disabled={busy} onClick={()=>setAdvanced(false)}>{t("Back to the notebook","Volver al cuaderno")}</button><button className="link" onClick={() => openTool("workspace")}>{title}</button>
       <button className="link" onClick={() => openTool("assistant")}>Model settings</button></header>
     {token && noTeam && <p className="warn" role="alert">{noTeam}</p>}
-    {noTeam ? drafts : <Crew onSaved={onSaved} onMissing={setNoTeam} />}
+    {noTeam ? drafts : <Crew onSaved={onSaved} onMissing={setNoTeam} />}</>}
+    <details id="tools" open={advanced}><summary>{t("Advanced tools","Herramientas avanzadas")}</summary>
     <Board />
     <div className="band tools">
-      {!noTeam && <Tool id="drafts" title="Drafts, step by step" about="Run each agent yourself, or paste answers from another AI tool.">{drafts}</Tool>}
+      {advanced && !noTeam && <Tool id="drafts" title="Drafts, step by step" about="Run each agent yourself, or paste answers from another AI tool.">{drafts}</Tool>}
       {children}
-    </div>
+    </div></details>
   </div>;
 }

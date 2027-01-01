@@ -11,9 +11,12 @@
 // Exit codes: 0 PASS, 1 FAIL, 3 CANNOT CHECK or a changed capsule, 2 usage error.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { parseArgs } from "node:util";
+import { openWindow, usualFolder } from "./folder.ts";
 import { openBrowser, openWorkspace } from "./open.ts";
 import { addTask, claimTask, dropTask, encodeCommand, findProject, readBoard, saveRun, splitCommand, type TaskView } from "./tasks.ts";
+import { work } from "./work.ts";
 import { compareRuns, canonicalJson, agentFingerprint, buildPassport, regrade, validatePassport, sealCapsule, sha256, verifyCapsule, type Capsule, type Grade } from "@fabric/core";
 
 const LOG_TAIL = 4000; // characters of output kept in the capsule; the whole log is hashed
@@ -25,6 +28,7 @@ const usage = (msg: string, code = 2): never => {
        fabric task take [ID] --agent A
        fabric task done|check ID --agent A [--model M] [--yes]
        fabric task drop ID --agent A
+       fabric work --agent A [--minutes 15] [--yes] -- AGENT CMD...   (works the board by itself)
        fabric open [PROJECT] [--port 4173] [--no-browser]
        fabric passport --site DIR --url SITE_URL [--out FILE] CAPSULE...`);
   process.exit(code);
@@ -49,6 +53,7 @@ function argumentsForCli() {
         expect: { type: "string", default: "0" },
         yes: { type: "boolean", default: false },
         after: { type: "string", default: "" },
+        minutes: { type: "string", default: "15" },
         port: { type: "string", default: "4173" },
         "no-browser": { type: "boolean" },
         site: { type: "string" },
@@ -68,7 +73,7 @@ if (opt.revision !== undefined && !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(opt.re
 if (opt.json && !["inspect", "verify", "compare", "task"].includes(verb)) usage("--json requires inspect, verify, compare or task list");
 
 // Run a command with no shell, so the capsule's command is exactly what ran.
-async function runCommand(argv: string[], expect: number, base: { claim: string; parent?: string; cwd?: string }): Promise<Capsule> {
+async function runCommand(argv: string[], expect: number, base: { claim: string; parent?: string; cwd?: string; timeout?: number; seen?: (log: string) => void }): Promise<Capsule> {
   const command = encodeCommand(argv);
   if (opt.out && existsSync(opt.out)) usage("Choose a new output file");
   if ((opt.agent ?? process.env.FABRIC_AGENT ?? "").length > 200 || !opt.model || opt.model.length > 200) usage("Invalid agent or model label");
@@ -76,9 +81,10 @@ async function runCommand(argv: string[], expect: number, base: { claim: string;
   if (!argv[0] || command.length > 3900) usage("Expected a nonempty command of at most 3900 characters");
   if (!Number.isInteger(expect) || expect < 0 || expect > 255) usage("--expect must be an exit code from 0 to 255");
   const t0 = performance.now();
-  const r = spawnSync(argv[0], argv.slice(1), { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, cwd: base.cwd });
+  const r = spawnSync(argv[0], argv.slice(1), { encoding: "utf8", maxBuffer: 64 * 1024 * 1024, cwd: base.cwd, timeout: base.timeout });
   const log = `${r.stdout ?? ""}${r.stderr ?? ""}${r.error ? String(r.error) : ""}`;
   if (base.cwd) process.stderr.write(log.slice(-LOG_TAIL)); // a task keeps no log, so show it here
+  base.seen?.(log);
   const code = r.status;
   const limits = {};
   const result: Grade =
@@ -134,6 +140,33 @@ function revisionOf(c: Capsule) {
 const plain = (s: string) => s.replace(/[\x00-\x1f\x7f-\x9f]/g, " ");
 const line = (v: TaskView) => plain(`${v.id}  [${v.state}]${v.holder ? ` ${v.holder}` : ""}  ${v.task?.goal ?? ""}${v.note ? `  (${v.note})` : ""}`);
 
+// Runs a task's check and keeps the sealed result on the board.
+async function record(project: string, v: TaskView, kind: "work" | "review", more: { timeout?: number; seen?: (log: string) => void } = {}): Promise<Capsule> {
+  const { command, expect_exit_code } = v.task!.check;
+  opt["no-log"] = true; // the board is shared, and a log can hold private paths
+  const c = await runCommand(splitCommand(command), expect_exit_code, { claim: v.task!.goal, cwd: project, ...(kind === "review" ? { parent: v.work!.digest } : {}), ...more });
+  // A check that could not run says nothing about the work, so it is not kept.
+  if (c.result.verdict !== "CANNOT CHECK") saveRun(project, v.id, kind, kind === "review" ? v.next - 1 : v.next, c);
+  return c;
+}
+
+// An agent that works the board by itself, after the person has read every command that it will run.
+async function worker(argv: string[]): Promise<number> {
+  const project = findProject(process.cwd()), agent = (opt.agent ?? "").trim(), minutes = Number(opt.minutes);
+  if (!project) throw new Error("No tasks here yet. Add one with fabric task add.");
+  if (!agent || agent.length > 200) usage("Say who works with --agent, such as claude-code or codex");
+  if (!argv.length) usage("Give the agent's own command after --, such as: codex exec");
+  if (!(minutes > 0 && minutes <= 240)) usage("--minutes must be more than 0, and 240 at most");
+  const agreed = new Set((await readBoard(project)).flatMap((v) => v.task && v.state !== "done" ? [v.task.check.command] : []));
+  console.error(`In ${project}, ${plain(agent)} will run these until every task is done or you press Ctrl+C:\n  ${plain(encodeCommand(argv))} "<the task>"\n${[...agreed].map((c) => `  ${plain(c)}`).join("\n")}`);
+  if (!opt.yes) { console.error("Read them, then run again with --yes. Tasks added later with another command are not run."); return 3; }
+  return work({ project, agent, argv, minutes, agreed, say: (t) => console.error(`[${plain(agent)}] ${plain(t)}`), check: async (v, kind) => {
+    let log = "";
+    const c = await record(project, v, kind, { timeout: minutes * 60_000, seen: (l) => { log = l; } });
+    return { ...c.result, log };
+  } });
+}
+
 // The board's commands, for agents and people. Returns the exit code.
 async function task(verb: string | undefined, args: string[]): Promise<number> {
   const project = findProject(process.cwd()) ?? process.cwd();
@@ -173,19 +206,17 @@ async function task(verb: string | undefined, args: string[]): Promise<number> {
   }
   if (verb === "drop") { dropTask(project, v.id); console.log(`${v.id} is open again.`); return 0; }
 
-  const { command, expect_exit_code } = v.task!.check;
-  console.error(`This runs in ${project}:\n  ${plain(command)}`);
+  console.error(`This runs in ${project}:\n  ${plain(v.task!.check.command)}`);
   if (!opt.yes) { console.error("Read it, then run again with --yes."); return 3; }
-  opt["no-log"] = true; // the board is shared, and a log can hold private paths
-  const c = await runCommand(splitCommand(command), expect_exit_code, { claim: v.task!.goal, cwd: project, ...(verb === "check" ? { parent: v.work!.digest } : {}) });
-  // A check that could not run says nothing about the work, so it is not kept.
+  const c = await record(project, v, verb === "check" ? "review" : "work");
   if (c.result.verdict === "CANNOT CHECK") throw new Error(`Not recorded: ${c.result.reason}`);
-  saveRun(project, v.id, verb === "check" ? "review" : "work", verb === "check" ? v.next - 1 : v.next, c);
   console.log(line((await readBoard(project)).find((o) => o.id === v.id)!));
   return exitFor(c.result);
 }
 
-if (verb === "command" || verb === "run") {
+if (verb === "work") {
+  process.exitCode = await worker(rest).catch((err) => { console.error(err.message); return 3; });
+} else if (verb === "command" || verb === "run") {
   if (!opt.claim?.trim() || opt.claim.length > 2000) usage("Give a claim of 1 to 2000 characters");
   if (!rest.length) usage("Give the command after --");
   if (!/^\d+$/.test(opt.expect)) usage("--expect requires a numeric exit code");
@@ -258,11 +289,15 @@ if (verb === "command" || verb === "run") {
   try { process.exitCode = await task(rest[0], rest.slice(1)); }
   catch (err: any) { console.error(err.code === "EEXIST" ? "Another agent was first. Run fabric task list." : err.message); process.exitCode = 3; }
 } else if (verb === "open") {
-  const from = rest[0] ?? process.cwd();
+  const from = rest[0] ?? (["/", homedir()].includes(process.cwd()) ? usualFolder() : process.cwd());
+  const already = await openWindow(Number(opt.port));
   if (!existsSync(from)) usage(`No folder ${from}`);
-  try {
+  if (already) {
+    console.log(`Open ${already}`);
+    console.error("Fabric was already open. To work in another folder, choose it on the page.");
+    if (!opt["no-browser"]) openBrowser(already);
+  } else try {
     const app = await openWorkspace(findProject(from) ?? realpathSync(from), Number(opt.port));
-    if (app.note) console.error(app.note);
     console.log(`Open ${app.url}`);
     console.error("Press Ctrl+C to stop.");
     if (!opt["no-browser"]) openBrowser(app.url);

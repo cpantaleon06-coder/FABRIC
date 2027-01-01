@@ -2,6 +2,7 @@ import {policy} from "./capabilities.ts";
 import type {Policy} from "./capabilities.ts";
 import type {Project} from "./store.ts";
 
+export const LIMIT_MS=300000; // one answer: an agent on this computer can need minutes
 export type Agent = Policy & {model:string; document:boolean; after:number[]; context:string};
 export function agents(p:Project):Agent[] {
   return p.roles.map((_,i)=>p.agents?.[i] ?? {model:"",document:true,after:[],context:""});
@@ -53,7 +54,7 @@ export async function execute({project,target,signal,controls,invoke,commit,even
   }
   async function start(i:number){
     const local=controls.get(i)!;
-    const combined=AbortSignal.any([signal,local.signal,AbortSignal.timeout(120000)]);
+    const combined=AbortSignal.any([signal,local.signal,AbortSignal.timeout(LIMIT_MS)]);
     try {
       event(i,"Running");
       const r=await invoke(i,prompt(p,i),combined);

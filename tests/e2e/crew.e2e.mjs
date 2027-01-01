@@ -6,7 +6,7 @@ import http from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { checker, launch } from "./lib.mjs";
+import { checker, launch, person } from "./lib.mjs";
 
 const cli = process.env.FABRIC_CLI ? [process.env.FABRIC_CLI] : [process.execPath, fileURLToPath(new URL("../../packages/cli/src/cli.ts", import.meta.url))];
 const project = mkdtempSync(join(tmpdir(), "fabric-crew-"));
@@ -29,7 +29,7 @@ const model = http.createServer(async (req, res) => {
 });
 await new Promise((r) => model.listen(0, "127.0.0.1", r));
 writeFileSync(join(project, ".env"), `FABRIC_MODEL_URL=http://127.0.0.1:${model.address().port}/v1\nFABRIC_MODEL=scripted\nFABRIC_MODEL_KEY=fabric-e2e-fake-key-CR3W\n`);
-const { FABRIC_MODEL, FABRIC_MODEL_KEY, FABRIC_MODEL_URL, ...env } = process.env;
+const { FABRIC_MODEL, FABRIC_MODEL_KEY, FABRIC_MODEL_URL, ...env } = person().env;
 const { check, finish, fail } = checker();
 
 spawnSync(cli[0], [...cli.slice(1), "task", "add", "Write the price", "--agent", "buyer", "--", "node", "check.mjs"], { cwd: project, encoding: "utf8" });
@@ -40,7 +40,7 @@ const open = async (team = true) => {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   page.setDefaultTimeout(15000);
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto(url);
+  await page.goto(url.replace("?app", "?advanced")); // the tools under the notebook
   const crew = page.locator("#crew");
   if (!team) return { page };
   await crew.locator("#crew-goal").waitFor();

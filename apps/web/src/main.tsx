@@ -7,6 +7,8 @@ import { token } from "./Board.tsx";
 import { CapsulePanel } from "./CapsulePanel.tsx";
 import { Documents } from "./Documents.tsx";
 import { Discovery } from "./Discovery.tsx";
+import { Landing, Notice } from "./Landing.tsx";
+import { t } from "./lang.ts";
 import { Passport } from "./Passport.tsx";
 import { Studio } from "./Studio.tsx";
 import { Team } from "./Team.tsx";
@@ -18,6 +20,10 @@ import "./fabric.css";
 
 declare const WORKSPACE_BUILD: boolean;
 const studio = WORKSPACE_BUILD || !(["localhost", "127.0.0.1", "web.fabric.test"].includes(location.hostname) && new URLSearchParams(location.search).has("lab"));
+// The address alone is the start page. "?app", or a link to one of the tools, is the workspace. The installed Fabric opens the workspace.
+const has = (name: string) => new URLSearchParams(location.search).has(name);
+const START = ["", "#install", "#guides", "#questions", "#terms", "#assistant"];
+const landing = studio && !token && !["app", "studio", "advanced", "new"].some(has) && START.includes(location.hash);
 let booted = false; // the runtime fills the mount once; React may run effects twice in dev
 
 function App() {
@@ -57,7 +63,7 @@ function App() {
   }, []);
 
   const assistant = (
-    <Tool expanded={WORKSPACE_BUILD || undefined} id="assistant" title={WORKSPACE_BUILD ? "Review a document" : studio ? "Model connection" : "Ask the assistant"} about={WORKSPACE_BUILD ? "Paste text for a separate review, or change model settings." : studio ? "Choose a provider and manage your key." : "Chat with the shop's agent, or choose another AI model."}>
+    <Tool expanded={WORKSPACE_BUILD || undefined} id="assistant" title={WORKSPACE_BUILD ? (landing ? t("Ask Fabric", "Pregúntale a Fabric") : "Review a document") : studio ? "Model connection" : "Ask the assistant"} about={WORKSPACE_BUILD ? landing ? t("An agent answers what is not on this page.", "Un agente responde lo que no está en esta página.") : "Paste text for a separate review, or change model settings." : studio ? "Choose a provider and manage your key." : "Chat with the shop's agent, or choose another AI model."}>
       {!studio && <p>
         It knows the shop's made-up data. Ask when part LM-330 can arrive: if you agree, it asks <strong>Ostrava Belts</strong>, another site.
       </p>}
@@ -88,8 +94,10 @@ function App() {
       <Passport />
     </>
   );
+  if (landing) return <main className="fabric"><Landing assistant={assistant} /><Notice /></main>;
   if (studio) return (
     <main className="fabric">
+      {!token && <Notice />}
       <Studio engine={engine} onSaved={onSaved}>
         {WORKSPACE_BUILD ? (
           <>

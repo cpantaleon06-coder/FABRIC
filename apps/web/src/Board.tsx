@@ -1,13 +1,15 @@
 // The project's task board (packages/cli/src/tasks.ts), served by `fabric open` on this computer. The page
 // reads it and can add a task. It never runs a check: agents do, in their own terminal.
 import { useEffect, useState } from "react";
+import { local } from "./local.ts";
+import { token } from "./token.ts";
 import "./studio.css";
+export { token };
 
-export type Row = { id: string; state: string; holder: string | null; note: string; task: { goal: string; check: { command: string }; by: string; at: string } | null; work: Run | null; review: Run | null };
+export type Row = { id: string; state: string; holder: string | null; since: string; note: string; task: { goal: string; check: { command: string }; by: string; at: string } | null; work: Run | null; review: Run | null };
 type Run = { created_at: string; author?: { agent: string }; result: { verdict: string; reason: string } };
 
 const studio = typeof location !== "undefined" && new URLSearchParams(location.search).has("studio");
-export const token = typeof location === "undefined" ? null : new URLSearchParams(location.hash.slice(1)).get("board"); // only `fabric open` gives one
 export const call = async (init?: RequestInit) => {
   const r = await fetch("/api/board", { ...init, headers: { Authorization: `Bearer ${token}` } });
   const body = await r.json();
@@ -22,12 +24,26 @@ const COLUMNS: [string, string[], string][] = [
   ["Done", ["done"], "Two agents must pass the same check."],
 ];
 const LOOK: Record<string, string> = { done: "pass", "check failed": "fail", disagreement: "fail", problem: "fail", "to review": "cannot" };
+type Worker = { agent: string; doing: string; stopped: string };
+function ago(at: string): string {
+  const m = Math.floor((Date.now() - Date.parse(at)) / 60_000);
+  return !(m >= 1) ? "" : m < 60 ? ` for ${m} min` : m < 2880 ? ` for ${Math.floor(m / 60)} h` : ` for ${Math.floor(m / 1440)} days`;
+}
+// Why nothing moves, or "": work that is ready and that no connected agent can take.
+function stuck(rows: Row[], workers: Worker[]): string {
+  const here = workers.filter((w) => !w.stopped);
+  const left = rows.filter((r) => r.state === "open" ? !here.length : r.state === "to review" && !here.some((w) => w.agent !== r.work?.author?.agent));
+  if (!left.length) return "";
+  const many = left.length === 1 ? "1 task is" : `${left.length} tasks are`;
+  return here.length ? `${many} ready to check, and ${here.map((w) => w.agent).join(" and ")} cannot check its own work. Start a second agent below.`
+    : `${many} ready and no agent is connected. Start one below. Fabric does not see agents that you opened by hand.`;
+}
 function explain(r: Row): string {
   const by = r.work?.author?.agent, other = r.review?.author?.agent;
   switch (r.state) {
     case "open": return "Any agent can take it.";
     case "waiting": return `Waits: ${r.note}.`;
-    case "taken": return `${r.holder} is on it.`;
+    case "taken": return `${r.holder} has had it${ago(r.since) || " for a moment"}.`;
     case "check failed": return `${r.holder} ran the check and it failed: ${r.work!.result.reason}.`;
     case "to review": return `${by} passed the check. Another agent must run it too.`;
     case "disagreement": return `It passed for ${by} and failed for ${other}: ${r.review!.result.reason}.`;
@@ -36,6 +52,10 @@ function explain(r: Row): string {
   }
 }
 
+const START = [
+  ["Claude Code", "fabric work --agent claude-code -- claude -p --permission-mode acceptEdits"],
+  ["Codex", "fabric work --agent codex -- codex exec -s workspace-write --skip-git-repo-check"],
+];
 const JOIN = `Work on this project's shared Fabric board. Your name on it is AGENT_NAME: pass it with --agent.
 1. Run "fabric task list". If a task is "to review" and its work is not yours, run "fabric task check ID --agent AGENT_NAME". Show me the command it prints, and add --yes only after I agree.
 2. Otherwise run "fabric task take --agent AGENT_NAME" and do that task only.
@@ -59,7 +79,7 @@ function AddTask({ rows, onAdded }: { rows: Row[]; onAdded: () => Promise<void> 
         form.reset(); setProblem(""); await onAdded();
       } catch (err: any) { setProblem(err.message); }
     }}>
-      <label>What must be done? <input name="goal" required maxLength={2000} placeholder="Add a search box to the parts page" /></label>
+      <label>What must be done? <input name="goal" required maxLength={2000} placeholder="Describe the change" /></label>
       <label>Which command shows that it is done? <input name="command" required maxLength={3900} placeholder="pnpm test" spellCheck={false} /></label>
       <label>Start after <select name="after"><option value="">Nothing, start now</option>{rows.filter((r) => r.task && r.state !== "done").map((r) => <option key={r.id} value={r.id}>{r.task!.goal}</option>)}</select></label>
       <button>Add the task</button>
@@ -69,7 +89,9 @@ function AddTask({ rows, onAdded }: { rows: Row[]; onAdded: () => Promise<void> 
 }
 
 export function Board() {
-  const [board, setBoard] = useState<{ project: string; tasks: Row[] } | null>(null);
+  const [fabric, setFabric] = useState("fabric"); // the command that serves this page, even if the computer has an older one
+  useEffect(() => { if (token) void local<{ command: string }>("info").then((i) => setFabric(i.command), () => {}); }, []);
+  const [board, setBoard] = useState<{ project: string; tasks: Row[]; workers: Worker[] } | null>(null);
   const [problem, setProblem] = useState("");
   const read = () => call().then((b) => { setBoard(b); setProblem(""); }, () => setProblem("The board stopped answering. Is fabric open still running?"));
   useEffect(() => {
@@ -79,12 +101,14 @@ export function Board() {
     return () => clearInterval(timer);
   }, []);
   if (!token) return null;
-  const rows = board?.tasks ?? [];
+  const rows = board?.tasks ?? [], workers = board?.workers ?? [], why = stuck(rows, workers);
   return (
     <section id="board" className="band sun" aria-labelledby="board-heading">
       <h1 id="board-heading">{board ? `Tasks of ${board.project}` : "Reading the board…"}</h1>
       <p>Each task has a command that decides if it is done. One agent does the work, another runs the same check again.</p>
       {problem && <p role="alert" className="warn">{problem}</p>}
+      {why && <p role="status" className="warn">{why}</p>}
+      {workers.length > 0 && <ul aria-label="Agents">{workers.map((w) => <li key={w.agent}><strong>{w.agent}</strong>: {w.stopped ? `stopped, ${w.stopped}. It was: ${w.doing}` : w.doing}</li>)}</ul>}
       <div className="columns">
         {COLUMNS.map(([name, states, empty]) => {
           const here = rows.filter((r) => states.includes(r.state));
@@ -104,9 +128,13 @@ export function Board() {
         <div><h2>Add a task</h2><AddTask rows={rows} onAdded={read} /></div>
         <div>
           <h2>Bring in an agent</h2>
-          <p>Open Claude Code, Codex or another coding agent in this project's folder and paste this. Change AGENT_NAME: each agent needs its own.</p>
-          <pre>{JOIN}</pre>
-          <Copy text={JOIN}>Copy the instructions</Copy>
+          <p>Run one of these in a terminal, in this project's folder. The agent takes each task, and the checks run by themselves. It first shows you every command: read them, then add <code>--yes</code> before the <code>--</code>.</p>
+          {START.map(([name, start]) => [name, start.replace(/^fabric/, () => fabric)]).map(([name, command]) => <div key={name}><h3>{name}</h3><pre>{command}</pre><Copy text={command}>{`Copy for ${name}`}</Copy></div>)}
+          <details><summary>Use an agent that is already open</summary>
+            <p>Paste this in Claude Code, Codex or another coding agent. Change AGENT_NAME: each agent needs its own. It stops when it has a question for you.</p>
+            <pre>{JOIN.replaceAll("fabric task", () => fabric + " task")}</pre>
+            <Copy text={JOIN.replaceAll("fabric task", () => fabric + " task")}>Copy the instructions</Copy>
+          </details>
         </div>
       </div>
       <p className="note">The board is the folder .fabric/tasks. To share it with a team, commit it with the project. Agents write their own names, so a name is not proof of who ran a check.</p>

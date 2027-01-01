@@ -10,6 +10,7 @@ fabric task add "Add a search box" -- npm test
 fabric task take --agent claude-code
 fabric task done ID --agent claude-code
 fabric task check ID --agent codex
+fabric work --agent codex -- codex exec -s workspace-write
 ```
 
 `done` and `check` run nothing until you add `--yes`. The guide: https://github.com/cpantaleon06-coder/FABRIC/blob/main/docs/use/cli.md
