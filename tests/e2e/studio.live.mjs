@@ -27,14 +27,15 @@ try {
   });
 
   await page.goto(site.origin + "/?advanced");
+  await page.getByText("Show all options").click();
   await page.getByText("Model settings", { exact: true }).click();
   await page.locator("#ns-key").fill(key);
   await Promise.all([page.waitForEvent("load"), page.locator("#ns-apply").click()]);
-  await page.getByLabel("What should the team deliver?").fill(
+  await page.getByLabel("What do you need?").fill(
     "Kestrel has 41 parts in stock. A customer orders 12 at 1873 cents each. State total cents and remaining stock. Use digits without separators. Keep each response under 60 words."
   );
-  await page.getByText("Run team", { exact: true }).click();
-  const ready = page.getByText("Draft ready", { exact: true });
+  await page.getByText("Get an answer", { exact: true }).click();
+  const ready = page.getByText("Your answer", { exact: true });
   const error = page.locator("#studio [role=alert]");
   await ready.or(error).first().waitFor({ timeout: 250000 });
   if (await error.isVisible()) throw new Error(await error.innerText());

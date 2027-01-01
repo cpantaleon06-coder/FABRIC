@@ -7,7 +7,7 @@ este navegador. El proveedor recibe los materiales al ejecutar la tarea.
 
 **En Linux**, desde este repositorio con Node 22.18 o superior, ejecuta `./Fabric.sh /ruta/a/tu/proyecto`.
 La primera vez prepara las dependencias y compila el sitio. Con Python 3.10 o superior también puedes
-delegar al equipo de la carpeta. Local se refiere al coordinador. Comprueba el destino del modelo antes de enviar.
+delegar al equipo de la carpeta. Los hechos aprendidos se comparten con el equipo de esa carpeta y el historial por agente se mantiene separado. Local se refiere al coordinador. Comprueba el destino del modelo antes de enviar.
 Para Codex y Claude Code abre el tablero y copia la invitación de cada agente en su sesión en esa carpeta.
 Cada agente debe poder acceder a la carpeta y a su proveedor. Compartir una invitación no inicia sesión.
 
@@ -40,8 +40,17 @@ Exports include notes and sources. Answers may quote source material even when d
 All roles share the configured provider. A cancellation discards late results but cannot reverse billing.
 After synthesis open Adaptive review. Invite specific roles to read the full draft, including any
 quoted material. This loop omits direct memory, source files and tools. Each round requests
-structured reviews in pairs, then asks the editor for one revision only when needed. After a
-split vote only dissenting roles return. Approval applies to the draft each role actually read.
+structured reviews. Automatic mode orders reviewers by observed objection frequency and response
+time within the current task session. It starts in pairs and can switch to sequential checks.
+Automatic mode collects all feedback when only one editor call remains, near the round limit or
+when multiple reviewers have raised objections. Sequential mode stops at the first objection. Parallel review collects every vote in pairs.
+Automatic and Sequential skip reviewer requests for drafts already failing local checks.
+An approval names the exact passages it depends on. A rewrite that changes one of them, or an approval that names none,
+sends that reviewer back first. An approval whose passages are intact waits, and its reviewer does the final check.
+It never counts for the new text: all invited reviewers must approve the same final draft, and code checks the required
+phrases and length again. Collecting all feedback, as above, asks everyone at once.
+Deferred checks measure skipped requests within a round, not a guaranteed reduction in total cost.
+Scheduling samples stay in memory and reset on reload, task switch or manual reset.
 Repeated drafts and local regressions stop the loop. Save a proposal as a separate task before
 leaving. Existing request budgets and the optional editor approval apply to every round.
 
@@ -58,9 +67,14 @@ For Pages run `pnpm --dir apps/web build:workspace https://your-host.example` an
 `.cache/workspace`. Use the exact site origin. This build includes only the document workspace
 network. The model service still needs its AI and quota bindings.
 
-The shop exercises below are local regression fixtures. Open `/?lab` on localhost to run them.
-The public workspace does not offer those examples. The compatibility manifest and runtime
-remain available for integration testing.
+With `fabric open`, on your computer, the same question goes to a team of agents that remember (`docs/design/harness.md`),
+and *History* shows what they, your coding agents and you did. What is above is then in *Drafts, step by step*.
+
+The page opens with one question, *What do you need?*, and one button. *Show all options* adds the projects, the
+editor and each agent's settings. Below it, *Check an agent's work* has the tools that test agents: *Agent team*, *Check a file*,
+*Find agents*, *Ask another site*, *Agent scores* and *Run and verify*. They use Kestrel Parts, a made-up shop.
+The first screen with one question, the explanations and the chat with the shop's agent open only on
+localhost, at `/?lab`.
 
 When agents on different sites and runtimes work together, the receiver has to trust a result
 it did not see being made. FABRIC is an open execution-assurance layer for the
@@ -171,7 +185,7 @@ in `.cache/judge/`.
 
 | | What you get |
 | --- | --- |
-| **First screen** | One question, one button, and a machine that shows the answer, what the rule wants, the result in plain words, and whether the agent looked up the shop's data or can have guessed. Below it, answer in the agent's place, break the seal of a real capsule, and run its test on your own model. Every other tool is closed until you open it |
+| **First screen** (localhost, `/?lab`) | One question, one button, and a machine that shows the answer, what the rule wants, the result in plain words, and whether the agent looked up the shop's data or can have guessed. Below it, answer in the agent's place, break the seal of a real capsule, and run its test on your own model. Every other tool is closed until you open it |
 | **Run and verify** | Inspect a network with its hashes pinned, see which runtime can run it, run it on the official runtime or on Fabric's own engine, verify the answer in six separate stages, and export a receipt signed by your workspace's key. `docs/design/exec.md` |
 | **Find agents** | Find agent sites from one URL or the challenge's public list, and read their networks, partners and passport. Each other origin is read only after you allow it. `docs/design/discovery.md` |
 | **Work capsules** | A piece of agent work with the check it must pass. Import one and see *Author says*, *Checked here* and *Your result*. If your run fails, pick a substitute model for one agent, and see the change before it runs. `docs/use/capsules.md` |
@@ -180,7 +194,7 @@ in `.cache/judge/`.
 | **Check documents** | An agent answers from your own documents and must quote them. Code finds each quote in its original, shows where two documents differ, and waits for the approvals you choose. The signed file can be checked again without a model. `docs/design/documents.md` |
 | **Child teams** | Two teams under a new lead, accepted only if the child passes every exam |
 | **Policy** | A consent card before any partner is contacted. Sensitive fields are withheld in code, so no model sees them |
-| **Agents that share work** | On your computer: one goal, a team you write. The agents decide who does each part while they work; fixed code keeps the limits. Each remembers its own work by itself. Nobody checks the answer. `docs/design/harness.md` |
+| **A team that remembers** | The first screen on your computer: one question, a team you write. The agents decide who does each part while they work; fixed code keeps the limits. What they learn is shared, with its author and origin. Nobody checks the answer. `docs/design/harness.md` |
 | **Shared task board** | On your computer: tasks with the command that decides if they are done, taken by one agent and checked again by another. The page shows it live and never runs a command. `docs/use/cli.md` |
 | **Drafts** | Three prompts, planner, reviewer and editor, on your model or pasted from other tools. No rule checks a draft, and the page says so |
 | **Ask another site** | One request to the partner, blocked or allowed once, and the evidence that ties the answer to the partner's result. A second reader in Python checks the receipt's fields and signature. `packages/verify-python` |

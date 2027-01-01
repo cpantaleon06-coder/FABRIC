@@ -10,6 +10,8 @@ from ._prompt import build_prompt, read_reply
 
 LIMITS = {"calls": 30, "levels": 3, "rounds": 4, "parts": 4, "parallel": 3, "task": 4000}
 
+LAST = "Your last answer, which was refused"
+
 
 class Stopped(Exception):
     pass
@@ -21,9 +23,11 @@ class NoAnswer(Exception):
 
 class Team:
     """chat(agent, prompt); recall(agent, task) -> notes; learn(agent, step, task, reply): saves the answer;
-    log(type, actor, data): raises Stopped when the job is no longer ours; stop: a threading.Event."""
+    log(type, actor, data): raises Stopped when the job is no longer ours; stop: a threading.Event;
+    check(answer): what the final answer lacks, or None; gate(): waits for the person before the lead reads the parts."""
 
-    def __init__(self, agents, budget, target, chat, recall, learn, log, stop):
+    def __init__(self, agents, budget, target, chat, recall, learn, log, stop, document="", rules=None, check=lambda _: None, gate=lambda: None):
+        self.document, self.rules, self.check, self.gate = document, rules, check, gate
         self.agents, self.budget, self.target = agents, budget, target
         self.chat, self.recall, self.learn, self.log, self.stop = chat, recall, learn, log, stop
         self.lock = threading.Lock()
@@ -70,7 +74,12 @@ class Team:
                         self.held -= 1
                         holding = False
                 others = [a for a in self.agents if a["id"] not in chain] if may_ask else []
-                reply = read_reply(self._call(step, agent, build_prompt(agent, task, notes, others, results, refused), notes))
+                reply = read_reply(self._call(step, agent, build_prompt(agent, task, notes, others, results, refused, self.document, self.rules if step == "1" else None), notes))
+                lacks = reply and "answer" in reply and step == "1" and not last and self.check(reply["answer"])
+                if lacks:
+                    self._refuse(step, refused, lacks)
+                    results = [r for r in results if r["task"] != LAST] + [{"agent": agent["name"], "task": LAST, "answer": reply["answer"]}]
+                    continue
                 if reply and "answer" in reply:
                     self.learn(agent, step, task, reply)
                     return {"agent": agent["name"], "task": task, "answer": reply["answer"]}
@@ -92,6 +101,8 @@ class Team:
                     parts += 1
                     todo.append((f"{step}.{parts}", to, part["task"]))
                 results += self._share(step, agent, todo, chain)
+                if todo and step == "1":
+                    self.gate()
         except (ModelError, NoAnswer) as error:
             self.log("error", "fabric", {"step": step, "description": str(error)})
             return {"agent": agent["name"], "task": task, "problem": str(error)}

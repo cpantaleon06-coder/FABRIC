@@ -24,6 +24,7 @@ try {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(url);
   const column = (name) => page.getByRole("region", { name, exact: true });
+  await page.getByText("Tablero de Codex y Claude Code").click();
   await page.getByRole("heading", { name: /^Tasks of fabric-shop-/ }).waitFor();
 
   await page.getByLabel("What must be done?").fill("Write the price of QK-12");
@@ -50,9 +51,12 @@ try {
   check("the local companion requires the board token", (await fetch(origin+"/api/companion")).status===401);
   await page.getByText("Copiar para Codex",{exact:true}).waitFor();
   await page.getByText("Copiar para Claude Code",{exact:true}).waitFor();
-  await page.getByLabel("Tarea",{exact:true}).fill("Price of QK-12");
-  await page.getByRole("button", { name: "Crear documento →", exact: true }).click();
-  await page.getByRole("alert").getByText(refusal).first().waitFor();
+  await page.getByText("Vista avanzada").click();
+  const drafts = page.locator("#drafts"); // the first screen's team would use the real service
+  await page.getByText("Drafts, step by step", { exact: true }).click();
+  await drafts.getByLabel("What do you need?").fill("Price of QK-12");
+  await drafts.getByRole("button", { name: "Get an answer", exact: true }).click();
+  await drafts.getByRole("alert").getByText(refusal).first().waitFor();
   check("when the free model refuses, the page says why", true);
 
   const took = agent("claude-code", "take");
@@ -75,6 +79,7 @@ try {
   check("the second agent's check finishes the task and frees the next one", true);
 
   await page.reload();
+  await page.getByText("Tablero de Codex y Claude Code").click();
   await column("Done").getByText("Write the price of QK-12").waitFor();
   await page.setViewportSize({ width: 375, height: 812 });
   check("the board survives a reload and fits a phone", await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

@@ -99,7 +99,7 @@ export async function openWorkspace(project: string, port: number): Promise<{ ur
         return json(res,200,{folder:project,command:[process.execPath,path.resolve(process.argv[1])].map(quote).join(" ")});
       }
       if (req.url === "/api/team" && req.method === "POST")
-        return void read(req, 200_000).then(({ method, params }) => team.ask(method, params)).then((result) => json(res, 200, result), (err) => json(res, 400, { error: err.message }));
+        return void read(req, 20_000_000).then(({ method, params }) => team.ask(method, params)).then((result) => json(res, 200, result), (err) => json(res, 400, { error: err.message }));
       if (req.url !== "/api/board") return json(res, 404, { error: "Not found" });
       return void board(req, res, project).catch((err) => json(res, 500, { error: err.message }));
     }

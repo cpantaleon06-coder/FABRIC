@@ -3,12 +3,12 @@
 import { useEffect, useState } from "react";
 import "./studio.css";
 
-type Row = { id: string; state: string; holder: string | null; note: string; task: { goal: string; check: { command: string }; by: string } | null; work: Run | null; review: Run | null };
-type Run = { author?: { agent: string }; result: { verdict: string; reason: string } };
+export type Row = { id: string; state: string; holder: string | null; note: string; task: { goal: string; check: { command: string }; by: string; at: string } | null; work: Run | null; review: Run | null };
+type Run = { created_at: string; author?: { agent: string }; result: { verdict: string; reason: string } };
 
 const studio = typeof location !== "undefined" && new URLSearchParams(location.search).has("studio");
 export const token = typeof location === "undefined" ? null : new URLSearchParams(location.hash.slice(1)).get("board"); // only `fabric open` gives one
-const call = async (init?: RequestInit) => {
+export const call = async (init?: RequestInit) => {
   const r = await fetch("/api/board", { ...init, headers: { Authorization: `Bearer ${token}` } });
   const body = await r.json();
   if (!r.ok) throw new Error(body.error);

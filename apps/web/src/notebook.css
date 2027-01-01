@@ -52,3 +52,5 @@
 }
 #studio .notebook button.mobileSources {display:none}
 @media(max-width:690px){#studio .notebook button.mobileSources {display:block;align-self:flex-start}}
+#studio .localOptions>summary {padding:18px 3vw;background:#f1f6f4;border-top:1px solid #dce4e0;cursor:pointer;color:#17483e;font-weight:650}
+#studio:has(.notebook) .tool:has(> #check) {display:none}

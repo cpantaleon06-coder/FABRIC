@@ -39,8 +39,9 @@ For a menu entry, copy `packages/cli/fabric-workspace.desktop.in` to
 
 ## A team of agents with memory
 
-*Agents that share work*, in the same page, takes one goal. The first agent shares it out while it works, and each one
-remembers its own work for the next time. It needs Python 3.10 or newer; without it the rest of Fabric works.
+The page opens with one question. The first agent shares it out while it works, and the team remembers what it learned for
+the next time. *History* shows what the team, the coding agents and you did. It needs Python 3.10 or newer; without it
+the question goes to three agents that run in the page and remember nothing by themselves.
 [How it works, and its limits](../design/harness.md).
 
 ## The model

@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState} from "react";
-import {Companion} from "./Companion.tsx";
+
 import {token} from "./Board.tsx";
 import {openTool} from "./Tool.tsx";
 import {download} from "./download.ts";
@@ -8,6 +8,7 @@ import type {Project} from "./store.ts";
 import "./notebook.css";
 
 type Props={
+  local:boolean; slot:(el:HTMLDivElement|null)=>void;
   project:Project; projects:Project[]; title:string; notice:string; error:string; busy:boolean;
   destination:string; active:boolean; names:string[]; log:{i:number,state:string}[];
   save:(p:Project)=>Promise<boolean>; select:(p:Project)=>void; blank:()=>Project;
@@ -36,9 +37,9 @@ function LocalSetup(){
       <code>{command}</code>
       <button onClick={()=>navigator.clipboard.writeText(command).then(()=>setCopied("Copiado"),()=>setCopied("Selecciona la línea para copiarla."))}>Copiar comando</button>
       <small role="status">{copied}</small></>}
-    <a href="https://github.com/cpantaleon06-coder/FABRIC/tree/feat/notebook#fabric" target="_blank" rel="noreferrer">Guía de instalación</a></details>;
+    <a href="https://github.com/cpantaleon06-coder/FABRIC/tree/44c1f447e1eb1268fb9ef98fdd42b4e243e2fc467e7d0e324be9613e2f0a6ff0#fabric" target="_blank" rel="noreferrer">Guía de instalación</a></details>;
 }
-export function Notebook({project:p,projects,title,notice,error,busy,destination,active,names,log,save,select,blank,run,stop,advanced,edit}:Props){
+export function Notebook({local,slot,project:p,projects,title,notice,error,busy,destination,active,names,log,save,select,blank,run,stop,advanced,edit}:Props){
   const [loading,setLoading]=useState(false);
   const [feedback,say]=useState("");
   const [editing,setEditing]=useState("");
@@ -63,7 +64,7 @@ export function Notebook({project:p,projects,title,notice,error,busy,destination
     finally{setLoading(false)}
   }
   return <div className="notebook">
-    <div className="mast"><strong>Fabric</strong><button onClick={()=>openTool("workspace")}>{title||"Mis proyectos"}</button>
+    <div className="mast"><strong>Fabric</strong><button onClick={()=>openTool("workspace")}>{title==="Personal Workspace"?"Mi espacio":title||"Mis proyectos"}</button>
       <small role="status">{notice==="Saved locally"?"Guardado en este navegador":notice==="Saving…"?"Guardando…":notice}</small>
       <button disabled={locked} onClick={advanced}>Vista avanzada</button></div>
     <div className="pages">
@@ -81,12 +82,13 @@ export function Notebook({project:p,projects,title,notice,error,busy,destination
         {started && <button disabled={locked} onClick={()=>change(revised(p),true)}>Editar en una copia</button>}
       </nav>
       <div className="sheetArea">
-        <button className="mobileSources" onClick={()=>document.querySelector<HTMLTextAreaElement>(".notebook nav textarea")?.focus()}>Añadir fuentes</button>
+        {!started && <button className="mobileSources" onClick={()=>document.querySelector<HTMLTextAreaElement>(".notebook nav textarea")?.focus()}>Añadir fuentes</button>}
         <h1>{done?"Tu documento":"¿Qué necesitas preparar?"}</h1>
         {!started && <p>Escribe una tarea. El equipo analiza tus fuentes, señala dudas y redacta un documento que puedes editar.</p>}
         <textarea ref={goal} aria-label="Tarea" rows={done?2:4} readOnly={locked||started} placeholder="Convierte mis notas en un plan con responsables y fechas. Marca lo que falte." value={p.goal} onChange={e=>void save({...p,goal:e.target.value})}/>
+        {local && <div ref={slot}/> }
         <div className="buttons">
-          {busy ? <button onClick={stop}>Detener</button> : done ? null : waiting ?
+          {busy ? <button onClick={stop}>Detener</button> : done||local ? null : waiting ?
             <button onClick={advanced}>Revisar y autorizar la redacción</button> : active ?
             <button className="primary" disabled={oversized||locked||!p.goal.trim()||p.roles.some(r=>!r.trim())} onClick={run}>{started?"Continuar tarea":"Crear documento →"}</button> :
             <button onClick={()=>openTool("assistant")}>Conectar modelo</button>}
@@ -96,10 +98,11 @@ export function Notebook({project:p,projects,title,notice,error,busy,destination
             <button disabled={locked} onClick={()=>change({...revised(p),goal:"",notes:[p.notes,"## Borrador anterior",draft].filter(Boolean).join("\n\n")},true)}>Pedir cambios</button>
           </>}
         </div>
-        {oversized && !done && <p role="alert">El texto supera el límite del servicio incluido. Acorta las fuentes o <button onClick={()=>openTool("assistant")}>elige otro proveedor</button></p>}
-        {!done && active && <small>Al empezar se envían la tarea y las fuentes al proveedor del modelo. {destination}</small>}
+        {!local && oversized && !done && <p role="alert">El texto supera el límite del servicio incluido. Acorta las fuentes o <button onClick={()=>openTool("assistant")}>elige otro proveedor</button></p>}
+        {!local && !done && active && <small>Al empezar se envían la tarea y las fuentes al proveedor del modelo. {destination}</small>}
         {error && <div role="alert">{error.split("\n").map((line,i)=><p key={i}>{line}</p>)}</div>}
         {feedback && <p role="status">{feedback}</p>}
+        {done && <small>Revisa los hechos y las citas antes de compartir el documento.</small>}
         {done && <textarea className="result" aria-label="Documento editable" rows={16} readOnly={locked} value={draft} onChange={e=>{setEditing(p.id);edit(e.target.value)}}/>}
         {busy && <p role="status">Preparando el documento · {p.answers.filter(a=>a.trim()).length} de {names.length} aportes</p>}
         {(!done && !started) && <div className="starters"><h2>Empezar con tus fuentes</h2>
@@ -111,16 +114,18 @@ export function Notebook({project:p,projects,title,notice,error,busy,destination
           }}>Verificar documentos</button></div>}
       </div>
       <aside>
-        <h2>Equipo web</h2>
-        <small>{active?"Modelo configurado":"Falta conectar el modelo"} · {names.length} {names.length===1?"rol":"roles"}</small>
+        {local ? <><h2>Equipo local</h2><p>El coordinador reparte la tarea y reúne los aportes. Puedes revisar la memoria y los resultados de la carpeta.</p></> : <>
+        <h2>{p.sources[0]==="Equipo local"?"Resultado local":"Equipo web"}</h2>
+        {p.sources[0]!=="Equipo local" && <small>{active?"Modelo configurado":"Falta conectar el modelo"} · {names.length} {names.length===1?"rol":"roles"}</small>}
         {names.map((n,i)=>{
           const stage=log.find(l=>l.i===i)?.state;
           return <details key={p.id+i}><summary>{n==="Planner"?"Análisis":n==="Reviewer"?"Revisión":n==="Editor"?"Redacción":n}
             <small>{p.answers[i].trim()?"Listo":stage?stages[stage]??stage:"Pendiente"}</small></summary>
             <p>{p.answers[i]||p.roles[i]}</p></details>
         })}
-        {token ? <><Companion goal={p.goal} notes={p.notes??""} disabled={locked||started||!!p.agents||!!p.reviewGate}
-          accept={(goal,answer)=>change({...blank(),goal,roles:["Responder a la tarea con las fuentes disponibles."],answers:[answer],sources:["Equipo local"]},true)}/>
+        </>}
+        {token ? <>
+          <button onClick={()=>openTool("crew")}>Equipo y memoria</button>
           <button onClick={()=>openTool("board")}>Tablero de Codex y Claude Code</button></> :
           <LocalSetup/>}
       </aside>

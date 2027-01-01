@@ -1,6 +1,7 @@
 """python3 -m unittest discover -s packages/harness/tests"""
 import json
 import os
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -38,10 +39,11 @@ class Script:
     def __init__(self, reply):
         self.reply, self.seen, self.lock = reply, [], threading.Lock()
 
-    def chat(self, prompt):
+    def chat(self, prompt, model=""):
         name, data = prompt.split(".")[0].removeprefix("You are "), json.loads(prompt.splitlines()[-1])
         with self.lock:
             self.seen.append((name, data, prompt))
+            self.models = {**getattr(self, "models", {}), name: model}
         content = self.reply(name, data)
         if isinstance(content, Exception):
             raise content
@@ -59,8 +61,8 @@ class HarnessTest(unittest.TestCase):
         self.addCleanup(brain.db.connection.close)
         return brain
 
-    def run_job(self, brain, goal="Plan the visit", budget=10):
-        id_ = brain.start(goal, budget, brain._model.target)
+    def run_job(self, brain, goal="Plan the visit", budget=10, **more):
+        id_ = brain.start(goal, budget, brain._model.target, **more)
         self.assertTrue(brain.run_next())
         return brain.job(id_)
 
@@ -114,41 +116,109 @@ class HarnessTest(unittest.TestCase):
         self.assertEqual([s["status"] for s in job["steps"]], ["DONE", "FAILED", "DONE"])
         self.assertIsNone(job["use"]["prompt_tokens"])  # the failed call's tokens are not known
 
-    def test_remembers_alone_and_only_for_that_agent(self):
+    def test_remembers_its_work_alone_and_shares_facts_with_their_origin(self):
         brain = self.brain(self.lead(give(("Analyst", "Compare the pump suppliers Norte and Sur")), lambda _: answer("Norte", "Reports go to Marta", "Password: hunter2")))
         job = self.run_job(brain, "Which pump supplier is better?")
         self.assertEqual(job["steps"][0]["remembered"], ["Reports go to Marta"])  # the password is not kept
         lead, analyst, critic, _ = (a["notes"] for a in brain.info()["agents"])
-        self.assertEqual([n["kind"] for n in lead], ["work", "fact"])
+        self.assertEqual([n["kind"] for n in lead], ["work"])
+        self.assertEqual([(n["author"], n["kind"], n["text"], n["goal"]) for n in brain.info()["shared"]], [("Lead", "fact", "Reports go to Marta", "Which pump supplier is better?")])
         self.assertEqual([n["text"] for n in analyst], ["Asked: Compare the pump suppliers Norte and Sur\nAnswered: Analyst did Compare the pump suppliers Norte and Sur"])
         self.assertEqual(critic, [])
 
         again = self.brain(self.lead(give(("Analyst", "Check the pump suppliers again"), ("Critic", "Check the pump suppliers again"), ("Writer", "Write a poem"))))  # another process, the same project
         self.run_job(again, "Something else")
         seen = {n: d for n, d, _ in again._model.seen}
-        self.assertEqual(again._model.seen[0][1]["your_notes"], ["Reports go to Marta"])
+        self.assertTrue(all(d["team_notes_not_checked"] == [{"from": "Lead", "note": "Reports go to Marta"}] and d["your_notes"] == [] for _, d, _ in again._model.seen))
         self.assertIn("Norte and Sur", seen["Analyst"]["your_past_work_not_checked"][0])
-        self.assertNotIn("Marta", "".join(p for n, _, p in again._model.seen if n != "Lead"))
+        self.assertNotIn("Norte", "".join(p for n, _, p in again._model.seen if n != "Analyst"))  # past work is not shared
         self.assertEqual(seen["Critic"]["your_past_work_not_checked"], [])
 
         again.delete(job["id"])
         self.assertEqual([n["text"] for n in again.info()["agents"][ANALYST]["notes"] if "Norte" in n["text"]], [])  # its work goes with it
+        self.assertEqual([(n["text"], n["goal"]) for n in again.info()["shared"]], [("Reports go to Marta", None)])  # a fact stays, without its origin
+        again.forget(None, again.info()["shared"][0]["id"])
+        self.assertEqual(again.info()["shared"], [])
 
     def test_memory_is_bounded_and_the_visitors_notes_stay(self):
         brain = self.brain(lambda *_: "")
         lead = brain._team()[LEAD]["id"]
         brain.add_note(lead, "Mine")
-        for i in range(30):
-            brain.memory.learn(lead, "j", f"task {i}", "a", [f"fact {i}"])
-        notes = brain.info()["agents"][LEAD]["notes"]
-        facts = [n["text"] for n in notes if n["kind"] == "fact"]
-        self.assertEqual((len(facts), facts[0], notes[0]["text"]), (20, "fact 10", "Mine"))
-        with self.assertRaises(ValueError):
-            brain.add_note(lead, " mine ")
+        brain.add_note(None, "Ours")
+        for i in range(210):
+            brain.memory.learn(brain._team()[LEAD], "j", f"task {i}", "a", [f"fact {i}"])
+        notes, shared = brain.info()["agents"][LEAD]["notes"], brain.info()["shared"]
+        self.assertEqual((len(notes), notes[0]["text"]), (201, "Mine"))
+        self.assertEqual((len(shared), shared[0]["author"], shared[0]["text"], shared[1]["text"]), (21, "You", "Ours", "fact 190"))
+        for who, text in ((lead, " mine "), (None, "OURS")):
+            with self.assertRaises(ValueError):
+                brain.add_note(who, text)
         for secret in ("the api key is abc", "sk-abcdefghijkl", "postgresql://user:pw@host/db", "Contraseña: gato"):
-            self.assertIsNone(brain.memory.add(lead, "fact", secret), secret)
+            self.assertIsNone(brain.memory.add(lead, "person", secret), secret)
+            self.assertIsNone(brain.memory.share("Lead", "fact", secret), secret)
         brain.save_team(brain._team()[1:])
         self.assertEqual(brain.db.connection.execute("SELECT count(*) FROM notes").fetchone()[0], 0)
+
+    def test_an_answer_that_breaks_the_visitors_rules_is_asked_again(self):
+        turns = ["short", "now it has QK-12 in it"]
+        brain = self.brain(lambda name, data: answer(turns.pop(0)))
+        job = self.run_job(brain, required="QK-12\n\nQK-12", minimum=4)
+        self.assertEqual((job["answer"], job["required"], job["steps"][0]["refused"]), ("now it has QK-12 in it", ["QK-12"], ["Your answer must have these exact words: QK-12"]))
+        self.assertEqual(brain._model.seen[1][1]["results"][0]["answer"], "short")
+        self.assertEqual([n["text"] for n in brain.info()["agents"][LEAD]["notes"]], ["Asked: Plan the visit\nAnswered: now it has QK-12 in it"])
+        job = self.run_job(self.brain(lambda *_: answer("no")), budget=2, minimum=5)  # it never obeys: the limit holds
+        self.assertEqual((job["status"], job["answer"], job["use"]["calls"]), ("COMPLETED", "no", 2))
+
+    def test_waits_for_the_visitor_before_the_final_answer(self):
+        for choice in ("approve", "cancel"):
+            brain, window = self.brain(self.lead(give(("Analyst", "costs")))), self.brain(lambda *_: "")
+            id_ = brain.start("Plan", 10, brain._model.target, approve=True)
+            work = threading.Thread(target=brain.run_next)
+            work.start()
+            for _ in range(100):
+                if brain.job(id_)["waiting"]:
+                    break
+                time.sleep(0.05)
+            self.assertEqual(len(brain._model.seen), 2)
+            getattr(window, choice)(id_)  # from another window of the same project
+            work.join(5)
+            self.assertFalse(work.is_alive())
+            job = brain.job(id_)
+            self.assertEqual((job["status"], len(brain._model.seen), job["waiting"]), ("COMPLETED", 3, False) if choice == "approve" else ("CANCELLED", 2, False))
+            with self.assertRaises(ValueError):
+                brain.approve(id_)
+
+    def test_each_agent_can_use_another_model_of_the_same_service(self):
+        brain = self.brain(self.lead(give(("Analyst", "costs"))))
+        brain.save_team([{**a, "model": "big" if a["name"] == "Analyst" else ""} for a in brain._team()])
+        self.run_job(brain)
+        self.assertEqual(brain._model.models, {"Lead": "", "Analyst": "big"})
+
+    def test_every_agent_reads_the_document_and_the_record_has_only_its_hash(self):
+        brain = self.brain(self.lead(give(("Analyst", "costs"))))
+        job = self.run_job(brain, document="The bus is 300 euros.")
+        self.assertTrue(all(d["document"] == "The bus is 300 euros." for _, d, _ in brain._model.seen))
+        self.assertNotIn("300", json.dumps(job))
+        self.assertEqual(job["events"][0]["data"]["document"]["characters"], 21)
+        self.assertEqual(brain.job(job["id"], True)["document"], "The bus is 300 euros.")
+        self.assertEqual([j["id"] for j in brain.history()], [job["id"]])
+
+    def test_a_project_of_before_opens_with_its_memory(self):
+        folder = Path(self.project, ".fabric/harness")
+        folder.mkdir(parents=True)
+        old = sqlite3.connect(folder / "harness.db")
+        old.executescript("""
+CREATE TABLE agents (id TEXT PRIMARY KEY, position INTEGER NOT NULL, name TEXT NOT NULL, role TEXT NOT NULL, delegates INTEGER NOT NULL);
+CREATE TABLE notes (id INTEGER PRIMARY KEY, agent_id TEXT NOT NULL REFERENCES agents(id) ON DELETE CASCADE, job_id TEXT, kind TEXT NOT NULL CHECK (kind IN ('person', 'fact', 'work')), text TEXT NOT NULL, at TEXT NOT NULL);
+CREATE TABLE jobs (id TEXT PRIMARY KEY, goal TEXT NOT NULL, budget INTEGER NOT NULL, team TEXT NOT NULL, target TEXT NOT NULL, status TEXT NOT NULL, worker_id TEXT, lease_expires_at REAL, created_at TEXT NOT NULL);
+INSERT INTO agents VALUES ('a', 0, 'Solo', 'Works.', 1);
+INSERT INTO notes VALUES (1, 'a', 'j', 'fact', 'Reports go to Marta', 'x');
+INSERT INTO jobs VALUES ('j', 'Old goal', 5, '[{"id":"a","name":"Solo","role":"Works.","delegates":true}]', 'https://model.test', 'QUEUED', NULL, NULL, 'x');""")
+        old.close()
+        brain = self.brain(lambda *_: answer("done"))
+        brain.jobs._emit(brain.db.connection, "j", "envelope", "fabric", {"goal": "Old goal", "budget": 5, "agents": [{"id": "a", "name": "Solo"}]})
+        self.assertTrue(brain.run_next())  # one that was waiting goes on
+        self.assertEqual((brain.job("j")["answer"], brain._model.seen[0][1]["your_notes"]), ("done", ["Reports go to Marta"]))
 
     def test_stop_ends_it_at_once_and_closes_the_log(self):
         asked, go = threading.Event(), threading.Event()
@@ -219,6 +289,16 @@ class HarnessTest(unittest.TestCase):
         prompt = build_prompt(agent, "ñ" * 4000, notes, [], [{"agent": "B", "task": "t", "answer": "\"\n" * 9000}] * 4, [])
         self.assertLessEqual(len(json.dumps(prompt, ensure_ascii=False).encode()), ROOM)
         self.assertTrue(all(r["cut"] for r in json.loads(prompt.splitlines()[-1])["results"]))
+
+        lines = [f"line {i} \"ñ\" nothing to see" for i in range(20_000)]
+        lines[0], lines[12_345] = "part,price", "QK-12,42.50"
+        notes = [{"kind": "team", "author": "Lead", "text": "ñ" * 300}] * 40 + [{"kind": "work", "text": "w" * 600}] * 3
+        prompt = build_prompt(agent, "Price of QK-12? " + "ñ" * 3900, notes, [], [{"agent": "B", "task": "t", "answer": "\"\n" * 9000}] * 4, [], "\n".join(lines))
+        data = json.loads(prompt.splitlines()[-1])
+        self.assertLessEqual(len(json.dumps(prompt, ensure_ascii=False).encode()), ROOM)
+        self.assertTrue(data["document"].startswith("part,price\n") and "\n[...]\n" in data["document"] and "QK-12,42.50\n" in data["document"] and data["document_is_cut"])
+        self.assertGreater(len(data["document"]), 5000)
+        self.assertGreater(len(data["team_notes_not_checked"]), 3)
 
     def test_reads_replies(self):
         self.assertEqual(read_reply("just text")["answer"], "just text")
