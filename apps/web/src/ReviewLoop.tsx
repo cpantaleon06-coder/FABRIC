@@ -1,13 +1,16 @@
-import {useState} from "react";
+import {useRef,useState} from "react";
 import {AgentError,assess} from "./capabilities.ts";
-import {reviewLoop,type Round,type LoopOptions} from "./reviewLoop.ts";
+import {reviewLoop,type Round,type LoopOptions,type Sample,type Mode} from "./reviewLoop.ts";
 
 type Props=Pick<LoopOptions,"original"|"goal"|"required"|"minimum"|"roles"|"request"> & {
-  names:string[];busy:boolean;ready:boolean;gate:boolean;
+  remaining:number[];names:string[];busy:boolean;ready:boolean;gate:boolean;
   begin:()=>AbortSignal;end:()=>void;accept:(draft:string)=>void;
 };
 
 export function ReviewLoop(p:Props){
+  const samples=useRef(new Map<number,Sample>());
+  const [mode,setMode]=useState<Mode>("auto");
+  const [elapsed,setElapsed]=useState(0);
   const [chosen,choose]=useState<number[]>([]);
   const [count,setCount]=useState(3);
   const [history,setHistory]=useState<Round[]>([]);
@@ -18,21 +21,23 @@ export function ReviewLoop(p:Props){
   async function start(){
     if(p.busy||running||!chosen.length) return;
     const signal=p.begin();
+    const startTime=performance.now();
+    setElapsed(0);
     setRunning(true);setHistory([]);setStatus("");setBase(p.original);setCalls(0);
     try {
-      const reason=await reviewLoop({...p,reviewers:chosen,rounds:count,signal,
+      const reason=await reviewLoop({...p,mode,samples:samples.current,reviewers:chosen,rounds:count,signal,
         update:r=>setHistory(old=>[...old.filter(x=>x.number!==r.number),r]),
         request:(i,text,s)=>{
           setCalls(n=>n+1);
           return p.request(i,text,s);
         },
-        approve:p.gate?async r=>confirm("Round "+r.number+" · Send feedback to the editor?\n"+
+        approve:p.gate?async r=>confirm("Round "+r.number+" · "+r.routing+". Send draft and feedback to the editor?\n"+
           r.votes.map(v=>p.names[v.role]+" — "+(v.change||"Approved")).join("\n")):undefined
       });
       setStatus(reason);
     } catch(e){
       setStatus(signal.aborted?"Stopped.":e instanceof AgentError?e.message:"Review interrupted. Check the provider and remaining calls.");
-    } finally {setRunning(false);p.end()}
+    } finally {setElapsed(performance.now()-startTime);setRunning(false);p.end()}
   }
   return <details className="adaptive">
     <summary>Adaptive review</summary>
@@ -42,17 +47,27 @@ export function ReviewLoop(p:Props){
         <input type="checkbox" checked={chosen.includes(i)}
           onChange={e=>choose(e.target.checked?[...chosen,i]:chosen.filter(j=>j!==i))}/> Invite {name}
       </label>)}
+      <label>Strategy <select value={mode} onChange={e=>setMode(e.target.value as Mode)}>
+        <option value="auto">Automatic</option>
+        <option value="economy">Fewer calls</option>
+        <option value="parallel">Parallel review</option>
+      </select></label>
       <label>Round limit <select value={count} onChange={e=>setCount(Number(e.target.value))}>
         {[1,2,3,4,5].map(n=><option key={n}>{n}</option>)}
       </select></label>
       <button disabled={!chosen.length||!p.ready} onClick={()=>void start()}>Start review</button>
     </fieldset>
-    <p className="note">Up to {chosen.length?(chosen.length+1)*count:0} calls against existing budgets. Only roles requesting changes return after a split vote. Proposals are temporary.</p>
-    <p role="status">{running?"Reviewing…":status} {calls>0 && " · "+calls+" requests attempted"}</p>
+    <p className="note">{mode==="auto"?"Uses response times and objections from this task session to choose pairs or individual checks.":mode==="economy"?"Stops at the first objection in each round.":"Requests all invited reviews in pairs."} Every invited role must approve the same draft. Proposals are temporary.</p>
+    <p className="note">At most {chosen.length?[...chosen,p.names.length-1].reduce((n,i)=>n+Math.min(count,p.remaining[i]),0):0} calls within existing budgets.</p>
+    {samples.current.size>0 && <button disabled={p.busy} onClick={()=>{samples.current.clear();setStatus("Scheduling history reset.")}}>Reset scheduling history</button>}
+    <p role="status">{running?"Reviewing…":status} {calls>0 && " · "+calls+" requests attempted"} {elapsed>0 && " · "+(elapsed/1000).toFixed(1)+" s elapsed"}</p>
+    {base && base!==p.original && <p>Previous review only. The current draft has changed.</p>}
     {history.map(r=><section key={r.number}>
       <h3>Round {r.number}</h3>
-      {r.votes.map(v=><p key={v.role}><strong>{p.names[v.role]}</strong> · {v.change||"Approved this draft"}</p>)}
+      <p>{r.routing} · {r.deferred} deferred</p>
+      {r.votes.map(v=><p key={v.role}><strong>{p.names[v.role]}</strong> · {v.ms} ms · {v.change||"Approved this draft"}</p>)}
       {r.candidate && <>
+        <p>{history.some(next=>next.draft===r.candidate && next.approved)?"Approved by all invited roles":"Not approved by all roles"}</p>
         <p>{assess(r.candidate,{minimum:p.minimum},p.required).passed?"Local checks passed":"Unmet criteria"}</p>
         <textarea readOnly rows={6} aria-label={"Proposal "+r.number} value={r.candidate}/>
         <button disabled={p.busy||base!==p.original} onClick={()=>p.accept(r.candidate!)}>Save round {r.number} as a copy</button>

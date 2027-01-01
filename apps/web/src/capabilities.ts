@@ -47,7 +47,7 @@ function tool(name:string,description:string,key:string,values?:string[]):Tool {
 }
 type Session={
   project:Project; team:Agent[]; index:number; text:string; signal:AbortSignal;
-  reserve:(i:number)=>Promise<void>;
+  reserve:(i:number,input:string,tools:Tool[])=>Promise<void>;
   chat:(i:number,text:string,tools:Tool[])=>Promise<Result>;
   note:(name:string)=>void;
 };
@@ -62,7 +62,7 @@ export async function solve({project,team,index,text,signal,reserve,chat,note}:S
   const observations:object[]=[];
   async function request(j:number,input:string,available:Tool[]){
     signal.throwIfAborted();
-    await reserve(j);
+    await reserve(j,input,available);
     signal.throwIfAborted();
     const result=await chat(j,input,available);
     signal.throwIfAborted();
@@ -100,4 +100,12 @@ export async function solve({project,team,index,text,signal,reserve,chat,note}:S
     }
   }
   throw new AgentError("Tool round limit reached.");
+}
+
+// Keep in sync with the hosted worker and the runtime's streaming request envelope.
+export function checkHostedSize(model:string,input:string,tools:unknown[]){
+  const body={model,messages:[{role:"user",content:input}],stream:true,
+    ...(tools.length?{tools,tool_choice:"auto"}:{})};
+  const bytes=new TextEncoder().encode(JSON.stringify(body)).length;
+  if(bytes>32_000) throw new AgentError(`Request is ${bytes} bytes. The hosted limit is 32,000. Shorten the input or switch providers. No call charged.`);
 }

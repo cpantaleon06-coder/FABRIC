@@ -83,9 +83,11 @@ try {
   assert.ok(calls[4].includes("Reply 3") && calls[4].includes("Reply 4"));
   await page.getByText("Adaptive review",{exact:true}).click();
   await page.getByLabel("Invite Planner").check();
+  assert.equal(await page.getByLabel("Strategy",{exact:true}).inputValue(),"auto");
   await page.getByText("Start review",{exact:true}).click();
   await page.getByText(/Active reviewers approved/).waitFor();
   assert.equal(reviews.length,3);
+  await page.getByText("Approved by all invited roles",{exact:true}).waitFor();
   assert.ok(reviews[2].includes("Updated draft"));
   assert.equal(await page.getByLabel("Edit result",{exact:true}).inputValue(),"Reply 5");
   await page.reload();
