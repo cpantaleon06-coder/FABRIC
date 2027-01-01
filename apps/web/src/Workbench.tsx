@@ -36,7 +36,8 @@ const remember = (s: Settings) => workspace.saveSettings(s).catch(() => {}); // 
 // target: a manifest picked in Discover, inspected here when it changes. saved: changes when another section saves a run.
 // children: the other tools, shown between the explanations and this one, the most technical.
 // onOpen and onSaved: the example file, opened in Check a file, or run on the visitor's agent.
-export function Workbench({ engine, startupFailed, target, saved, onOpen, onSaved, children }: { engine: any; startupFailed: boolean; target?: { url: string; at: number } | null; saved?: number; onOpen: (c: Capsule) => void; onSaved: () => void; children?: ReactNode }) {
+// toolsOnly: just the tools, for a page that already has its own first screen and band.
+export function Workbench({ engine, startupFailed, target, saved, onOpen = () => {}, onSaved, toolsOnly, children }: { engine: any; startupFailed: boolean; target?: { url: string; at: number } | null; saved?: number; onOpen?: (c: Capsule) => void; onSaved: () => void; toolsOnly?: boolean; children?: ReactNode }) {
   const base = new URL("./", document.baseURI).href;
   const registry = useMemo(() => {
     const r = new RuntimeRegistry();
@@ -221,11 +222,8 @@ export function Workbench({ engine, startupFailed, target, saved, onOpen, onSave
   const v = run?.verification;
   const canRun = engine?.publisherFundedLLM || (!!engine?.byokKey && engine.byokKey !== "demo");
 
-  return (
+  const tools = (
     <>
-    <Quick engine={engine} startupFailed={startupFailed} examId={examId === handoff.id ? "E2-lookup" : examId} onPick={pickExam} onRun={() => execute(true)} running={running} run={run?.execution_id === quick ? run : null} stopped={quick === "stopped"} live={live} />
-    <Explain engine={engine} busy={running} onTry={(id) => { pickExam(id); document.getElementById("quick")!.scrollIntoView(); }} onOpen={onOpen} onSaved={onSaved} />
-    <div className="band tools">
     {children}
     <Tool id="workbench" title="Run and verify" about="For experts: every step, check and receipt.">
       {slot && createPortal(<AgentDesk rows={history} busy={running} open={r => { openTool("workbench"); void openSaved(r); }} prepare={() => {
@@ -399,7 +397,14 @@ export function Workbench({ engine, startupFailed, target, saved, onOpen, onSave
       ))}
       </Deep>
     </Tool>
-    </div>
+    </>
+  );
+  if (toolsOnly) return tools;
+  return (
+    <>
+    <Quick engine={engine} startupFailed={startupFailed} examId={examId === handoff.id ? "E2-lookup" : examId} onPick={pickExam} onRun={() => execute(true)} running={running} run={run?.execution_id === quick ? run : null} stopped={quick === "stopped"} live={live} />
+    <Explain engine={engine} busy={running} onTry={(id) => { pickExam(id); document.getElementById("quick")!.scrollIntoView(); }} onOpen={onOpen} onSaved={onSaved} />
+    <div className="band tools">{tools}</div>
     <Install />
     <Limits />
     </>

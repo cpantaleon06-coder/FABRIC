@@ -32,9 +32,11 @@ For Pages run `pnpm --dir apps/web build:workspace https://your-host.example` an
 `.cache/workspace`. Use the exact site origin. This build includes only the document workspace
 network. The model service still needs its AI and quota bindings.
 
-The shop exercises below are local regression fixtures. Open `/?lab` on localhost to run them.
-The public workspace does not offer those examples. The compatibility manifest and runtime
-remain available for integration testing.
+The page opens with one question, *What do you need?*, and one button. *Show all options* adds the projects, the
+editor and each agent's settings. Below it, *Check an agent's work* has the tools that test agents: *Agent team*, *Check a file*,
+*Find agents*, *Ask another site*, *Agent scores* and *Run and verify*. They use Kestrel Parts, a made-up shop.
+The first screen with one question, the explanations and the chat with the shop's agent open only on
+localhost, at `/?lab`.
 
 When agents on different sites and runtimes work together, the receiver has to trust a result
 it did not see being made. FABRIC is an open execution-assurance layer for the
@@ -145,7 +147,7 @@ in `.cache/judge/`.
 
 | | What you get |
 | --- | --- |
-| **First screen** | One question, one button, and a machine that shows the answer, what the rule wants, the result in plain words, and whether the agent looked up the shop's data or can have guessed. Below it, answer in the agent's place, break the seal of a real capsule, and run its test on your own model. Every other tool is closed until you open it |
+| **First screen** (localhost, `/?lab`) | One question, one button, and a machine that shows the answer, what the rule wants, the result in plain words, and whether the agent looked up the shop's data or can have guessed. Below it, answer in the agent's place, break the seal of a real capsule, and run its test on your own model. Every other tool is closed until you open it |
 | **Run and verify** | Inspect a network with its hashes pinned, see which runtime can run it, run it on the official runtime or on Fabric's own engine, verify the answer in six separate stages, and export a receipt signed by your workspace's key. `docs/design/exec.md` |
 | **Find agents** | Find agent sites from one URL or the challenge's public list, and read their networks, partners and passport. Each other origin is read only after you allow it. `docs/design/discovery.md` |
 | **Work capsules** | A piece of agent work with the check it must pass. Import one and see *Author says*, *Checked here* and *Your result*. If your run fails, pick a substitute model for one agent, and see the change before it runs. `docs/use/capsules.md` |

@@ -66,17 +66,21 @@
 #studio .desk nav button {max-width:100%;text-align:left}
 #studio .desk nav button.ghost[aria-current=true] {background:#dbe7ff;color:#163f91}
 #studio .desk nav>button:first-of-type,#studio .paper>.actions>button:first-child {background:#214ec2;color:white}
-#studio .desk textarea {border:1px solid #ced7e5;border-radius:8px;font:inherit}
+#studio .desk textarea {border:1px solid #ced7e5;border-radius:8px;font:inherit;font-weight:400}
 #studio .desk textarea.sheet {min-height:42vh;font-size:1.05rem;line-height:1.7;border:0;border-block:1px solid #dee4ee;border-radius:0;padding:20px 4px}
 #studio .desk summary {cursor:pointer;font-weight:600;padding:12px 0}
 #studio .desk .three {display:block}
 #studio .desk aside details {padding:4px 14px;background:white;border:1px solid #dae1ee;border-radius:12px;margin-bottom:10px}
 #studio .desk .roster h2 {width:100%}
 #studio .desk .note,#studio .desk .strip {font-size:14px;color:#485872}
-#studio.focused .desk {display:block;background:white}
-#studio.focused .paper {max-width:900px;margin:auto}
-#studio.focused .desk :is(nav,aside) {display:none}
-#studio.focused .sheet {min-height:60vh}
+#studio.focused .desk {display:block;background:white;min-height:0;font-size:1rem}
+#studio.focused .paper {max-width:760px;margin:auto;border:0}
+#studio.focused .desk :is(nav,aside,.expert), #studio:not(.focused) .simple {display:none}
+#studio.focused .desk h1 {font-size:clamp(1.7rem,4vw,2.4rem);color:var(--ink)}
+#studio.focused .desk .strip button {padding-inline:0;border-color:transparent;text-decoration:underline;text-underline-offset:4px}
+#studio.focused .desk textarea.sheet {min-height:130px;border:1px solid #ced7e5;border-radius:8px;padding:12px 14px;font-size:1rem;line-height:1.5}
+#studio.focused .paper>.actions>button {min-height:48px;padding-inline:20px;font-size:1rem}
+#studio .desk .note .link {display:inline;min-height:0;padding:0;border:0;background:none;color:var(--blue);text-decoration:underline}
 @media(max-width:900px){
  #studio .desk {display:block}
  #studio .desk nav {max-height:170px;overflow:auto}

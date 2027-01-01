@@ -15,7 +15,7 @@ const blank = (): Project => ({
   roles: [
     "Propose a concrete solution and the steps to implement it.",
     "Identify risks, missing information and alternatives. Suggest checks.",
-    "Combine the supplied contributions into a final answer. Flag disagreements and uncertainties.",
+    "Combine the supplied contributions into a final answer. Flag disagreements and uncertainties. Write plain text without Markdown symbols.",
   ],
 });
 
@@ -34,7 +34,8 @@ export function failureReason(error: unknown) {
 
 export function Studio({ engine, children }: { engine: any; children: ReactNode }) {
   const editor = useRef<HTMLTextAreaElement>(null);
-  const [focus,setFocus] = useState(false);
+  // The simple view is one question and its answer. What a visitor chose is kept for the next visit.
+  const [focus,setFocus] = useState(() => localStorage.getItem("fabric-view") !== "all");
   const [projects, setProjects] = useState<Project[]>([]);
   const [project, setProject] = useState(blank);
   const [title, setTitle] = useState("");
@@ -218,15 +219,16 @@ export function Studio({ engine, children }: { engine: any; children: ReactNode 
       </div>
       </nav>
       <div className="paper">
-      <div className="strip"><h1>Document</h1><span role="status">{notice}</span>
-      <button onClick={()=>setFocus(!focus)}>{focus?"Show panels":"Focus mode"}</button></div>
+      <div className="strip"><h1>Give your team a task</h1><span role="status">{notice}</span>
+      <button aria-expanded={!focus} onClick={()=>{localStorage.setItem("fabric-view",focus?"all":"simple");setFocus(!focus)}}>{focus?"Show all options":"Show fewer options"}</button></div>
+      <p>{names.length===1?"One AI agent works":`${names.length} AI agents work`} on it and you get one answer.</p>
       <div className="brief">
-      <label>What should the team deliver?
+      <label>What do you need?
         <textarea rows={2} disabled={!title || busy || hasWork} value={project.goal}
-          placeholder="Describe the task, constraints and expected result…"
+          placeholder="For example: a one-page plan for a student visit in May"
           onChange={e => save({ ...project, goal: e.target.value })} />
       </label>
-      <div className="strip" aria-label="Markdown tools">
+      <div className="strip expert" aria-label="Markdown tools">
         <fieldset disabled={busy || !title || hasWork}>
           <button onClick={()=>wrap("## ")}>Heading</button>
           <button onClick={()=>wrap("**","**")}>Bold</button>
@@ -235,15 +237,16 @@ export function Studio({ engine, children }: { engine: any; children: ReactNode 
         </fieldset>
         <a download="document.md" href={"data:text/markdown;charset=utf-8,"+encodeURIComponent(doc)}>Export .md</a>
       </div>
-      <textarea ref={editor} className="sheet" aria-label="Source material" readOnly={!title || busy || hasWork} value={doc}
-        placeholder="Write here, paste your notes or import a document…"
-        onChange={e=>save({...project,notes:e.target.value})}/>
-      <div className="strip"><small>{doc.match(/\S+/g)?.length ?? 0} words</small>
-      {hasWork && <small>Source locked · revise to edit</small>}
-      <label className="file-action">Append TXT, Markdown or CSV<input type="file" accept=".txt,.md,.csv" disabled={!title || busy || hasWork}
+      <label>Your notes or a document (optional)
+      <textarea ref={editor} className="sheet" readOnly={!title || busy || hasWork} value={doc}
+        placeholder="Paste here what the team must know"
+        onChange={e=>save({...project,notes:e.target.value})}/></label>
+      <div className="strip"><small className="expert">{doc.match(/\S+/g)?.length ?? 0} words</small>
+      {hasWork && <small className="expert">Source locked · revise to edit</small>}
+      <label className="file-action">Add a text file<input type="file" accept=".txt,.md,.csv" disabled={!title || busy || hasWork}
         onChange={e=>{const f=e.target.files?.[0];e.target.value="";if(f) void readFile(f,false)}} /></label>
       </div>
-      <details><summary>Review criteria</summary>
+      <details className="expert"><summary>Review criteria</summary>
       <label>Required phrases · one per line
         <textarea rows={2} disabled={!title || busy || hasWork} value={project.required ?? ""} placeholder="Optional, case-sensitive"
           onChange={e=>save({...project,required:e.target.value})}/>
@@ -251,22 +254,27 @@ export function Studio({ engine, children }: { engine: any; children: ReactNode 
       </div>
       <div className="actions">
         {busy ? <button onClick={() => controller.current?.abort()}>Stop</button> :
-          <button disabled={!valid || !ready || complete || (!!project.reviewGate && last>0 && remaining===1 && !project.answers[last].trim())} onClick={()=>void run()}>{complete ? "Draft ready" : hasWork ? "Run remaining agents" : "Run team"}</button>}
-        {(hasWork || team.some(a=>a.spent)) && <button className="ghost" disabled={busy} onClick={()=>{const next=revised(project);select(next);void save(next)}}>Revise as new task</button>}
+          <button className={complete?"expert":""} disabled={!valid || !ready || complete || (!!project.reviewGate && last>0 && remaining===1 && !project.answers[last].trim())} onClick={()=>void run()}>{complete ? "Draft ready" : hasWork ? "Continue" : "Get an answer"}</button>}
+        {(hasWork || team.some(a=>a.spent)) && <button className="ghost" disabled={busy} onClick={()=>{const next=revised(project);select(next);void save(next)}}>Change and ask again</button>}
+        {hasWork && <button className="ghost simple" disabled={busy} onClick={()=>select(blank())}>Ask something new</button>}
 
       </div>
-      <p className="note">{ready ? `Up to ${team.reduce((sum,a)=>sum+left(a),0)} calls left across this task to ${modelDestination(engine)} using ${model} unless overridden. Each role receives the task and criteria. The editor receives all contributions.` :
+      {busy && <p role="status">Working… {project.answers.length-remaining} of {names.length} agents finished.</p>}
+      {!complete && <p className="note simple">{ready ? `Your text goes to ${modelDestination(engine)}. This can use up to ${team.reduce((sum,a)=>sum+left(a),0)} model calls.` :
+        <>This needs a key from an AI provider. <button className="link" onClick={()=>openTool("assistant")}>Add a key</button></>}</p>}
+      <p className="note expert">{ready ? `Up to ${team.reduce((sum,a)=>sum+left(a),0)} calls left across this task to ${modelDestination(engine)} using ${model} unless overridden. Each role receives the task and criteria. The editor receives all contributions.` :
         "Choose a model, or copy each prompt into another tool and paste its answer below."}</p>
       {project.reviewGate && last>0 && !complete && <button disabled={busy || !ready || !valid || project.answers.slice(0,last).some(a=>!a.trim())} onClick={()=>void run(last)}>Approve and run editor</button>}
-      {log.length>0 && <details><summary>Run history · {log[0].time}</summary>
+      {log.length>0 && <details className="expert"><summary>Run history · {log[0].time}</summary>
         {log.map((e,k)=><div key={k}>{e.time} · {names[e.i]} · {e.state}</div>)}</details>}
       {error && <p role="alert" className="warn">{error}</p>}
       {complete && <section className="review" aria-label="Review result">
-        <h2>Review the result</h2>
-        <p>{assess(project.answers[last],team[last],project.required).passed?"Editor checks passed":"Editor checks need attention"} · minimum {team[last].minimum??1} words</p>
-        <p>{checks.length ? checks.filter(c=>c.found).length+" of "+checks.length+" required phrases found." : "No phrase checks requested."} Factual accuracy needs your review.</p>
+        <h2>Your answer</h2>
+        <p>Nobody has checked these facts. Read it before you use it.</p>
+        <p className="expert">{assess(project.answers[last],team[last],project.required).passed?"Editor checks passed":"Editor checks need attention"} · minimum {team[last].minimum??1} words</p>
+        {checks.length>0 && <p>{checks.filter(c=>c.found).length} of {checks.length} required phrases found.</p>}
         {checks.map(c=><div key={c.term}>{c.found ? "Found" : "Missing"} · {c.term}</div>)}
-        {last>0 && <ReviewLoop key={project.id} original={project.answers[last]} goal={project.goal}
+        {last>0 && <div className="expert"><ReviewLoop key={project.id} original={project.answers[last]} goal={project.goal}
           roles={project.roles} required={project.required??""} minimum={team[last].minimum??1}
           names={names} busy={busy} ready={!!ready} gate={!!project.reviewGate}
           begin={()=>{
@@ -290,10 +298,10 @@ export function Studio({ engine, children }: { engine: any; children: ReactNode 
             const next={...project,id:crypto.randomUUID(),answers:[...project.answers.slice(0,last),draft],
               sources:[...project.sources.slice(0,last),"Reviewed revision"]};
             select(next);void save(next);
-          }}/>}
+          }}/></div>}
         <textarea aria-label="Edit result" rows={12} disabled={busy} value={project.answers[last]} onChange={e=>edit(last,e.target.value)}/>
-        <button disabled={busy} onClick={()=>{const next={...revised(project),notes:project.answers[last]};select(next);void save(next);editor.current?.focus()}}>Use as new document</button>
-        <button className="ghost" onClick={()=>navigator.clipboard.writeText(project.answers[last]).then(()=>setNotice("Result copied"),()=>setError("Clipboard unavailable."))}>Copy result</button>
+        <button className="expert" disabled={busy} onClick={()=>{const next={...revised(project),notes:project.answers[last]};select(next);void save(next);editor.current?.focus()}}>Use as new document</button>
+        <button className="ghost" onClick={()=>navigator.clipboard.writeText(project.answers[last]).then(()=>setNotice("Result copied"),()=>setError("Clipboard unavailable."))}>Copy</button>
       </section>}
       </div>
       <aside aria-label="Agents"><div className="actions roster"><h2>Team · {names.length}</h2>

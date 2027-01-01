@@ -99,8 +99,8 @@ the database), isolation, saved runs and backups in a real browser, with a scrip
 ## Drafts
 
 *Drafts* gives one task to three prompts, planner, reviewer and editor. With a model provider, the
-planner and reviewer run at the same time and the editor receives both answers. Without one, copy each prompt
-into another tool and paste the answer back. A role that fails says why, and *Run remaining agents* keeps the
+planner and reviewer run at the same time and the editor receives both answers. Without one, open *Show all options*, copy each prompt
+into another tool and paste the answer back. A role that fails says why, and *Continue* keeps the
 finished answers. Drafts are saved in the workspace and its backup file. No rule checks a draft: read it yourself.
 
 New Google AI Studio keys start on `gemini-3.5-flash-lite`; change it in *AI model settings*. In a live run on

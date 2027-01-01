@@ -172,6 +172,9 @@ label[for="play-price"] { display: block; margin-top: 28px; }
 .tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 48px; grid-auto-flow: row dense; }
 .tools > :not(.tool), .tools > .tool[open] { grid-column: 1 / -1; }
 .fabric .more { margin-bottom: 24px; }
+.tools .tools { margin-top: 24px; }
+.tools .tools .tool { border-top-width: 2px; }
+.tools .tools > .tool > summary h2 { font-size: 1.15rem; }
 .tool { border-top: 4px solid var(--sun); }
 .tool > summary { position: relative; padding: 18px 40px 22px 0; cursor: pointer; list-style: none; display: grid; gap: 2px; align-content: start; }
 .tool > summary::-webkit-details-marker { display: none; }

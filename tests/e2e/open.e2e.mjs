@@ -47,8 +47,8 @@ try {
 
   const refusal = "The free model is unavailable to you until 00:00 UTC: you used today's 100 calls.";
   await page.route("**/api/v1/chat/completions", (r) => r.fulfill({ status: 429, contentType: "text/plain; charset=utf-8", body: refusal }));
-  await page.getByLabel("What should the team deliver?").fill("Price of QK-12");
-  await page.getByRole("button", { name: "Run team", exact: true }).click();
+  await page.getByLabel("What do you need?").fill("Price of QK-12");
+  await page.getByRole("button", { name: "Get an answer", exact: true }).click();
   await page.getByRole("alert").getByText(refusal).first().waitFor();
   check("when the free model refuses, the page says why", true);
 

@@ -77,18 +77,55 @@ function App() {
       </div>
     </Tool>
   );
-  if (studio) return <main className="fabric"><Studio engine={engine}><Crew />{assistant}<Documents engine={engine} saved={saved} onSaved={() => setSaved((n) => n + 1)} /><Tool id="history" title="History" about="What was done, who decided and what it cost."><Activity saved={saved} /></Tool><WorkspaceBar engine={engine} /></Studio></main>;
+  const onSaved = () => setSaved((n) => n + 1);
+  const documents = <Documents engine={engine} saved={saved} onSaved={onSaved} />;
+  const shopTools = (
+    <>
+      <Team engine={engine} startupFailed={startupFailed} onSaved={onSaved} />
+      <CapsulePanel engine={engine} startupFailed={startupFailed} sent={sent} saved={saved} />
+      <Discovery onInspect={(url) => setTarget({ url, at: Date.now() })} />
+      <Tool id="partner-desk" title="Ask another site" about="Let the agent ask a supplier, only if you allow it."><div id="desk-slot" /></Tool>
+      <Passport />
+    </>
+  );
+  if (studio) return (
+    <main className="fabric">
+      <Studio engine={engine}>
+        <Crew />
+        {WORKSPACE_BUILD ? (
+          <>
+            {assistant}
+            {documents}
+            <Tool id="history" title="History" about="What was done, who decided and what it cost."><Activity saved={saved} /></Tool>
+            <WorkspaceBar engine={engine} />
+          </>
+        ) : (
+          <>
+            {documents}
+            <Tool id="check" title="Check an agent's work" about="Test an agent, open its files and see its scores.">
+              <p>Most of these use the agent of Kestrel Parts, a made-up shop. Fixed rules check its answers, not another AI.</p>
+              <div className="tools">
+                <Workbench toolsOnly engine={engine} startupFailed={startupFailed} target={target} saved={saved} onSaved={onSaved}>{shopTools}</Workbench>
+              </div>
+            </Tool>
+            <Tool id="settings" title="Settings" about="Choose the AI model, and save or delete your data.">
+              <div className="tools">
+                {assistant}
+                <WorkspaceBar engine={engine} />
+              </div>
+            </Tool>
+          </>
+        )}
+      </Studio>
+    </main>
+  );
   return (
     <main className="fabric">
-      <Workbench engine={engine} startupFailed={startupFailed} target={target} saved={saved} onOpen={(capsule) => setSent({ capsule })} onSaved={() => setSaved((n) => n + 1)}>
+      <Workbench engine={engine} startupFailed={startupFailed} target={target} saved={saved} onOpen={(capsule) => setSent({ capsule })} onSaved={onSaved}>
         <h2 className="more">More tools</h2>
         {assistant}
-        <Documents engine={engine} saved={saved} onSaved={() => setSaved((n) => n + 1)} />
-        <Team engine={engine} startupFailed={startupFailed} onSaved={() => setSaved((n) => n + 1)} />
-        <CapsulePanel engine={engine} startupFailed={startupFailed} sent={sent} saved={saved} />
-        <Discovery onInspect={(url) => setTarget({ url, at: Date.now() })} />
-        <Tool id="partner-desk" title="Ask another site" about="Let the agent ask a supplier, only if you allow it."><div id="desk-slot" /></Tool>
-        <Passport />
+        {documents}
+        {shopTools}
         <WorkspaceBar engine={engine} />
       </Workbench>
     </main>
