@@ -15,6 +15,8 @@
   answer must have, a pause before the final answer and a model for each agent. Facts are shared by the team with their author
   and origin. The three agents of the page moved to *Drafts, step by step*, and take the question if there is no Python.
 - *History* in `fabric open` joins the team's jobs, the task board and this browser's runs.
+- Adaptive review no longer accepts a draft that an earlier approver did not read. A change ends the approvals it touches,
+  the others are checked again on the final text, and reviewers are ordered by what they found before.
 - Add `runDocumentReview`, `decideDocumentReview`, `assessDocuments` and `verifyDocumentReview` to `@fabric/exec`, and
   *Check documents* to the site: quotes found in their originals, differences between documents, approvals the
   visitor chooses, and a signed file that can be checked again (`docs/design/documents.md`).

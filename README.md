@@ -14,8 +14,17 @@ Exports include notes and sources. Answers may quote source material even when d
 All roles share the configured provider. A cancellation discards late results but cannot reverse billing.
 After synthesis open Adaptive review. Invite specific roles to read the full draft, including any
 quoted material. This loop omits direct memory, source files and tools. Each round requests
-structured reviews in pairs, then asks the editor for one revision only when needed. After a
-split vote only dissenting roles return. Approval applies to the draft each role actually read.
+structured reviews. Automatic mode orders reviewers by observed objection frequency and response
+time within the current task session. It starts in pairs and can switch to sequential checks.
+Automatic mode collects all feedback when only one editor call remains, near the round limit or
+when multiple reviewers have raised objections. Sequential mode stops at the first objection. Parallel review collects every vote in pairs.
+Automatic and Sequential skip reviewer requests for drafts already failing local checks.
+An approval names the exact passages it depends on. A rewrite that changes one of them, or an approval that names none,
+sends that reviewer back first. An approval whose passages are intact waits, and its reviewer does the final check.
+It never counts for the new text: all invited reviewers must approve the same final draft, and code checks the required
+phrases and length again. Collecting all feedback, as above, asks everyone at once.
+Deferred checks measure skipped requests within a round, not a guaranteed reduction in total cost.
+Scheduling samples stay in memory and reset on reload, task switch or manual reset.
 Repeated drafts and local regressions stop the loop. Save a proposal as a separate task before
 leaving. Existing request budgets and the optional editor approval apply to every round.
 

@@ -1,5 +1,5 @@
 import {ReviewLoop} from "./ReviewLoop.tsx";
-import {AgentError,assess,debit,left,solve} from "./capabilities.ts";
+import {AgentError,assess,debit,left,solve,checkHostedSize} from "./capabilities.ts";
 import {agents, inputs, execute, prompt, type Agent} from "./harness.ts";
 import { evaluateText, restoreProject, revised } from "./project.ts";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -116,7 +116,8 @@ export function Studio({ engine, onSaved, children }: { engine: any; onSaved: ()
     return save({ ...p, answers, sources });
   }
 
-  async function reserve(j:number){
+  async function reserve(j:number,input:string,tools:unknown[]){
+    if(engine.publisherFundedLLM) checkHostedSize(team[j].model.trim()||model,input,tools);
     const p=current.current;
     const updated=debit(agents(p),j);
     if(!await save({...p,agents:updated},j)) throw new AgentError("Could not reserve a call. Reload before retrying.");
@@ -276,7 +277,7 @@ export function Studio({ engine, onSaved, children }: { engine: any; onSaved: ()
         <p className="expert">{assess(project.answers[last],team[last],project.required).passed?"Editor checks passed":"Editor checks need attention"} · minimum {team[last].minimum??1} words</p>
         {checks.length>0 && <p>{checks.filter(c=>c.found).length} of {checks.length} required phrases found.</p>}
         {checks.map(c=><div key={c.term}>{c.found ? "Found" : "Missing"} · {c.term}</div>)}
-        {last>0 && <div className="expert"><ReviewLoop key={project.id} original={project.answers[last]} goal={project.goal}
+        {last>0 && <div className="expert"><ReviewLoop remaining={team.map(left)} key={JSON.stringify([project.id,project.roles,model,team.map(a=>a.model)])} original={project.answers[last]} goal={project.goal}
           roles={project.roles} required={project.required??""} minimum={team[last].minimum??1}
           names={names} busy={busy} ready={!!ready} gate={!!project.reviewGate}
           begin={()=>{
@@ -287,7 +288,7 @@ export function Studio({ engine, onSaved, children }: { engine: any; onSaved: ()
           }}
           end={()=>{controller.current=null;setBusy(false)}}
           request={async(i,text,signal)=>{
-            await reserve(i);
+            await reserve(i,text,[]);
             signal.throwIfAborted();
             const combined=AbortSignal.any([signal,AbortSignal.timeout(120000)]);
             const result=await chat(i,text,[],combined);
@@ -298,7 +299,7 @@ export function Studio({ engine, onSaved, children }: { engine: any; onSaved: ()
           }}
           accept={draft=>{
             const next={...project,id:crypto.randomUUID(),answers:[...project.answers.slice(0,last),draft],
-              sources:[...project.sources.slice(0,last),"Reviewed revision"]};
+              sources:[...project.sources.slice(0,last),"Review proposal"]};
             select(next);void save(next);
           }}/></div>}
         <textarea aria-label="Edit result" rows={12} disabled={busy} value={project.answers[last]} onChange={e=>edit(last,e.target.value)}/>
