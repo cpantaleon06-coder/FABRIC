@@ -201,3 +201,18 @@ test("hosted preflight includes UTF-8 and tool schemas before debiting",async()=
  assert.throws(()=>checkHostedSize("test","ok",[{description:"A".repeat(32000)}]));
  checkHostedSize("test","ok",[]);
 });
+
+test("automatic groups objections before the last available rewrite",async()=>{
+ const l=loop();
+ const samples=new Map([[1,{reviews:2,revisions:2,ms:10}]]);
+ await reviewLoop({...l,rounds:4,samples,remaining:[3,3,1]});
+ assert.deepEqual(l.calls.slice(0,2).sort(),[0,1]);
+ assert.equal(l.history.at(-1).approved,true);
+});
+test("multiple prior critics trigger complete feedback collection",async()=>{
+ const l=loop();
+ const samples=new Map([0,1].map(i=>[i,{reviews:1,revisions:1,ms:20}]));
+ await reviewLoop({...l,rounds:5,samples,reviewers:[1,0]});
+ assert.equal(l.history[0].deferred,0);
+ assert.match(l.history[0].routing,/Collect all/);
+});

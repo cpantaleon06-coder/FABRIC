@@ -72,7 +72,14 @@ export async function reviewLoop(o:LoopOptions){
     const votes:Vote[]=[];
     signal.throwIfAborted();
     const before=check(draft);
-    const plan=route(active,mode,samples);
+    // Consolidate objections when another rewrite is unlikely to fit, or when
+    // separate roles have already raised issues during this task session.
+    const collectAll=mode==="parallel" || (mode==="auto" && (
+      number>=o.rounds-1 || budget?.[editor]===1 ||
+      active.filter(i=>(samples.get(i)?.revisions??0)>0).length>1
+    ));
+    const plan=route(active,collectAll?"parallel":mode,samples);
+    if(collectAll && mode==="auto") plan.reason="Collect all feedback before another rewrite";
     if(budget && active.some(i=>!(budget[i]>0)))
       throw new AgentError("An invited reviewer has no calls left. Check role budgets.");
     // A known local failure needs a rewrite, not paid votes on an ineligible draft.
@@ -86,7 +93,7 @@ export async function reviewLoop(o:LoopOptions){
         });
         try {votes.push(...await Promise.all(batch))}
         catch(e){group.abort();await Promise.allSettled(batch);throw e}
-        if(mode!=="parallel" && votes.some(v=>v.change)) break;
+        if(!collectAll && votes.some(v=>v.change)) break;
       }
     }
     for(const v of votes){

@@ -16,8 +16,9 @@ After synthesis open Adaptive review. Invite specific roles to read the full dra
 quoted material. This loop omits direct memory, source files and tools. Each round requests
 structured reviews. Automatic mode orders reviewers by observed objection frequency and response
 time within the current task session. It starts in pairs and can switch to sequential checks.
-Fewer calls stops at the first objection. Parallel review collects every vote in pairs.
-Automatic and Fewer calls skip reviewer requests for drafts already failing local checks.
+Automatic mode collects all feedback when only one editor call remains, near the round limit or
+when multiple reviewers have raised objections. Sequential mode stops at the first objection. Parallel review collects every vote in pairs.
+Automatic and Sequential skip reviewer requests for drafts already failing local checks.
 A rewrite invalidates every previous vote. All invited reviewers must approve the same text.
 Deferred checks measure skipped requests within a round, not a guaranteed reduction in total cost.
 Scheduling samples stay in memory and reset on reload, task switch or manual reset.

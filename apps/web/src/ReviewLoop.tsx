@@ -49,7 +49,7 @@ export function ReviewLoop(p:Props){
       </label>)}
       <label>Strategy <select value={mode} onChange={e=>setMode(e.target.value as Mode)}>
         <option value="auto">Automatic</option>
-        <option value="economy">Fewer calls</option>
+        <option value="economy">Sequential</option>
         <option value="parallel">Parallel review</option>
       </select></label>
       <label>Round limit <select value={count} onChange={e=>setCount(Number(e.target.value))}>
