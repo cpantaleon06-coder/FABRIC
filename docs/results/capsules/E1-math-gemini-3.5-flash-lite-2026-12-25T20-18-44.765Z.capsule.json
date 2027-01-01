@@ -1,0 +1,52 @@
+{
+  "capsule_version": 1,
+  "id": "E1-math-gemini-3.5-flash-lite-2026-12-25T20-18-44.765Z",
+  "created_at": "2026-12-25T20:19:02.288Z",
+  "author": {
+    "agent": "fabric-bench"
+  },
+  "claim": "The fabric_bench network gives a passing answer to exam E1-math (Exact arithmetic through the math agent) on gemini-3.5-flash-lite.",
+  "output": {
+    "text": "188594812"
+  },
+  "evidence": [
+    {
+      "kind": "log",
+      "ref": "5 model calls; tools called: website_calculate, website_calculate, fabric_math",
+      "sha256": "sha256:bcdb94b27b16e4d1395b961c3597fb71c1a55aebe08abfd0457edd9b1af53a50"
+    }
+  ],
+  "check": {
+    "kind": "exam",
+    "exam_id": "E1-math",
+    "exam_digest": "sha256:76563c2ed6fa0226fe9c95a57f0a503ff09a07e329a41ed5430983f2992eeef1",
+    "network_url": "http://127.0.0.1:4173/fabric_bench"
+  },
+  "setup": {
+    "model": "gemini-3.5-flash-lite",
+    "provider": "generativelanguage.googleapis.com",
+    "tools": [
+      "fabric_math",
+      "http://localhost:4174/ostrava_belts",
+      "website_calculate",
+      "website_get_customer",
+      "website_lookup_part",
+      "website_search_docs"
+    ],
+    "limits": {
+      "max_steps": 12
+    },
+    "agent_fingerprint": "sha256:628b5d2e7c28f4866b9949bd9d3f93f8522e08a5c7c2f3f80b9628154b5e9664",
+    "network_digest": "sha256:a74c77371ca6a5bfe7ada8815935c03ddff9a1678ec4620bb335f369997d2c7a"
+  },
+  "cost": {
+    "usd": null,
+    "prompt_tokens": 2309,
+    "completion_tokens": 112
+  },
+  "result": {
+    "verdict": "PASS",
+    "reason": "exact result 188594812"
+  },
+  "digest": "sha256:716e88eba864aed61627531a175061c1e29315a15f84e9e55af1737a28eba57d"
+}

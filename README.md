@@ -171,6 +171,9 @@ On the synthetic Kestrel Parts data, graded by fixed code. Few runs; read them a
   JSON, because version 1 also passed an answer that denied the right price. `gemini-3.5-flash-lite`
   passed 3 of 3 on the local network, and `gpt-oss-20b`, the model the hosted site pays for, 3 of 3 on
   the hosted network. The model and engine comparisons below used E2 v1.
+- **Check the scores yourself:** the 14 files behind the *Agent scores* of the hosted site and of this repository are in
+  [`docs/results/capsules`](docs/results/capsules). `pnpm capsule verify FILE` grades
+  one again, and `pnpm test` grades them all.
 - **[Child team](docs/results/gemini-team.md)** (31 Dec 2026 UTC, local revision b9505af, E2 v2): with one run per exam on
   `gemini-3.5-flash-lite`, parts passed 3/5, accounts 2/5 and their combined team 5/5.
 - **Two models** (5 exams, 3 repeats): `gemini-3.5-flash-lite` passed 14 of 15 and

@@ -1,0 +1,52 @@
+{
+  "capsule_version": 1,
+  "id": "E3-json--cf-openai-gpt-oss-20b-2026-12-28T20-49-41.167Z",
+  "created_at": "2026-12-28T20:49:44.234Z",
+  "author": {
+    "agent": "fabric-bench"
+  },
+  "claim": "The fabric_bench network gives a passing answer to exam E3-json (Exact JSON output) on @cf/openai/gpt-oss-20b.",
+  "output": {
+    "text": "{\"sku\":\"FX-209\",\"qty\":3,\"unit_price_cents\":1873,\"total_cents\":5619}"
+  },
+  "evidence": [
+    {
+      "kind": "log",
+      "ref": "5 model calls; tools called: website_lookup_part, website_calculate, fabric_math",
+      "sha256": "sha256:6d652f61b9e7bb5e064291aefd429d0778ea344672a831d5c537b722c6beba2c"
+    }
+  ],
+  "check": {
+    "kind": "exam",
+    "exam_id": "E3-json",
+    "exam_digest": "sha256:50e20d421fd373d2819370dca9e6fb0814cca7bfed0fc378292d09315fb98c62",
+    "network_url": "https://fabric-kestrel.pages.dev/fabric_bench"
+  },
+  "setup": {
+    "model": "@cf/openai/gpt-oss-20b",
+    "provider": "fabric-kestrel.pages.dev",
+    "tools": [
+      "fabric_math",
+      "https://ostrava-belts.pages.dev/ostrava_belts",
+      "website_calculate",
+      "website_get_customer",
+      "website_lookup_part",
+      "website_search_docs"
+    ],
+    "limits": {
+      "max_steps": 12
+    },
+    "agent_fingerprint": "sha256:d45837689d5c8dce797769d95950a1787975de2133e31d05b97c7a9324024501",
+    "network_digest": "sha256:8bf081b988a4419de561e559f60650eb47b5ca9d05e2a8f42400282819237e8a"
+  },
+  "cost": {
+    "usd": null,
+    "prompt_tokens": 2805,
+    "completion_tokens": 303
+  },
+  "result": {
+    "verdict": "PASS",
+    "reason": "exact object"
+  },
+  "digest": "sha256:a53d9fe609252707f0dbcf80097ab2e125311d56b89efb65665224e6277e9171"
+}
