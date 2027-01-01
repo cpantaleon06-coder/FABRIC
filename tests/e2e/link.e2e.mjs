@@ -68,7 +68,7 @@ await routeModel(context, scriptedModel);
 
 try {
   const page = await context.newPage();
-  await saveKey(page, WEB, KEY);
+  await saveKey(page, WEB+"?lab", KEY);
   await page.locator("#ns-input").fill(`My order ref is ${MARKER}. What is the lead time for LM-330?`);
   await page.locator("#ns-send").click();
 

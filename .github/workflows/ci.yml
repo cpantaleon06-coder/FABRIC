@@ -40,6 +40,7 @@ jobs:
           source "$RUNNER_TEMP/fabric-audit/bin/activate"
           python3 -m pip install -r packages/verify-python/requirements.txt
           node packages/verify-python/interop.mjs
+          python3 -m unittest discover -s packages/harness/tests
           node apps/web/permission.test.mjs
           node apps/web/quota.test.mjs
           git status --porcelain

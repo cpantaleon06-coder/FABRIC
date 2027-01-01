@@ -17,7 +17,7 @@ export function switchWorkspace(id: string) { remember(id); location.reload(); }
 // Where the model runs, in words. Keeping data here does not keep the model's requests here.
 export function modelDestination(engine: any): string {
   if (!engine) return "not known until the assistant starts";
-  if (engine.publisherFundedLLM) return "this site's own service, which passes it to Cloudflare Workers AI";
+  if (engine.publisherFundedLLM) return `${["localhost", "127.0.0.1"].includes(location.hostname) ? "Fabric's free model service (fabric-kestrel.pages.dev)" : "this site's own service"}, which passes it to Cloudflare Workers AI`;
   if (!engine.byokKey || engine.byokKey === "demo") return "nowhere yet: no provider key is set in AI model settings";
   const url = String(engine.top?.llm?.baseUrl ?? "");
   if (!URL.canParse(url)) return "the provider in AI model settings";

@@ -1,6 +1,40 @@
 # Fabric
 
-**It worked on my agent. Prove that it works on mine.**
+**Bring your own task, coordinate contributors and review the result.**
+
+The default page opens the workspace. Paste a brief and optional source text, or load a text,
+Markdown or CSV file. Adjust the team before starting. One editor can work alone. With multiple
+roles, up to two agents run concurrently. Open a role to override the provider model, add role notes,
+exclude direct document input or select earlier answers. The editor receives all answers.
+Enable Pause before editor to require a separate approval. Cancel individual requests or stop the team.
+Rerunning skips completed answers. The activity log covers the latest run until switching tasks or reloading.
+Manual answers also work offline after the page loads. Required phrases check exact text only.
+Download a task as JSON to import it on another device. A revision keeps the previous task.
+Exports include notes and sources. Answers may quote source material even when direct input is off.
+All roles share the configured provider. A cancellation discards late results but cannot reverse billing.
+After synthesis open Adaptive review. Invite specific roles to read the full draft, including any
+quoted material. This loop omits direct memory, source files and tools. Each round requests
+structured reviews in pairs, then asks the editor for one revision only when needed. After a
+split vote only dissenting roles return. Approval applies to the draft each role actually read.
+Repeated drafts and local regressions stop the loop. Save a proposal as a separate task before
+leaving. Existing request budgets and the optional editor approval apply to every round.
+
+Role tools are off by default. Enable exact line search or draft checks on a tool-capable model.
+To allow a second opinion, enable consultations on both the editor and each willing contributor.
+Only the editor can request one critique per contributor per run. A critique receives the role, goal and its prior answer.
+Each task allows five provider attempts per role by default (adjustable from zero to 50). Failed attempts count.
+The browser reserves calls before sending. This is a local usage control, not a billing cap. Revisions reset counters.
+Role memory is explicitly saved, included in exports and reused in revisions. Forgetting affects only the current copy.
+Word and phrase checks flag issues for human review without blocking the next step.
+
+
+For Pages run `pnpm --dir apps/web build:workspace https://your-host.example` and deploy
+`.cache/workspace`. Use the exact site origin. This build includes only the document workspace
+network. The model service still needs its AI and quota bindings.
+
+The shop exercises below are local regression fixtures. Open `/?lab` on localhost to run them.
+The public workspace does not offer those examples. The compatibility manifest and runtime
+remain available for integration testing.
 
 When agents on different sites and runtimes work together, the receiver has to trust a result
 it did not see being made. FABRIC is an open execution-assurance layer for the
@@ -115,10 +149,12 @@ in `.cache/judge/`.
 | **Run and verify** | Inspect a network with its hashes pinned, see which runtime can run it, run it on the official runtime or on Fabric's own engine, verify the answer in six separate stages, and export a receipt signed by your workspace's key. `docs/design/exec.md` |
 | **Find agents** | Find agent sites from one URL or the challenge's public list, and read their networks, partners and passport. Each other origin is read only after you allow it. `docs/design/discovery.md` |
 | **Work capsules** | A piece of agent work with the check it must pass. Import one and see *Author says*, *Checked here* and *Your result*. If your run fails, pick a substitute model for one agent, and see the change before it runs. `docs/use/capsules.md` |
-| **History, credit, agent scores** | Family trees of capsules with recorded cost, Shapley credit per tool, and one score per agent, model and task type. No global score |
+| **History, credit, agent scores** | What was done, who decided and what it used. Family trees of capsules with recorded cost, Shapley credit per tool, and one score per agent, model and task type. No global score |
 | **Agent team** | One goal, three agents at once under a shared budget of model calls. Code checks every fact against the shop's own record, a discrepancy goes to a reviewer, and what stays open goes to you. The session survives a closed page. `docs/design/team.md` |
+| **Check documents** | An agent answers from your own documents and must quote them. Code finds each quote in its original, shows where two documents differ, and waits for the approvals you choose. The signed file can be checked again without a model. `docs/design/documents.md` |
 | **Child teams** | Two teams under a new lead, accepted only if the child passes every exam |
 | **Policy** | A consent card before any partner is contacted. Sensitive fields are withheld in code, so no model sees them |
+| **Agents that share work** | On your computer: one goal, a team you write. The agents decide who does each part while they work; fixed code keeps the limits. Each remembers its own work by itself. Nobody checks the answer. `docs/design/harness.md` |
 | **Shared task board** | On your computer: tasks with the command that decides if they are done, taken by one agent and checked again by another. The page shows it live and never runs a command. `docs/use/cli.md` |
 | **Drafts** | Three prompts, planner, reviewer and editor, on your model or pasted from other tools. No rule checks a draft, and the page says so |
 | **Ask another site** | One request to the partner, blocked or allowed once, and the evidence that ties the answer to the partner's result. A second reader in Python checks the receipt's fields and signature. `packages/verify-python` |
@@ -156,6 +192,7 @@ apps/partner             Ostrava Belts, the second agent site (static)
 packages/core            capsules, exams, credit, teams, passport
 packages/exec            discovery, inspection, two runtimes, verification, signed receipts
 packages/cli             the fabric command: workspace, shared task board, checks as capsules
+packages/harness         the team of agents with memory that fabric open runs, in Python
 packages/verify-python   a second reader for receipts, in Python
 tests/bench              experiments with real models, in Node, and their unit tests
 tests/e2e                browser checks with a scripted model

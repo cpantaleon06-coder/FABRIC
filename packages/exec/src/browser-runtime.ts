@@ -6,7 +6,7 @@ import { loadPinnedTop } from "@fabric/core";
 import { classifyRuntimeError, fabricError, type FabricError } from "./errors.ts";
 import { recheckArtifact, sitePaidRouter, type Inspection } from "./inspect.ts";
 import { LIMITS, waitFor, withDeadline } from "./limits.ts";
-import { closeTurn, type ExecuteHooks, type Prepared, type RawOutcome, type RuntimeAdapter, type RuntimeInfo, type ValidationResult } from "./runtime.ts";
+import { closeTurn, tokensOf, type ExecuteHooks, type Prepared, type RawOutcome, type RuntimeAdapter, type RuntimeInfo, type ValidationResult } from "./runtime.ts";
 import type { Envelope } from "./envelope.ts";
 import type { ExecutionStatus } from "./state.ts";
 
@@ -172,7 +172,7 @@ export function operationsFrom(events: any[], provider: string | null, remotes: 
   const ends = events.filter((e) => e.phase === "end");
   return ends.flatMap((e, i) => {
     const outcome = e.status === "error" ? "failed" : e.status === "unknown" ? "unknown" : "confirmed";
-    if (e.kind === "model_call") return [{ id: `op-${i}`, kind: "model_call", target: provider ?? "model provider", effect: "read", outcome }];
+    if (e.kind === "model_call") return [{ id: `op-${i}`, kind: "model_call", target: provider ?? "model provider", effect: "read", outcome, ...tokensOf(e.usage) }];
     if (e.kind === "tool" && e.toolKind === "website") return [{ id: `op-${i}`, kind: "site_action", target: `site-action:${String(e.tool).replace(/^website_/, "")}`, effect: "read", outcome }];
     if (e.kind === "remote_call") return [{ id: `op-${i}`, kind: "remote_agent", target: partner(String(e.peerOrigin), String(e.network)), effect: "write", outcome }];
     return [];

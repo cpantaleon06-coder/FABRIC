@@ -12,7 +12,7 @@ import { sha256 } from "@fabric/core";
 import { classifyRuntimeError, fabricError, type FabricError } from "./errors.ts";
 import { getText, sitePaidRouter, type Inspection } from "./inspect.ts";
 import { readText, waitFor } from "./limits.ts";
-import { closeTurn, type ExecuteHooks, type Prepared, type RawOutcome, type RuntimeAdapter, type RuntimeInfo, type ValidationResult } from "./runtime.ts";
+import { closeTurn, tokensOf, type ExecuteHooks, type Prepared, type RawOutcome, type RuntimeAdapter, type RuntimeInfo, type ValidationResult } from "./runtime.ts";
 import type { Envelope } from "./envelope.ts";
 import type { ExecutionStatus } from "./state.ts";
 
@@ -156,6 +156,7 @@ export function directRuntime(o: { origin: string; fetch?: typeof fetch; modelFe
         }
         op("model_call", provider, "read", "confirmed");
         const body = JSON.parse(await readText(res));
+        if (open) Object.assign(operations.at(-1)!, tokensOf(body?.usage));
         signal.throwIfAborted();
         return body?.choices?.[0]?.message ?? { content: "" };
       };

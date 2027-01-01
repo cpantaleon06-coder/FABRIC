@@ -11,9 +11,9 @@ export function openTool(id: string) {
 // What only an expert needs: closed, and never the only place that says something went wrong.
 export const Deep = ({ title = "Technical details", children }: { title?: string; children: ReactNode }) => <details className="deep"><summary>{title}</summary>{children}</details>;
 
-export function Tool({ id, title, about, children }: { id: string; title: string; about: string; children: ReactNode }) {
+export function Tool({ id, title, about, children, expanded }: { expanded?: boolean;  id: string; title: string; about: string; children: ReactNode }) {
   return (
-    <details className="tool">
+    <details className="tool" open={expanded}>
       <summary><h2 id={`${id}-heading`}>{title}</h2><span>{about}</span></summary>
       <section id={id} aria-labelledby={`${id}-heading`}>{children}</section>
     </details>

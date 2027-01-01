@@ -232,7 +232,7 @@ export function CapsulePanel({ engine, startupFailed, sent, saved }: { engine: a
       {messages.length > 0 && <ul className="messages" role="status">{messages.map((m, i) => <li key={i}>{m}</li>)}</ul>}
       {entries.map((e) => <CapsuleCard key={e.digest} entry={e} engine={engine} startupFailed={startupFailed} networks={networks} onChange={refresh} />)}
     </Tool>
-    <Ledger capsules={entries.flatMap((e) => [e.capsule, e.mine, e.repaired].filter((c): c is Capsule => !!c))} />
+    <Ledger saved={saved} capsules={entries.flatMap((e) => [e.capsule, e.mine, e.repaired].filter((c): c is Capsule => !!c))} />
     </>
   );
 }

@@ -4,7 +4,7 @@
 //   CHROME=<path>          Chrome 120+ for the page checks (default: Playwright's Chromium).
 //   AGENTIC_WEB_REF=<ref>  Checker commit (default: the runtime's commit in vendor/agentic-web/runtime/SOURCE.md).
 //
-// It builds apps/web, serves apps/web/dist on 127.0.0.1:4173 and apps/partner on :4174 with
+// It builds apps/web, serves .cache/workspace on 127.0.0.1:4173 and apps/partner on :4174 with
 // the spec repo's own static server, so the CORS headers match a real host. No API key is
 // read: the checker stands in for the model, so it skips the real model request (P2).
 // Exit code 0 only when every site's result is PASS.
@@ -18,7 +18,7 @@ import { check, differences, publish, VENDORED } from "../site/runtime.mjs";
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const CACHE = path.join(ROOT, ".cache", "agentic-web");
 const SITES = [
-  { name: "web", dir: path.join(ROOT, "apps/web/dist"), port: 4173 },
+  { name: "web", dir: path.join(ROOT, ".cache/workspace"), port: 4173 },
   { name: "partner", dir: path.join(ROOT, "apps/partner"), port: 4174 },
 ];
 
@@ -60,6 +60,7 @@ if (ref === commit) {
 }
 const chrome = findChrome();
 publish();
+run("pnpm", ["--dir", path.join(ROOT, "apps/web"), "build:workspace", "http://127.0.0.1:4173"]);
 run("pnpm", ["--dir", path.join(ROOT, "apps/web"), "exec", "vite", "build", "--logLevel", "warn"]);
 check([path.join(ROOT, "apps/web/dist/runtime"), path.join(ROOT, "apps/partner/runtime")]);
 

@@ -16,9 +16,10 @@ workspaces exist, and receipts do not name them.
 | --- | --- |
 | Capsules, executions, receipts, drafts, picks, signing key | IndexedDB in this browser, for this site's address |
 | Provider key, model and address | The official runtime's own storage. One set for the browser, shared by all workspaces |
-| Consents, chat | In memory, until the page reloads |
+| Consents to contact another site, chat | In memory, until the page reloads |
 | Model requests, with a provider key | The provider set in *AI model settings*, called from the browser |
 | Model requests, with no key, on the hosted site | This site's function, then Cloudflare Workers AI |
+| Model requests, with no key, in `fabric open` | The hosted site's function, then Cloudflare Workers AI. Off when the project names its own model |
 | Calls to a partner site | That site, after the person agrees |
 
 The task board that agents share (`fabric open`, `docs/use/cli.md`) is not in here: it is the folder
@@ -33,7 +34,7 @@ computer unless the model itself is on it.
 
 | Store | Key | Holds |
 | --- | --- | --- |
-| `workspaces` | `id` | Name, creation time, picks, drafts, the last team session |
+| `workspaces` | `id` | Name, creation time, picks, drafts, document checks, the last team session |
 | `workspace_capsules` | `[workspace_id, digest]` | The capsule, this site's checks of it, the visitor's re-run and repair |
 | `executions` | `[workspace_id, execution_id]` | Artifact, runtime, state, report, receipt, start and end |
 | `keys` | `[workspace_id, "receipts"]` | A signing key pair whose private part cannot be exported |
@@ -57,13 +58,13 @@ the new version returns.
 
 ## Backup
 
-*Save a backup* writes one JSON file, `fabric.workspace/1`: name, picks, drafts, capsules and
-executions. Imported drafts say *Imported*, because nothing can check who wrote them. It has no signing key, no provider key and no workspace id. It is not encrypted, and it
+*Save a backup* writes one JSON file, `fabric.workspace/1`: name, picks, drafts, document checks with
+their documents, capsules and executions. Imported drafts say *Imported*, because nothing can check who wrote them. It has no signing key, no provider key and no workspace id. It is not encrypted, and it
 holds the agents' answers.
 
 *Import* always makes a new workspace with its own new key. Nothing in the file is believed: seals
 and grades are computed again, and each receipt's hashes, signature and log chain are checked again.
-Whatever fails is left out, and the page says which one and why. Imported receipts keep their
+Each document check is worked out again and becomes read-only. Whatever fails is left out, and the page says which one and why. Imported receipts keep their
 original signature and are shown as signed by a key this workspace does not trust.
 
 ## What the boundary stops

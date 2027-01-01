@@ -25,7 +25,7 @@ await context.route("https://generativelanguage.googleapis.com/**", (route) => (
 
 try {
   const page = await context.newPage();
-  await saveKey(page, WEB, KEY);
+  await saveKey(page, WEB+"?lab", KEY);
   const team = page.locator("#team");
   const node = (name) => team.locator(".graph button", { hasText: name });
   const status = team.locator("#team-status");
@@ -85,7 +85,7 @@ try {
   await status.getByText("The team is working").waitFor();
   await node("Stock agent").getByText("Confirmed").waitFor({ timeout: 30000 });
   const other = await context.newPage();
-  await other.goto(WEB);
+  await other.goto(WEB+"?lab");
   await other.locator("#team").getByRole("button", { name: "Resume the team" }).click({ timeout: 30000 });
   check("a second tab cannot run the same session", /running in another tab/.test(await other.locator("#team [role=alert]").innerText()));
   await other.close();

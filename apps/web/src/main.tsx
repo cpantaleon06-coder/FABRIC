@@ -2,7 +2,10 @@ import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { Capsule } from "@fabric/core";
 import "../../partner/assistant.css"; // the challenge's own stylesheet, unchanged; fabric.css sets its colors
+import { Activity } from "./Activity.tsx";
 import { CapsulePanel } from "./CapsulePanel.tsx";
+import { Crew } from "./Crew.tsx";
+import { Documents } from "./Documents.tsx";
 import { Discovery } from "./Discovery.tsx";
 import { Passport } from "./Passport.tsx";
 import { Studio } from "./Studio.tsx";
@@ -10,9 +13,11 @@ import { Team } from "./Team.tsx";
 import { openTool, Tool } from "./Tool.tsx";
 import { Workbench } from "./Workbench.tsx";
 import { WorkspaceBar } from "./WorkspaceBar.tsx";
+import { modelDestination } from "./workspace.ts";
 import "./fabric.css";
 
-const studio = new URLSearchParams(location.search).has("studio");
+declare const WORKSPACE_BUILD: boolean;
+const studio = WORKSPACE_BUILD || !(["localhost", "127.0.0.1", "web.fabric.test"].includes(location.hostname) && new URLSearchParams(location.search).has("lab"));
 let booted = false; // the runtime fills the mount once; React may run effects twice in dev
 
 function App() {
@@ -52,17 +57,17 @@ function App() {
   }, []);
 
   const assistant = (
-    <Tool id="assistant" title="Ask the assistant" about="Chat with the shop's agent, or choose another AI model.">
-      <p>
+    <Tool expanded={WORKSPACE_BUILD || undefined} id="assistant" title={WORKSPACE_BUILD ? "Review a document" : studio ? "Model connection" : "Ask the assistant"} about={WORKSPACE_BUILD ? "Paste text for a separate review, or change model settings." : studio ? "Choose a provider and manage your key." : "Chat with the shop's agent, or choose another AI model."}>
+      {!studio && <p>
         It knows the shop's made-up data. Ask when part LM-330 can arrive: if you agree, it asks <strong>Ostrava Belts</strong>, another site.
-      </p>
+      </p>}
       {engine && <p className="note">
         {engine?.publisherFundedLLM
-          ? "No key needed: this site pays for the model. Your messages and this page's data go through this site's own service to Cloudflare Workers AI. With your own key, they go to the provider you choose below."
+          ? `No key needed: the model is paid for you. Your messages and this page's data go to ${modelDestination(engine)}. With your own key, they go to the provider you choose below.`
           : "Your messages and this page's data go to the AI provider you choose below, with your own key."}
       </p>}
       <p id="assistant-status" role="status">{status}</p>
-      <div id="agent-app">
+      <div id="agent-app" data-workspace={WORKSPACE_BUILD}>
         <div data-ns-slot="header"></div>
         <div className="assistant-panels">
           <div data-ns-slot="chat"></div>
@@ -72,12 +77,13 @@ function App() {
       </div>
     </Tool>
   );
-  if (studio) return <main className="fabric"><Studio engine={engine}>{assistant}<WorkspaceBar engine={engine} /></Studio></main>;
+  if (studio) return <main className="fabric"><Studio engine={engine}><Crew />{assistant}<Documents engine={engine} saved={saved} onSaved={() => setSaved((n) => n + 1)} /><Tool id="history" title="History" about="What was done, who decided and what it cost."><Activity saved={saved} /></Tool><WorkspaceBar engine={engine} /></Studio></main>;
   return (
     <main className="fabric">
       <Workbench engine={engine} startupFailed={startupFailed} target={target} saved={saved} onOpen={(capsule) => setSent({ capsule })} onSaved={() => setSaved((n) => n + 1)}>
         <h2 className="more">More tools</h2>
         {assistant}
+        <Documents engine={engine} saved={saved} onSaved={() => setSaved((n) => n + 1)} />
         <Team engine={engine} startupFailed={startupFailed} onSaved={() => setSaved((n) => n + 1)} />
         <CapsulePanel engine={engine} startupFailed={startupFailed} sent={sent} saved={saved} />
         <Discovery onInspect={(url) => setTarget({ url, at: Date.now() })} />

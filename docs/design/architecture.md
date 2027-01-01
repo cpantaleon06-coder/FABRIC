@@ -25,6 +25,7 @@ actually performed. FABRIC answers each of these with a separate, recorded resul
 | Capsule system | `packages/core` (`@fabric/core`) | Complementary. Work capsules and their seal, exams graded by fixed code, the run loop, passports, teams, credit and the ledger. `@fabric/exec` uses its hashing, canonical JSON and exams. |
 | Browser runtime | `vendor/agentic-web/runtime/` (copied to each site's `/runtime/` at build) | The official Open Agentic Web runtime, vendored once and unchanged (commit and provenance in `SOURCE.md`). It runs networks in a site's page and asks for consent before each partner call. FABRIC never edits it. |
 | Command | `packages/cli` (`@fabric/cli`) | The `fabric` command: serves the workspace on the visitor's computer, keeps the shared task board in the project's folder, and records checks as capsules. It uses `@fabric/core`. |
+| Team harness | `packages/harness` | Complementary. The agents that share a goal and remember, in Python, run by `fabric open` on the visitor's computer (`docs/design/harness.md`). |
 | Second reader | `packages/verify-python` | Checks a receipt's signature and content with other code, in Python. |
 | Applications | `apps/web/src`, `apps/partner` | Demonstrations. The web app renders what the packages return (*Run and verify*, *Find agents*, capsules, ledger, passport); it holds the page's consent gate (`gate.ts`), and the workspaces, with their signing keys and saved runs, in IndexedDB. The partner is a second site on its own origin. |
 
@@ -70,6 +71,7 @@ The official submission is `apps/web`; how it is deployed and checked is in
 | `packages/exec` | The reusable execution-assurance component. It imports no application code. In the repo it reads the official runtime's parser and validator from `vendor/agentic-web/runtime/` (third-party files, unchanged); the packed build carries its own copy. | Tied to the demo: it inspects any site that publishes an Open Agentic Web manifest. |
 | `packages/core` | Work capsules, exams graded by fixed code, passports, teams, credit and the ledger. | The execution record: that is the receipt, in `@fabric/exec`. |
 | `packages/cli` | The installed command and its task board (`docs/use/cli.md`). | A server for a team: it listens on one computer, and a team shares the board through git. |
+| `packages/harness` | The team of agents: delegation, memory, jobs and their log. | Part of the hosted site, or a check of what the agents answer. |
 | `packages/verify-python` | The second reader for receipts. | A replacement for the check in `@fabric/exec`. |
 | `tests/bench` | Experiment and benchmark scripts (Node): model comparison, credit, child teams, two engines, discovery of the public list. | An application, or the `fabric_bench` network. The network only shares the word. |
 | `tests/e2e`, `scripts` | Browser checks; and, by folder, how packages are built, how everything is checked, and how the two sites are prepared. | Part of what is shipped. |

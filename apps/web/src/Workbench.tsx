@@ -176,7 +176,7 @@ export function Workbench({ engine, startupFailed, target, saved, onOpen, onSave
       permit?.revoke();
       setGrant(null);
       setRunning(false);
-      refresh();
+      onSaved();
     }
   }
 
@@ -193,7 +193,7 @@ export function Workbench({ engine, startupFailed, target, saved, onOpen, onSave
     const reviewed = { ...run, verification, receipt };
     setRun(reviewed);
     await save(reviewed, run.meta).catch((err) => setProblem(`This review is not saved in the workspace: ${err.message}. Download the receipt to keep it.`));
-    refresh();
+    onSaved();
   }
 
   // A saved run, shown as when it ended. Its receipt is checked again, not trusted because it was saved.

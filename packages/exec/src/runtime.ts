@@ -55,6 +55,10 @@ export async function withTimeout<T>(turn: Promise<T>, ms: number): Promise<T | 
   return "value" in r ? r.value : "timeout";
 }
 
+// The tokens a provider says a call used, or nothing when it does not say.
+export const tokensOf = (usage: any): { prompt_tokens?: number; completion_tokens?: number } =>
+  Number.isInteger(usage?.prompt_tokens) && Number.isInteger(usage?.completion_tokens) ? { prompt_tokens: usage.prompt_tokens, completion_tokens: usage.completion_tokens } : {};
+
 // How every adapter closes a turn: log its operations, errors and output, call it partial when an
 // operation failed, and log the final state. Returns that state.
 export async function closeTurn(o: { log: EventLog; source: string; id: string; operations: Operation[]; errors: FabricError[]; output: string | null; status: ExecutionStatus }): Promise<ExecutionStatus> {

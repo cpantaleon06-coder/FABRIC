@@ -40,6 +40,18 @@ try {
   await column("To do").getByText("Waits: after").waitFor();
   check("a person adds two tasks on the page, and the second waits for the first", true);
 
+  const origin = new URL(url).origin;
+  const free = async (headers) => (await fetch(origin + "/api/v1/chat/completions", { method: "POST", headers, body: "{}" })).status;
+  const manifest = await (await fetch(origin + "/agent-manifest.json")).json();
+  check("the page uses the free model, and no other site can spend it", manifest.llm_router.publisher_funded === true && manifest.llm_router.base_url === origin + "/api/v1" && await free({}) === 403 && await free({ Origin: "https://example.com" }) === 403);
+
+  const refusal = "The free model is unavailable to you until 00:00 UTC: you used today's 100 calls.";
+  await page.route("**/api/v1/chat/completions", (r) => r.fulfill({ status: 429, contentType: "text/plain; charset=utf-8", body: refusal }));
+  await page.getByLabel("What should the team deliver?").fill("Price of QK-12");
+  await page.getByRole("button", { name: "Run team", exact: true }).click();
+  await page.getByRole("alert").getByText(refusal).first().waitFor();
+  check("when the free model refuses, the page says why", true);
+
   const took = agent("claude-code", "take");
   const id = took.stdout.split(" ")[0];
   await column("In progress").getByText("claude-code is on it.").waitFor();

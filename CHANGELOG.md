@@ -9,6 +9,13 @@
   (`packages/verify-python`).
 - Add `runTeam`, `assessTeam`, `buildTeamReport` and `verifyTeamReport` to `@fabric/exec`: a team of agents
   under one budget of model calls, with sessions that resume and a report that can be checked (`docs/design/team.md`).
+- Add the team harness (`packages/harness`, Python) to `fabric open`: agents that give each other parts of a goal
+  inside fixed limits, with an automatic memory for each one (`docs/design/harness.md`).
+- Add `runDocumentReview`, `decideDocumentReview`, `assessDocuments` and `verifyDocumentReview` to `@fabric/exec`, and
+  *Check documents* to the site: quotes found in their originals, differences between documents, approvals the
+  visitor chooses, and a signed file that can be checked again (`docs/design/documents.md`).
+- `fabric open` works without a key: the whole page uses the hosted site's free model, unless the project names its own.
+- Record the tokens of each model call in executions, and show actions, decisions and use in *History*.
 - Add an optional daily quota per visitor to the hosted model service (`docs/operate/deployment.md`). It is off by default.
 - Reorder the repository. `bench` and `e2e` are under `tests/`, `audit` is `packages/verify-python`, the command moved
   out of `packages/core`, and `scripts/` and `docs/` are grouped by purpose. The names `@fabric/core` and

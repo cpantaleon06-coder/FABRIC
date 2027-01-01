@@ -75,7 +75,7 @@ try {
   });
   await context.route("https://generativelanguage.googleapis.com/**/chat/completions", (r) => (hang ? undefined : r.fallback())); // a model that never answers
   const page = await context.newPage();
-  await saveKey(page, WEB, KEY);
+  await saveKey(page, WEB+"?lab", KEY);
   const wb = page.locator("#workbench");
   const rows = page.locator("#history tbody tr");
   const goTo = async (name) => { await Promise.all([page.waitForEvent("load"), page.locator("#workspace-pick").selectOption({ label: name })]); await page.locator("#workspace-pick option:checked", { hasText: name }).waitFor({ state: "attached" }); };
